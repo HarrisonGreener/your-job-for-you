@@ -1,0 +1,169 @@
+[
+  {
+    "ref": "e1",
+    "from_name": "Deepa Menon",
+    "from_email": "deepa.menon@example.com",
+    "subject": "Arjun's Macbeth mark",
+    "body": "Hello,\n\nArjun came home upset with his latest literature result. He was doing so well last term and I don't understand how he has dropped so much. I feel the marking was unfair. Can someone look at it again, and what can he do to get back on track before the exam?\n\nDeepa Menon",
+    "sample": {
+      "category": "Mark query",
+      "urgent": false,
+      "welfare_concern": "",
+      "summary": "Arjun's parent feels his latest mark is unfair, and asks for a second look and help before the exam.",
+      "reply": "Dear Deepa Menon,\n\nThank you for writing. I can understand why this result was a disappointment, for you and for Arjun.\n\nYou can ask for the work to be looked at again by a second teacher in the department, who will see it without the first mark. If you would like that, please reply to confirm and I will arrange it.\n\nIn the meantime, our literature clinic runs on Wednesdays from 3.30pm to 4.15pm in Room 214, and Arjun can come without booking. I will also ask his class teacher which one or two things would help him most.\n\nIf you would prefer to talk it through, I would be glad to arrange a conversation.\n\nKind regards,\nHead of English",
+      "actions": [
+        {
+          "text": "Arrange a second read if the parent confirms",
+          "button": "none",
+          "topic": ""
+        },
+        {
+          "text": "Ask Priya Nair for Arjun's two priorities",
+          "button": "none",
+          "topic": ""
+        }
+      ],
+      "sources": [
+        {
+          "claim": "A second teacher can look at the work without seeing the first mark",
+          "source": "Assessment policy",
+          "quote": "The second teacher sees the work without the first mark."
+        },
+        {
+          "claim": "Clinic time and room",
+          "source": "Department handbook",
+          "quote": "Literature clinic runs on Wednesdays from 3.30pm to 4.15pm in Room 214."
+        }
+      ]
+    }
+  },
+  {
+    "ref": "e2",
+    "from_name": "Sarah Hughes",
+    "from_email": "sarah.hughes@example.com",
+    "subject": "Is Oliver entered for his exam?",
+    "body": "Hi,\n\nCould you confirm that Oliver has been entered for his English Language exam this summer? Another parent mentioned a deadline and I haven't heard anything.\n\nThanks,\nSarah",
+    "sample": {
+      "category": "Exam entry",
+      "urgent": true,
+      "welfare_concern": "",
+      "summary": "Oliver's parent wants to know that his English Language exam entry has been made.",
+      "reply": "Dear Sarah Hughes,\n\nThank you for checking. It is a sensible thing to ask at this time of year.\n\nI am confirming Oliver's entry with our exams officer and will write to you as soon as I have the answer. Final entries are still being completed, so there is nothing you need to do for now.\n\nIf anything else comes to mind in the meantime, please just reply to this email.\n\nKind regards,\nHead of English",
+      "actions": [
+        {
+          "text": "Confirm Oliver's entry with the exams officer. None is recorded in your file.",
+          "button": "none",
+          "topic": ""
+        }
+      ],
+      "sources": [
+        {
+          "claim": "Final entries are still being completed",
+          "source": "Upcoming deadlines",
+          "quote": "Final exam entries to exams officer"
+        }
+      ]
+    }
+  },
+  {
+    "ref": "e3",
+    "from_name": "Karen Tan",
+    "from_email": "karen.tan@example.com",
+    "subject": "Extra reading for Mei Lin",
+    "body": "Dear Head of English,\n\nMei Lin is really enjoying literature this year. Are there any clubs or books you would suggest to keep her going over the break? Also, how much homework should she be getting each week?\n\nBest wishes,\nKaren Tan",
+    "sample": {
+      "category": "Reading and homework",
+      "urgent": false,
+      "welfare_concern": "",
+      "summary": "Mei Lin's parent asks for reading ideas, clubs and the expected amount of homework.",
+      "reply": "Dear Karen Tan,\n\nWhat a lovely email to receive. I am so pleased that Mei Lin is enjoying literature this year.\n\nHomework for GCSE classes is one task of about 40 minutes a week. For something extra, our literature clinic is open to anyone on Wednesdays from 3.30pm to 4.15pm in Room 214, and it is a good place to talk about books as well as schoolwork.\n\nI will ask her class teacher for a few reading suggestions that suit what she has liked so far, and send them on to you.\n\nKind regards,\nHead of English",
+      "actions": [
+        {
+          "text": "Ask Priya Nair for three reading suggestions",
+          "button": "none",
+          "topic": ""
+        }
+      ],
+      "sources": [
+        {
+          "claim": "Homework amount",
+          "source": "Department handbook",
+          "quote": "Homework for GCSE classes is one task of about 40 minutes a week."
+        },
+        {
+          "claim": "Clinic time and room",
+          "source": "Department handbook",
+          "quote": "Literature clinic runs on Wednesdays from 3.30pm to 4.15pm in Room 214."
+        }
+      ]
+    }
+  },
+  {
+    "ref": "e4",
+    "from_name": "Grace Wong",
+    "from_email": "grace.wong@example.com",
+    "subject": "Worried about Ethan",
+    "body": "Hello,\n\nEthan has not been himself. He barely sleeps and last night he told me he doesn't want to be here any more. I don't know who to contact at school.\n\nGrace"
+  },
+  {
+    "ref": "e5",
+    "from_name": "Daniel Koh",
+    "from_email": "d.koh@example.edu",
+    "subject": "Resources for 11B next week",
+    "body": "Hi,\n\n11B are struggling with persuasive writing. Could the department put together a worksheet they can use next week? Also, are we still moderating the descriptive writing pieces? I would like to talk through my marks first.\n\nThanks,\nDaniel",
+    "sample": {
+      "category": "Resources",
+      "urgent": false,
+      "welfare_concern": "",
+      "summary": "Daniel needs a persuasive writing worksheet for 11B next week, and a chat about moderation.",
+      "reply": "Dear Daniel,\n\nThank you for flagging this early. I will put together a worksheet on persuasive writing for 11B and send it to you to look over before you use it.\n\nOn the descriptive writing, I am happy to talk through your marks first. I will suggest a time.\n\nKind regards,\nHead of English",
+      "actions": [
+        {
+          "text": "Create a persuasive writing worksheet for 11B",
+          "button": "create_work",
+          "topic": "Persuasive writing"
+        },
+        {
+          "text": "Suggest a time to talk through moderation with Daniel",
+          "button": "none",
+          "topic": ""
+        }
+      ],
+      "sources": [
+        {
+          "claim": "Daniel asked for a worksheet for next week",
+          "source": "Email",
+          "quote": "Could the department put together a worksheet they can use next week?"
+        }
+      ]
+    }
+  },
+  {
+    "ref": "e6",
+    "from_name": "Chloe Lim",
+    "from_email": "chloe.lim@students.example.edu",
+    "subject": "Coursework question",
+    "body": "Hi,\n\nI’ve got a draft of my Frankenstein coursework but I’m not sure my argument is strong enough. Is there somewhere I can get help before the first draft is due?\n\nThanks,\nChloe",
+    "sample": {
+      "category": "Coursework help",
+      "urgent": false,
+      "welfare_concern": "",
+      "summary": "Chloe wants help with her coursework argument before the first draft is due.",
+      "reply": "Dear Chloe,\n\nIt is good that you are thinking about this before the deadline.\n\nCome along to the literature clinic on Wednesday, from 3.30pm to 4.15pm in Room 214. You do not need to book. Bring your draft, and before you come, try to write your whole argument in one sentence. If that is difficult, it will show you which part needs work.\n\nKind regards,\nHead of English",
+      "actions": [
+        {
+          "text": "Let Rachel Ong know that Chloe may come to the clinic",
+          "button": "none",
+          "topic": ""
+        }
+      ],
+      "sources": [
+        {
+          "claim": "Clinic time and room",
+          "source": "Department handbook",
+          "quote": "Literature clinic runs on Wednesdays from 3.30pm to 4.15pm in Room 214."
+        }
+      ]
+    }
+  }
+]

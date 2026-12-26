@@ -1,0 +1,44 @@
+[
+  {
+    "ref": "r1",
+    "type": "Worksheet",
+    "course": "Year 10 GCSE English Literature",
+    "topic": "Power and conflict in Macbeth",
+    "notes": "One lesson, mixed ability.",
+    "sample": {
+      "summary": "A 50-minute worksheet for the Year 10 Macbeth unit, building towards the timed essay.",
+      "document": "Power and conflict in Macbeth\nName:                         Date:\n\nYou will need your copy of the play.\n\n1. Warm up (5 minutes)\nWrite down three characters who have power at the start of the play. Next to each, write where their power comes from.\n\n2. Find it (10 minutes)\nFind one moment where Macbeth gains power and one where he loses it. Copy a short quotation for each.\n\n3. Look closely (15 minutes)\nChoose one of your quotations.\na) Which single word matters most? Why?\nb) What does it make the audience feel about Macbeth?\nc) How might someone else read it differently?\n\n4. Build a paragraph (15 minutes)\nUse your notes to answer: How does Shakespeare show that power changes Macbeth?\n\n5. Check (5 minutes)\nUnderline your point, circle your quotation, and put a star next to your best piece of analysis.\n\nChallenge\nIs conflict in the play caused by power, or by the fear of losing it?",
+      "teacher_notes": "Aim: practise close analysis before the timed essay at the end of the unit.\n\nLikely answers\n1. Duncan (birth and title), Macbeth (success in battle), the witches (knowledge).\n2. Accept any moment that the student can justify.\n3. Reward attention to a single word and its effect.\n4. Look for a clear point, a short quotation and an explained effect.\n\nCommon mistake: retelling the story instead of analysing it.\nSupport: give two page references to choose from in task 2.\nStretch: start with the challenge question and use it to frame task 4.",
+      "checks": [
+        "Confirm that Macbeth is on this year's syllabus list."
+      ],
+      "sources": [
+        {
+          "claim": "The unit ends in a timed essay",
+          "source": "Curriculum plan",
+          "quote": "Assessment is one timed essay."
+        }
+      ],
+      "rubric": [
+        {
+          "code": "R1",
+          "name": "Finding evidence",
+          "max": 4,
+          "bands": "4: two well-chosen quotations, one showing power gained and one showing power lost. 3: two relevant quotations. 2: one relevant quotation. 1: a moment is described but not quoted."
+        },
+        {
+          "code": "R2",
+          "name": "Analysing language",
+          "max": 6,
+          "bands": "5-6: explores the effect of a single word and offers a second reading. 3-4: explains the effect of a chosen word. 1-2: picks out a word with a simple comment."
+        },
+        {
+          "code": "R3",
+          "name": "Building a paragraph",
+          "max": 5,
+          "bands": "5: a clear point, evidence and explained effect, all answering the question. 3-4: point and evidence with some explanation. 1-2: a relevant comment on Macbeth and power."
+        }
+      ]
+    }
+  }
+]

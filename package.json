@@ -1,0 +1,12 @@
+{
+  "name": "your-job-for-you",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.2" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.mjs --open",
+    "test": "node --test",
+    "scenarios": "node --env-file-if-exists=.env scenarios/run.mjs"
+  }
+}
