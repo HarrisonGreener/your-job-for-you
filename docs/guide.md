@@ -64,9 +64,12 @@ The made-up school disappears and yours starts empty.
 
 ### Step 4: Connect your school email
 
-**This step is harder, so ask your school's IT team for help.** Send them this link: [How to connect the email](https://github.com/HarrisonGreener/your-job-for-you#4-connect-your-school-email).
+**This is the hardest step, and you can skip it for now.**
 
-They will give you two codes. When you have them:
+- **Outlook:** follow the [Outlook help guide (PDF)](connect-outlook.pdf).
+- **Gmail:** follow [How to connect the email](https://github.com/HarrisonGreener/your-job-for-you#4-connect-your-school-email).
+
+You can do either yourself. If your school's settings stop you, send the guide to its IT team. You finish with two codes. When you have them:
 
 1. On **Home**, click **Connect email**. This opens **Your school email** in Settings.
 2. Find the one your school uses, **Outlook** or **Gmail**, and paste in both codes under it.

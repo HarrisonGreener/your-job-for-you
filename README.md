@@ -198,12 +198,14 @@ Email links to this app, not to ChatGPT. Use Outlook or Gmail, whichever your sc
 
 #### If your school uses Outlook
 
-**First, get two IDs from Microsoft.** You do this once, and it takes about 10 minutes. Your school's IT team will probably need to do it.
+**[Open the Outlook help guide (PDF)](docs/connect-outlook.pdf).** It has a picture and every step in plain words. The same steps are below.
+
+**First, get two IDs from Microsoft.** You do this once, and it takes about 10 minutes. You can do it yourself, unless your school only lets IT add apps.
 
 1. Open [App registrations](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade) with a school account and choose **New registration**.
 2. Type any name. Choose the **single tenant** option, then **Register**.
-3. Open **Authentication** and add the platform **Mobile and desktop applications**. Use this address: `http://localhost/outlook/callback`
-4. Open **API permissions** and add two **Microsoft Graph** delegated permissions: `Mail.Read` and `Mail.Send`. If your school needs an admin to approve apps, choose **Grant admin consent**.
+3. Open **Authentication**, choose **Add Redirect URI** (or **Add a platform**), then **Mobile and desktop applications**. Under **Custom redirect URIs**, type this address, then choose **Configure**: `http://localhost/outlook/callback`
+4. Open **API permissions** and add two **Microsoft Graph** delegated permissions: `Mail.Read` and `Mail.Send`. If you later see **Need admin approval**, someone in IT has to choose **Grant admin consent** here.
 5. On the **Overview** page, copy the **Application (client) ID** and the **Directory (tenant) ID**. No secret is needed.
 
 **Then link it in the app.**
