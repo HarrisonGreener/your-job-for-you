@@ -1,6 +1,8 @@
 import { lastFeedback, listInputs, listItems, taskRubrics } from './db.js';
-import { daysUntil, schoolNow } from './config.js';
-import { matchRubric, matchTaskRubric, senderKind } from './school.js';
+import { config, daysUntil, schoolNow } from './config.js';
+import { matchRubric, matchTaskRubric } from './school.js';
+import { whoIs } from './people.js';
+import { awayNow, lessonKey, lessons, readAbsence } from './absence.js';
 
 const S = { type: 'string' };
 const obj = p => ({ type: 'object', properties: p, required: Object.keys(p) });
@@ -28,6 +30,12 @@ const documentAgent = a => ({
 const gapStudents = s => s.students.map(x => ({ ...x, l: num(x.latest), p: num(x.previous), t: num(x.target) }))
   .filter(x => x.l != null && x.t != null && (x.t - x.l >= 10 || (x.p != null && x.p - x.l >= 8)));
 
+/** What a student's own approved marks show, skill by skill, from their last three pieces. Empty until some are approved. */
+function skillsShown(x) {
+  const same = (a, b) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+  const done = listItems(i => i.agent === 'marking' && i.status === 'done' && i.meta.marks && same(i.meta.student, x.name) && (!i.meta.class || !x.class || same(i.meta.class, x.class))).slice(-3);
+  return done.map(i => `\n  Approved marks for "${i.meta.piece}": ${i.meta.marks.map(m => `${m.name} ${m.mark}/${m.max}`).join(', ')}`).join('');
+}
 /** Gives every criterion its own code and a usable maximum, so marks can always be matched to it. */
 const tidyRubric = (rubric = []) => rubric.map((c, i, all) => ({
   name: c.name, bands: c.bands, max: Math.max(1, Math.min(100, Math.round(c.max) || 1)),
@@ -39,36 +47,42 @@ export const agents = [
     id: 'inbox', name: 'Emails', kind: 'input', input: 'email', every: 'poll', personal: true, draftField: 'reply', factual: true,
     does: 'Reads and sorts every email from parents, students, staff and others, drafts a calm reply, and lists what you need to do.',
     schema: obj({ category: S, urgent: { type: 'boolean' }, summary: S, reply: S, welfare_concern: S,
-      actions: list(obj({ text: S, button: { type: 'string', enum: ['none', 'create_work'] }, topic: S })) }),
+      actions: list(obj({ text: S, button: { type: 'string', enum: ['none', 'create_work'] }, topic: S })),
+      absence: obj({ away: { type: 'boolean' }, from: S, to: S, lessons: list(obj({ date: S, period: S, class: S, topic: S, text: S })) }) }),
     collect: s => listInputs('email').map(m => {
-      const from = m.kind || senderKind(s, m.from_email), at = m.from_email.toLowerCase();
-      const about = s.students.filter(x => from === 'parent' ? x.parent_email?.toLowerCase() === at : from === 'student' ? x.student_email?.toLowerCase() === at : `${m.subject} ${m.body}`.includes(x.name));
-      const person = from === 'staff' && s.staff.find(x => x.email.toLowerCase() === at);
+      const { kind: from, how, sure } = whoIs(s, m), at = m.from_email.toLowerCase();
+      // Only a parent, a student or a known colleague gets any student's records, never a guess or an outsider.
+      const about = s.students.filter(x => from === 'parent' ? x.parent_email?.toLowerCase() === at : from === 'student' ? x.student_email?.toLowerCase() === at : from === 'staff' && sure && `${m.subject} ${m.body}`.includes(x.name));
+      const person = from === 'staff' && (s.staff.find(x => x.email.toLowerCase() === at) ?? { name: m.from_name });
       return {
         key: `email:${m.id}`, from, title: m.subject || '(no subject)', names: [m.from_name], text: `${m.subject}\n${m.body}`,
         facts: `From: ${m.from_name} <${m.from_email}>\nSubject: ${m.subject}\n\n${m.body}`,
         payload: {
-          email: { from: m.from_name, subject: m.subject, body: m.body },
-          sender: { type: from, ...(person && { role: person.role }) },
+          email: { from: m.from_name, subject: m.subject, body: m.body, ...(m.received && { sent_on: new Date(m.received).toLocaleDateString('en-CA', { timeZone: config.tz }) }) },
+          sender: { type: from, ...(person?.role && { role: person.role }) },
           [from === 'student' ? 'this_student' : 'students_concerned']: about.map(({ name, year, class: c, teacher, course, target, latest }) => ({ name, year, class: c, teacher, course, target_percent: target, latest_percent: latest })),
           ...(from === 'staff' && { curriculum_plan: s.curriculum, cover_needed: s.cover }),
           upcoming_deadlines: s.deadlines.filter(d => daysUntil(d.date) >= 0).slice(0, 8),
         },
         email: { to: m.from_email, subject: /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`, threadId: m.threadId, messageId: m.messageId, received: m.received },
-        known: from === 'staff' ? !!person : about.length > 0, sample: m.sample,
+        person, known: sure, how, sample: m.sample,
       };
     }),
-    toItem: (out, job) => ({
+    toItem(out, job) {
+      // Only a known teacher is marked as away. If the app is only guessing that it's a teacher, the user is asked first.
+      const { absence, problem } = out.absence?.away && job.person ? readAbsence(out.absence, job.person, job.key) : {};
+      return {
       action: 'send_email', priority: out.urgent || out.welfare_concern ? 'urgent' : 'normal', title: job.title, summary: out.summary,
       draft: out.reply, source: job.facts,
       meta: {
-        ...job.email, category: out.category, from: job.from, actions: out.actions.filter(a => a.text.trim()),
+        ...job.email, category: out.category, from: job.from, ...(absence && (job.known ? { absence } : { maybe_away: absence })), actions: out.actions.filter(a => a.text.trim()),
         warnings: [
-          out.welfare_concern && `Possible welfare concern: ${out.welfare_concern} Follow the school's safeguarding procedure first. A reply does not replace it.`,
-          !job.known && 'This address is not in your school files. Check who they are before sharing anything.',
+          problem, !absence && job.known && job.person && awayNow(job.person.name) && `${job.person.name} is marked as away. If that has changed, choose Not away in Cover.`, out.welfare_concern && `Possible welfare concern: ${out.welfare_concern} Follow the school's safeguarding procedure first. A reply does not replace it.`,
+          !job.known && `This address is not in your school files (${job.how.replace(/^./, x => x.toLowerCase())}). Check who they are before sharing anything.`,
         ].filter(Boolean),
       },
-    }),
+      };
+    },
     demo: job => job.sample,
   },
   {
@@ -105,7 +119,7 @@ export const agents = [
       return {
         action: 'record_mark', priority: out.welfare_concern ? 'urgent' : 'normal', title: job.title, summary: out.summary,
         draft: out.feedback, source: job.facts,
-        meta: { marks, confidence: out.confidence, coursework: !!job.work.coursework, criteria: job.rubric.name, student: job.work.student, class: job.work.class, piece: job.work.piece, warnings },
+        meta: { marks, confidence: out.confidence, coursework: !!job.work.coursework, criteria: job.rubric.name, course: job.work.course, student: job.work.student, class: job.work.class, piece: job.work.piece, warnings },
       };
     },
     demo: job => job.sample,
@@ -179,7 +193,7 @@ export const agents = [
     does: 'Finds students below target or dropping, and drafts a support plan.',
     gather(s) {
       const g = gapStudents(s); if (!g.length) return [];
-      const facts = lines(g.map(x => `${x.name}, ${x.class} (${x.teacher}): latest ${x.l}%, previous ${x.p ?? '?'}%, target ${x.t}%`));
+      const facts = lines(g.map(x => `${x.name}, ${x.class} (${x.teacher}): latest ${x.l}%, previous ${x.p ?? '?'}%, target ${x.t}%${skillsShown(x)}`));
       return [{ slug: 'progress', title: `${g.length} students to support`, facts, demo: {
         summary: `${g.length} students are 10 or more points below target, or have dropped by 8 or more.`,
         document: `Support plan\n\nStudents\n${facts}\n\nNext four weeks\n- Class teacher holds a ten-minute conversation with each student and agrees one target.\n- Weekly small-group session on analytical paragraphs, using work from the student's own book.\n- Re-assess with one timed response in week four.\n\nReview\nBring the results to the first department meeting after week four.`,
@@ -190,10 +204,10 @@ export const agents = [
     id: 'reports', name: 'Reports and references', every: 'Fri 07:00', personal: true,
     does: 'Drafts end-of-term report comments, one class at a time.',
     gather: s => Object.entries(Object.groupBy(s.students, x => x.class)).map(([c, xs]) => {
-      const facts = lines(xs.map(x => `${x.name}: latest ${x.latest}%, previous ${x.previous}%, target ${x.target}%`));
+      const facts = lines(xs.map(x => `${x.name}: latest ${x.latest}%, previous ${x.previous}%, target ${x.target}%${skillsShown(x)}`));
       return { slug: `reports-${c}`, title: `Report comments: ${c}`, facts, demo: {
         summary: `Draft comments for ${xs.length} students in ${c}.`,
-        document: xs.map(x => `${x.name}\n${x.name.split(' ')[0]}'s latest assessment was ${x.latest}%, against a target of ${x.target}%. ${+x.latest >= +x.target ? 'This is on or above target and shows secure control of the course.' : 'There is still ground to make up before the exam.'} [teacher to add: a specific success from this term]. The next step is to plan each response around one clear argument.`).join('\n\n'),
+        document: xs.map(x => `${x.name}\n${x.name.split(' ')[0]}'s latest assessment was ${x.latest}%, against a target of ${x.target}%. ${+x.latest >= +x.target ? 'This is on or above target and shows secure control of the course.' : 'There is still ground to make up before the exam.'} [teacher to add: a specific success from this term] [teacher to add: one thing to practise, and how].`).join('\n\n'),
         checks: ['Each comment needs a personal detail from the class teacher.'] } };
     }),
   }),
@@ -201,7 +215,8 @@ export const agents = [
     id: 'curriculum', factual: false, name: 'Curriculum planner', every: 'Mon 07:00', personal: false,
     does: 'Reviews schemes of work and drafts the next unit that needs writing.',
     gather: s => s.curriculum.filter(u => /needed|review/i.test(u.status)).slice(0, 2).map(u => {
-      const facts = `${u.year}, ${u.term}\nUnit: ${u.unit}\nText: ${u.text}\nLength: ${u.weeks} weeks\nStatus: ${u.status}\nNotes: ${u.notes}`;
+      const same = s.curriculum.filter(o => o !== u && o.year === u.year);
+      const facts = `${u.year}, ${u.term}\nUnit: ${u.unit}\nText: ${u.text}\nLength: ${u.weeks} weeks\nStatus: ${u.status}\nNotes: ${u.notes}${same.length ? `\n\nOther units for ${u.year}, in the order listed\n${lines(same.map(o => `${o.term}: ${o.unit} (${o.text}, ${o.weeks} weeks)`))}` : ''}`;
       return { slug: `unit-${u.year}-${u.unit}`, title: `Scheme of work: ${u.unit}`, facts, demo: {
         summary: `A ${u.weeks}-week outline for ${u.year}, ready for your changes.`,
         document: `${u.unit}\n${u.year}, ${u.term}\n\nAim\nStudents read ${u.text} closely and write a sustained argument about it.\n\nOutline\n${Array.from({ length: +u.weeks }, (_, i) => `Week ${i + 1}: ${['Context and first responses', 'Character and voice', 'Structure and turning points', 'Themes and competing readings', 'Planning and writing an argument', 'Assessment and feedback'][i % 6]}`).join('\n')}\n\nAssessment\nOne timed essay in the final week.\n\nSupport and stretch\nVocabulary sheets and model paragraphs for support; a short critical essay for stretch.`,
@@ -210,13 +225,16 @@ export const agents = [
   }),
   documentAgent({
     id: 'cover', factual: false, name: 'Cover work', every: 'day', at: '06:30', personal: false,
-    does: 'Writes a ready-to-use lesson when a teacher is absent.',
-    gather: s => s.cover.filter(c => { const d = daysUntil(c.date); return d >= 0 && d <= 2; }).map(c => {
-      // The absent teacher's name stays out: the lesson does not need it, and this agent may run on the free tier.
-      const facts = `${c.date}, period ${c.period}\nClass: ${c.class}\nTopic: ${c.topic}\nText: ${c.text}`;
-      return { slug: `cover-${c.date}-${c.class}-${c.period}`, title: `Cover: ${c.class}, period ${c.period}`, priority: daysUntil(c.date) <= 1 ? 'urgent' : 'normal', facts, demo: {
-        summary: `A 60-minute lesson on ${c.topic.toLowerCase()} for ${c.date}.`,
-        document: `Cover lesson: ${c.class}\n${c.date}, period ${c.period}\n\n0 to 5 minutes\nIn silence, write down three things you remember about ${c.text}.\n\n5 to 25 minutes\nRe-read the section you studied last lesson. Choose three details that matter to ${c.topic.toLowerCase()} and note why each matters.\n\n25 to 50 minutes\nWrite two paragraphs that use your best two details.\n\n50 to 60 minutes\nSwap with a partner. Underline the clearest sentence and suggest one improvement.\n\nCollect in\nThe two paragraphs, with names on.`,
+    does: 'Writes a ready-to-use lesson when a teacher is away.',
+    once: true, // one lesson, one draft: it is not written again each day
+    gather: s => lessons(s).filter(c => { const d = daysUntil(c.date); return d >= 0 && d <= 14; }).filter(c => !listItems(i => i.agent === 'cover' && i.key.startsWith(`cover-${c.date}-${c.class}-${c.period}:`)).length).map(c => { // that was the key before version 0.5
+      c = { ...c, topic: c.topic || 'the current topic', text: c.text || 'the class text', period: c.period || 'to confirm' };
+      const year = c.class.match(/\d+/)?.[0], unit = s.curriculum.find(u => c.text && u.text.toLowerCase() === c.text.toLowerCase() && year && u.year.match(/\d+/)?.[0] === year);
+      // The absent teacher's name stays out: the lesson does not need it.
+      const facts = `${c.date}, period ${c.period}\nClass: ${c.class}\nTopic: ${c.topic}\nText: ${c.text}${unit ? `\nUnit they are studying: ${unit.unit} (${unit.year}, ${unit.term})` : ''}`;
+      return { key: lessonKey({ ...c, period: c.period === 'to confirm' ? '' : c.period }), title: `Cover: ${c.class}, period ${c.period}`, priority: daysUntil(c.date) <= 1 ? 'urgent' : 'normal', facts, demo: {
+        summary: `A 60-minute lesson on ${c.topic} for ${c.date}.`,
+        document: `Cover lesson: ${c.class}\n${c.date}, period ${c.period}\n\n0 to 5 minutes\nIn silence, write down three things you remember about ${c.text}.\n\n5 to 25 minutes\nRe-read the section you studied last lesson. Choose three details that matter to ${c.topic} and note why each matters.\n\n25 to 50 minutes\nWrite two paragraphs that use your best two details.\n\n50 to 60 minutes\nSwap with a partner. Underline the clearest sentence and suggest one improvement.\n\nCollect in\nThe two paragraphs, with names on.`,
         checks: [] } };
     }),
   }),

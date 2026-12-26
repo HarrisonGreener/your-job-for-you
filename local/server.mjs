@@ -7,7 +7,9 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { chatgpt } from './chatgpt.mjs';
+import { background } from './background.mjs';
 import { google } from './google.mjs';
+import { startup } from './startup.mjs';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.csv': 'text/csv', '.json': 'application/json', '.txt': 'text/plain' };
 const PUBLIC = /^(index\.html|check\.html|app\.css|(js|icons|instructions|sample)\/[\w .-]+)$/;
@@ -37,7 +39,7 @@ const same = (a, b) => { a = Buffer.from(String(a)); b = Buffer.from(String(b));
 const fail = message => Object.assign(new Error(message), { shown: true });
 
 /** `root` holds the app's pages. `openai` and `googleAt` replace outside addresses in tests. */
-export function appServer({ root, dir = dataFolder(), version = '', openai = {}, googleAt = {}, address = wifi, quit = () => {} }) {
+export function appServer({ root, dir = dataFolder(), version = '', openai = {}, googleAt = {}, address = wifi, quit = () => {}, login = startup(), idle = Number(process.env.YOUR_JOB_IDLE) || 120_000, every }) {
   const store = files(dir), record = name => ({ load: async () => JSON.parse(await store.read(name) ?? 'null'), save: x => store.write(name, JSON.stringify(x)) });
   const ai = chatgpt({ ...record('chatgpt'), ...openai }), goog = google({ ...record('google'), ...googleAt });
   let seen = Date.now(), port;
@@ -54,6 +56,17 @@ export function appServer({ root, dir = dataFolder(), version = '', openai = {},
     s.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); s.write(`${lease}\n`);
   });
 
+  // Starting with the computer. While it is on, the agents also work when no screen is open.
+  let starts = null;
+  const getStarts = async () => starts ??= await record('startup').load() ?? { on: false };
+  /** A turn with no screen. It gives way as soon as one opens. */
+  const claim = leave => new Promise((ok, no) => { turn = turn.catch(() => {}).then(() => {
+    if (page) return ok(null);
+    const p = { background: true, pinged: Infinity, write: () => { leave().finally(() => letGo(p)); }, end() {} };
+    p.left = new Promise(r => { p.gone = r; }); page = p; ok({ id: ++lease, done: () => letGo(p) });
+  }).catch(no); });
+  const worker = background({ port: () => port, claim, every, ready: async () => (await getStarts()).on && JSON.parse(await store.read('device') ?? '{}')?.mode === 'real' && (await ai.status()).signedIn });
+
   // Phone access: a second door, on the Wi-Fi, that is shut unless the user opens it.
   let phone = null, door = null, at = null;
   const phoneState = () => ({ on: !!phone?.on, url: at && phone?.on ? `http://${at}/?k=${phone.key}` : null });
@@ -67,10 +80,10 @@ export function appServer({ root, dir = dataFolder(), version = '', openai = {},
     await new Promise(ok => { d.once('error', () => ok()); d.listen(openai.auth ? 0 : port, want, () => { door = d; at = `${want}:${d.address().port}`; ok(); }); });
   }
 
-  const status = async () => ({ ...await ai.status(), google: await goog.status(), phone: phoneState() });
+  const status = async () => ({ ...await ai.status(), google: await goog.status(), phone: phoneState(), startup: { can: login.can, on: (await getStarts()).on, chosen: 'at' in starts } });
   const back = path => `http://127.0.0.1:${port}/${path}/callback`;
   const shared = {
-    'GET status': status, 'GET free': () => ({ free: !page }), 'POST ping': () => { if (page) page.pinged = Date.now(); },
+    'GET status': status, 'GET free': () => ({ free: !page || !!page.background }), 'POST ping': () => { if (page) page.pinged = Date.now(); },
     'POST model': b => ai.choose(String(b.id)), 'POST ask': b => ai.ask(b), 'POST google/call': b => goog.call(b),
   };
   // Signing in, deleting and phone access can only be done at the computer.
@@ -84,7 +97,8 @@ export function appServer({ root, dir = dataFolder(), version = '', openai = {},
       if (b.on && !at) { phone = { on: false }; await record('phone').save(phone); throw fail('This computer is not on a home or office Wi-Fi, so a phone can\u2019t reach it.'); }
       return phoneState();
     },
-    'POST wipe': async () => { const told = await ai.signOut(); await goog.signOut(); await store.remove([...KEYS, 'chatgpt', 'google', 'phone']); ai.clear(); goog.clear(); phone = { on: false }; shut(); return { told }; },
+    'POST startup': async b => { if (!login.can) throw fail('Only the downloaded app can do this.'); await (b.on ? login.on() : login.off()); starts = { on: !!b.on, at: Date.now() }; await record('startup').save(starts); },
+    'POST wipe': async () => { if (login.can) await login.off(); starts = null; const told = await ai.signOut(); await goog.signOut(); await store.remove([...KEYS, 'chatgpt', 'google', 'phone', 'startup']); ai.clear(); goog.clear(); phone = { on: false }; shut(); return { told }; },
   };
   const body = async q => { const parts = []; let size = 0; for await (const c of q) { if ((size += c.length) > MAX) throw fail('That is too big to save.'); parts.push(c); } return Buffer.concat(parts).toString(); };
 
@@ -120,11 +134,11 @@ export function appServer({ root, dir = dataFolder(), version = '', openai = {},
     }
   };
   const server = createServer(handler(false)); server.requestTimeout = 0;
-  const timer = setInterval(() => { if (page && Date.now() - page.pinged > 200_000) letGo(page); watchPhone().catch(() => {}); }, 20_000); timer.unref();
+  const timer = setInterval(() => { if (page && Date.now() - page.pinged > 200_000) letGo(page); watchPhone().catch(() => {}); if (!page && Date.now() - seen > idle) worker.start().catch(() => {}); }, Math.min(20_000, idle)); timer.unref();
   return {
-    listen: p => new Promise((ok, no) => { server.once('error', no); server.listen(p, '127.0.0.1', async () => { server.off('error', no); port = server.address().port; await watchPhone().catch(() => {}); ok(port); }); }),
+    listen: p => new Promise((ok, no) => { server.once('error', no); server.listen(p, '127.0.0.1', async () => { server.off('error', no); port = server.address().port; await watchPhone().catch(() => {}); if (login.can && (await getStarts()).on) login.on().catch(() => {}); ok(port); }); }),
     /** Whether nothing has used the app for a while. It waits much longer when a phone may come back. */
-    unused: () => !page && !ai.waiting() && !goog.waiting() && Date.now() - seen > (phone?.on ? 24 * 60 : 30) * 60_000,
-    close: () => { clearInterval(timer); shut(); server.closeAllConnections(); return new Promise(r => server.close(r)); },
+    unused: () => !starts?.on && !page && !ai.waiting() && !goog.waiting() && Date.now() - seen > (phone?.on ? 24 * 60 : 30) * 60_000,
+    close: () => { clearInterval(timer); worker.stop(); shut(); server.closeAllConnections(); return new Promise(r => server.close(r)); },
   };
 }

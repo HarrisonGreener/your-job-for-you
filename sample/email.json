@@ -453,5 +453,46 @@
         }
       ]
     }
+  },
+  {
+    "ref": "e15",
+    "from_name": "Rachel Ong",
+    "from_email": "r.ong@example.edu",
+    "subject": "Not in tomorrow",
+    "body": "Hi,\n\nSorry, I'm not well and I won't be in tomorrow. I have 10C in period 2. They were about to look at how Mr Birling changes in An Inspector Calls.\n\nRachel",
+    "sample": {
+      "category": "Absence",
+      "urgent": true,
+      "welfare_concern": "",
+      "summary": "Rachel is unwell and will be away tomorrow. 10C needs cover in period 2.",
+      "reply": "Hi Rachel,\n\nSorry to hear that. Please don't worry about tomorrow. I'll sort out cover for 10C, and the lesson will carry on with Mr Birling so they don't lose time.\n\nRest up, and let me know in the evening if you think you'll need another day.\n\nBest wishes,\nHead of English",
+      "actions": [
+        {
+          "text": "Find someone to cover 10C, period 2",
+          "button": "none",
+          "topic": ""
+        },
+        {
+          "text": "Check the cover lesson for 10C",
+          "button": "none",
+          "topic": ""
+        }
+      ],
+      "absence": {
+        "away": true,
+        "from": "+1",
+        "to": "+1",
+        "lessons": [
+          {
+            "date": "+1",
+            "period": "2",
+            "class": "10C",
+            "topic": "How Mr Birling changes",
+            "text": "An Inspector Calls"
+          }
+        ]
+      },
+      "sources": []
+    }
   }
 ]

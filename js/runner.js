@@ -1,6 +1,7 @@
 import { config, schoolNow } from './config.js';
 import { addItem, agentRow, claim, findItem, flush, getItem, listItems, log, pastRequests, removeItems, replaceTodos, saveMark, saveRubric, setAgent, setting, updateItem } from './db.js';
 import { agents, agentById } from './agents.js';
+import { markAway } from './absence.js';
 import { school } from './school.js';
 import { instructions } from './instructions.js';
 import { buildSources, CHECK_SCHEMA, undash, verify, withCitations } from './check.js';
@@ -67,11 +68,17 @@ const welfareItem = (agent, job, phrase) => ({
 const flagWelfare = (item, phrase) => ({ ...item, priority: 'urgent', meta: { ...item.meta, warnings: item.meta.warnings.some(w => w.startsWith('Possible welfare concern')) ? item.meta.warnings : [`Possible welfare concern: it contains "${phrase}". ${SAFEGUARD}`, ...item.meta.warnings] } });
 
 const busy = new Set();
+/** Remembers who is away. Cover is then due at once, so it's still written if something interrupts it here. */
+export function recordAway(a) {
+  if (!markAway(a, school())) return false;
+  setAgent('cover', { last_slot: null }); log('Marked as away', `${a.teacher}, ${a.from} to ${a.to}`, { agent: 'inbox' }); return true;
+}
+export const writeCover = async () => busy.has('cover') || !agentRow('cover').enabled ? null : runAgent('cover');
 export async function runAgent(id, { manual = false } = {}) {
   const agent = agentById(id); if (!agent) throw new UserError('Unknown agent.');
   if (busy.has(id)) throw new UserError(`${agent.name} is already working.`);
   busy.add(id);
-  let made = 0, result;
+  let made = 0, result, cover = false;
   const errors = []; let quota = false;
   try {
     const why = blocked();
@@ -80,7 +87,7 @@ export async function runAgent(id, { manual = false } = {}) {
       const old = findItem(id, job.key), phrase = agent.kind === 'input' && welfareMatch(job.text, agent.input);
       let alert = old?.meta.welfare && old.status === 'pending' ? old.id : null; // still waiting for its draft
       if (old && !alert) {
-        if (!manual || agent.kind !== 'document' || old.status === 'pending') continue;
+        if (!manual || agent.kind !== 'document' || agent.once || old.status === 'pending') continue;
         job.key += `:${Date.now()}`; // asked again after deciding on the last one
       }
       try {
@@ -94,6 +101,7 @@ export async function runAgent(id, { manual = false } = {}) {
           removeItems(i => i.id === alert);
         } else made++;
         addItem(phrase ? flagWelfare(item, phrase) : item);
+        if (item.meta.absence && recordAway(item.meta.absence)) cover = true;
       } catch (e) {
         errors.push(e.message);
         if (e instanceof QuotaError) { quota = true; break; }
@@ -104,6 +112,7 @@ export async function runAgent(id, { manual = false } = {}) {
   finally { busy.delete(id); }
   setAgent(id, { last_run: new Date().toISOString(), last_result: result });
   if (made || errors.length) log(errors.length ? 'Ran with problems' : 'Ran', result, { agent: id });
+  if (cover && !quota) quota = (await writeCover())?.quota ?? false;
   return { made, errors, quota };
 }
 
@@ -188,9 +197,10 @@ export async function revise(id, note, draft) {
   if (!job) throw new UserError('The original is no longer available.');
   const next = finish(agent, job, await think(agent, job, s, { note, draft: draft ?? item.draft }));
   if (getItem(id).status !== 'pending') throw new UserError('This was dealt with while it was being rewritten.');
-  updateItem(id, { summary: next.summary, draft: next.draft, meta: next.meta, written_by: next.written_by });
+  updateItem(id, { summary: next.summary, draft: next.draft, meta: { ...next.meta, ...(item.meta.folder && { folder: item.meta.folder }) }, written_by: next.written_by });
   if (next.meta.actions) replaceTodos(id, next.meta.actions);
   log('Changes requested', note.trim(), { item: id, agent: item.agent });
+  if (next.meta.absence && recordAway(next.meta.absence)) await writeCover();
 }
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -203,6 +213,8 @@ export function dueSlot(agent, now = schoolNow()) {
   if (back < 0 || (back === 0 && now.time < at)) return null;
   return new Date(Date.parse(now.date) - back * 864e5).toISOString().slice(0, 10);
 }
+/** Another screen is taking over part-way through: let it do these agents again. */
+export const putBack = () => { for (const id of busy) setAgent(id, { last_slot: null }); };
 let ticking = false, restUntil = 0;
 export async function tick() {
   if (ticking || Date.now() < restUntil || setting('paused', false)) return;

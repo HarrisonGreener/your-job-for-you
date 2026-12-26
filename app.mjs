@@ -8,7 +8,7 @@ const root = import.meta.dirname, { version } = JSON.parse(readFileSync(join(roo
 const PORTS = [4311, 4312, 4313, 4314];
 
 function show(port) {
-  if (process.env.YOUR_JOB_NO_WINDOW) return;
+  if (process.env.YOUR_JOB_NO_WINDOW || process.argv.includes('--background')) return; // started with the computer
   const url = `http://localhost:${port}/`, run = (file, ...args) => spawn(file, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
   if (process.platform === 'win32') {
     const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles].filter(Boolean).map(d => join(d, 'Microsoft/Edge/Application/msedge.exe')).find(existsSync);

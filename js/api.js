@@ -1,8 +1,11 @@
 import { checkSignIn } from './ai.js';
-import { config, device, useDevice, VERSION } from './config.js';
-import { addInput, addTodo, agentRow, D, flush, getItem, listItems, listLog, log, openDb, openTodos, saveDevice, setAgent, setFiles, setSetting, setting, taskRubrics, tickTodo } from './db.js';
+import { config, daysUntil, device, useDevice, VERSION } from './config.js';
+import { addInput, addTodo, agentRow, D, flush, getItem, listInputs, listItems, listLog, log, openDb, openTodos, saveDevice, setAgent, setFiles, setSetting, setting, taskRubrics, tickTodo, updateItem } from './db.js';
+import { away, removeAway } from './absence.js';
+import { endings, isPublic, WHO, whoIs } from './people.js';
+import { FOLDERS } from './folders.js';
 import { agents, agentById, humanOnly } from './agents.js';
-import { approve, blocked, reject, revise, runAgent, UserError } from './runner.js';
+import { approve, blocked, recordAway, reject, revise, runAgent, UserError, writeCover } from './runner.js';
 import { loadFiles, SHEETS } from './files.js';
 import { instructions, isCustom, saveInstructions } from './instructions.js';
 import { addFile, blankSheet, loadSamples, parseCsv, removeFile, sampleSheet, school } from './school.js';
@@ -15,26 +18,70 @@ export async function start({ memory = false, saved, failed } = {}) {
   if (saved ?? !memory) { useDevice(saved ?? await store.read('device')); await checkSignIn(); }
   await loadFiles();
   if (memory) config.mode = 'sample';
+  if (!memory && config.mode === 'real') await store.write('sample', null);
   await openDb(memory ? null : await store.read(config.mode), { persist: !memory, failed });
   loadSamples();
 }
 const need = (v, what, max = 60_000) => { if (typeof v !== 'string' || !v.trim()) throw new UserError(`${what} is missing.`); return v.trim().slice(0, max); };
 const known = id => { if (id !== 'shared' && !agentById(id)) throw new UserError('Unknown agent.'); };
 const cell = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = `'${v}`; return `"${v.replaceAll('"', '""')}"`; };
+/** Approved work stays in its tab until it's moved to History, or for 30 days. */
+const kept = i => i.status === 'done' && !i.filed && Date.now() - Date.parse(i.decided) < 30 * 864e5;
+const newest = (a, b) => b.decided.localeCompare(a.decided);
+const savedMoved = n => `Saved.${n ? ` ${n === 1 ? '1 email' : `${n} emails`} moved. If a waiting reply no longer fits, ask for a rewrite.` : ''}`;
+/** Puts emails back under the right kind of person after the user changes who's who. */
+function resort(test) {
+  const s = school(), inputs = new Map(listInputs('email').filter(test).map(m => [`email:${m.id}`, m])); let moved = 0;
+  for (const i of listItems(x => x.agent === 'inbox' && inputs.has(x.key))) { const { kind } = whoIs(s, inputs.get(i.key)); if (kind !== i.meta.from) { updateItem(i.id, { meta: { ...i.meta, from: kind } }); moved++; } }
+  return moved;
+}
 const own = () => config.mode === 'real';
 const UNTOLD = 'You are signed out here, but ChatGPT could not be told. To be sure, remove Your Job For You in ChatGPT under Settings.';
 
 export const routes = {
   state: () => ({
     title: device.title || 'Your Job For You', mode: config.mode, ai: config.ai, limit: config.limit, account: config.account, tz: config.tz, paused: setting('paused', false),
-    students: own() ? school().students.length : null, google: { ready: !!config.google?.ready, linked: googleLinked() }, phone: config.account?.phone ?? {},
+    students: own() ? school().students.length : null, google: { ready: !!config.google?.ready, linked: googleLinked() }, phone: config.account?.phone ?? {}, startup: config.account?.startup ?? {},
     pending: listItems(i => i.status === 'pending' || i.status === 'failed').sort((a, b) => (b.action === 'acknowledge') - (a.action === 'acknowledge') || (b.priority === 'urgent') - (a.priority === 'urgent') || a.id - b.id),
-    todos: openTodos(), humanOnly,
+    done: listItems(kept).sort(newest),
+    endings: setting('endings', {}), away: away(school()), todos: openTodos(), humanOnly,
     agents: agents.map(a => ({ id: a.id, name: a.name, does: a.does, every: a.every, at: a.at, input: a.input, blocked: blocked(), ...agentRow(a.id) })),
   }),
-  history: () => ({ items: listItems(i => i.status === 'done' || i.status === 'rejected').sort((a, b) => b.decided.localeCompare(a.decided)).slice(0, 200), log: listLog() }),
+  history: () => ({ items: listItems(i => i.status === 'rejected' || i.status === 'done' && !kept(i)).sort(newest).slice(0, 1000), log: listLog() }),
   approve: async b => ({ message: await approve(b.id, b) }),
   reject: b => { reject(b.id, String(b.note ?? '').slice(0, 2000)); return { message: 'Rejected. Nothing was sent.' }; },
+  /** Everyone who has written, and any address or ending the user has marked. */
+  people: () => {
+    const s = school(), marks = setting('people', {}), seen = new Map();
+    for (const m of listInputs('email').reverse()) { const at = m.from_email.toLowerCase(); if (!seen.has(at)) { const { kind, how } = whoIs(s, m); seen.set(at, { email: at, name: m.from_name, kind, how, marked: !!marks[at] }); } }
+    for (const [email, kind] of Object.entries(marks)) if (!seen.has(email)) seen.set(email, { email, name: '', kind, how: 'You marked them', marked: true });
+    return [...seen.values()].slice(0, 300);
+  },
+  person: b => {
+    const email = need(b.email, 'The email address', 200).toLowerCase(), marks = { ...setting('people', {}) };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError('Type a whole email address.');
+    if (b.kind && !WHO.includes(b.kind)) throw new UserError('Choose who they are.');
+    if (b.kind) marks[email] = b.kind; else delete marks[email];
+    setSetting('people', marks);
+    const moved = resort(m => m.from_email.toLowerCase() === email);
+    return { message: savedMoved(moved) };
+  },
+  endings: b => {
+    const clean = Object.fromEntries(['staff', 'student'].map(k => [k, endings(String(b[k] ?? '').slice(0, 500))])), all = [...clean.staff, ...clean.student];
+    if (all.some(d => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d))) throw new UserError('Type the part after the @, such as school.edu.');
+    const open = all.find(isPublic); if (open) throw new UserError(`Anyone can have an address ending in ${open}, so it can't be used for your school.`);
+    setSetting('endings', { staff: clean.staff.join(', '), student: clean.student.join(', ') });
+    return { message: savedMoved(resort(() => true)) };
+  },
+  /** The user confirms that someone the app only guessed was a teacher really is away. */
+  'away/add': async b => {
+    const i = getItem(b.id), a = i?.meta.maybe_away; if (!a) throw new UserError('That has already been dealt with.');
+    updateItem(b.id, { meta: { ...i.meta, maybe_away: undefined, absence: a } }); recordAway(a); await writeCover(); return { message: `${a.teacher} is marked as away. Their lessons are in Cover.` };
+  },
+  'away/remove': b => { removeAway(Number(b.id), school()); return { message: 'Removed.' }; },
+  /** Moves approved work out of its tab. */
+  file: b => { const ids = listItems(i => kept(i) && b.ids.includes(i.id)).map(i => i.id); for (const id of ids) updateItem(id, { filed: true }); return { message: ids.length === 1 ? 'Moved to History.' : `${ids.length} moved to History.` }; },
+  folder: b => { const i = getItem(b.id); if (!i || !FOLDERS.includes(b.folder)) throw new UserError('Choose a folder from the list.'); updateItem(b.id, { meta: { ...i.meta, folder: b.folder } }); return { message: `Moved to ${b.folder}.` }; },
   revise: async b => { await revise(b.id, String(b.note ?? '').slice(0, 2000), b.draft); return { message: 'Rewritten.', item: getItem(b.id) }; },
   run: async b => {
     const r = await runAgent(b.agent, { manual: true });
@@ -46,6 +93,7 @@ export const routes = {
     const id = `added:${Date.now()}${Math.random().toString(36).slice(2)}`;
     if (!own() && !config.ai) throw new UserError('Sign in with ChatGPT in Settings first. Until then you can only see the built-in examples.');
     if (b.kind === 'email') addInput('email', id, { kind: ['student', 'staff', 'other'].includes(b.from) ? b.from : 'parent', from_name: need(b.from_name, 'Their name', 200), from_email: need(b.from_email, 'The email address', 200), subject: need(b.subject, 'The subject', 300), body: need(b.text, 'The email') });
+    else if (b.kind === 'lesson') { const date = need(b.date, 'The date', 10); if (!/^\d{4}-\d\d-\d\d$/.test(date) || daysUntil(date) < 0 || daysUntil(date) > 14) throw new UserError('Choose a date in the next two weeks.'); addInput('lesson', id, { date, class: need(b.class, 'The class', 100), period: String(b.period ?? '').slice(0, 30), topic: need(b.topic, 'The topic', 300), text: String(b.text ?? '').slice(0, 300) }); }
     else if (b.kind === 'request') addInput('request', id, { type: need(b.type, 'The type of work', 100), course: need(b.course, 'The course', 200), topic: need(b.topic, 'The topic', 300), notes: String(b.notes ?? '').slice(0, 60_000), curriculum: String(b.curriculum ?? '').slice(0, 60_000) });
     else {
       const rubric = b.rubric ? taskRubrics().find(x => x.id === b.rubric) : null;
@@ -54,7 +102,7 @@ export const routes = {
       if (rubric) { b.course = rubric.course; b.piece ||= rubric.title; }
       addInput('work', id, { rubric_id: rubric?.id, student: need(b.student, 'The student', 200), class: String(b.class ?? '').slice(0, 100), course: need(b.course, 'The course. Add your marking criteria in Settings if the list is empty. It', 200), piece: need(b.piece, 'The task', 500), coursework: !!b.coursework, text: need(b.text, 'The work') });
     }
-    const r = await runAgent({ email: 'inbox', request: 'resources' }[b.kind] ?? 'marking', { manual: true });
+    const r = await runAgent({ email: 'inbox', request: 'resources', lesson: 'cover' }[b.kind] ?? 'marking', { manual: true });
     return { message: r.made ? 'Added. The draft is ready to check.' : ['Added, but not drafted yet.', ...r.errors].join(' ') };
   },
   courses: () => [...taskRubrics().map(x => ({ value: `r${x.id}`, label: `${x.title} (its own rubric)` })), ...school().rubrics.map(x => ({ value: x.match[0], label: `${x.match[0]} (exam criteria)` }))],
@@ -70,13 +118,22 @@ export const routes = {
   /** Called once after signing in. */
   'ai/ready': async () => {
     const first = !device.welcomed; log('Signed in with ChatGPT', config.account.model?.name); await saveDevice({ welcomed: true });
+    // Connecting an account means it's being used for real, so the made-up school goes.
+    if (!own()) { await routes.school({ mode: 'real' }); return { first: true, cleared: true, reload: true, discard: true }; }
     return { first };
   },
   'ai/model': async b => { await local('model', { body: { id: b.id } }); await checkSignIn(); return { message: 'Saved.' }; },
   'ai/stop': async () => { const { told } = await local('signout'); await checkSignIn(); log('Signed out of ChatGPT'); return { message: told ? 'Signed out of ChatGPT.' : UNTOLD }; },
   todo: b => { if (b.text != null) addTodo({ text: need(b.text, 'The to-do', 300) }); else tickTodo(Number(b.id), !!b.done); return { message: b.text != null ? 'Added.' : '' }; },
   title: async b => { await saveDevice({ title: String(b.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) }); return { message: 'Name saved.' }; },
-  school: async b => { await flush(); await saveDevice({ mode: b.mode === 'real' ? 'real' : 'sample' }); return { reload: true }; },
+  school: async b => { await flush(); await saveDevice({ mode: b.mode === 'real' ? 'real' : 'sample' });
+    // With a real school to look after, the app starts with the computer, unless the user has already chosen.
+    const s = config.account?.startup; if (b.mode === 'real' && s?.can && !s.chosen) await local('startup', { body: { on: true } }).catch(e => log('Could not start with the computer', e.message));
+    if (b.mode !== 'real') return { reload: true };
+    await flush(); await store.write('sample', null); // last of all, so nothing made up is saved again
+    return { reload: true, discard: true };
+  },
+  startup: async b => { await local('startup', { body: { on: !!b.on } }); await checkSignIn(); return { message: b.on ? 'On. It will open quietly when you sign in to this computer.' : 'Off. It now closes a while after you do.' }; },
   files: () => ({
     sheets: Object.entries(SHEETS).map(([name, about]) => ({ name, about, rows: D.files?.[`${name}.csv`] == null ? null : parseCsv(D.files[`${name}.csv`]).length })),
     texts: Object.keys(D.files ?? {}).filter(k => k.endsWith('.txt') || k.startsWith('knowledge/')).map(key => ({ key, name: key.replace('knowledge/', '') })),

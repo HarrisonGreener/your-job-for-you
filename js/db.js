@@ -38,6 +38,8 @@ export function addItem(i) {
   log('Drafted', i.title, { item: id, agent: i.agent });
   return id;
 }
+/** Work that was already approved. Only the made-up school starts with any. */
+export function addPast(i, days) { const at = new Date(Date.now() - days * 864e5).toISOString(); D.items.push(copy({ meta: {}, priority: 'normal', written_by: 'Example', ...i, id: ++D.seq, status: 'done', created: at, decided: at })); save(); }
 export function updateItem(id, f) { Object.assign(D.items.find(i => i.id === id), copy(f)); save(); }
 export function removeItems(test) {
   const gone = new Set(D.items.filter(test).map(i => i.id));
@@ -62,6 +64,7 @@ export function addInput(kind, key, value) {
   if (D.inputs.some(x => x.key === key)) return 0;
   D.inputs.push(copy({ ...value, id: ++D.seq, input: kind, key })); save(); return 1;
 }
+export function removeInputs(test) { D.inputs = D.inputs.filter(x => !test(x)); save(); }
 export const hasInput = key => D.inputs.some(x => x.key === key);
 export const listInputs = kind => copy(D.inputs.filter(x => x.input === kind));
 /** Rubrics written for one piece of work and approved. The id is the approved item's id. */

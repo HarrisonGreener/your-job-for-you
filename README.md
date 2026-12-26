@@ -57,13 +57,17 @@ You'll see a made-up school with sample emails and work. Try anything you like: 
 1. On the Home page, choose **Continue with ChatGPT**.
 2. Sign in on ChatGPT's own page and agree to let the app use your plan.
 
+The sample school is deleted as soon as you sign in. From then on you only see your own.
+
 ### 4. Add your school
 
-1. On the Home page, choose **Set up my school**. The sample data goes away.
-2. In **Settings > Your school > Your files**, download the **Blank** students file.
-3. Fill it in with Excel or Google Sheets, and save it as **CSV**.
-4. Choose **Add files** and pick it.
-5. Add your handbook, policies and syllabus the same way, as Word, PDF or text files. The more you add, the better the drafts.
+1. In **Settings > Your school > Your files**, download the **Blank** students file.
+2. Fill it in with Excel or Google Sheets, and save it as **CSV**.
+3. Choose **Add files** and pick it.
+4. Do the same with **Staff** and **Timetable**, so it can arrange cover when a teacher is away.
+5. Add your handbook, policies and syllabus as Word, PDF or text files. The more you add, the better the drafts.
+
+**Tell it who's who.** In **Settings > Who's who**, type how teachers' and students' email addresses end, such as `school.edu` and `students.school.edu`. It then sorts every email by itself. Normal addresses, such as Gmail, count as parents, and other organisations go under Others. You can correct one person at any time.
 
 ### 5. Link your email
 
@@ -98,15 +102,62 @@ There’s nothing to download on a phone. The app on your computer gives you you
    - **iPhone:** in Safari, tap **Share**, then **Add to Home Screen**.
    - **Android:** in Chrome, open the menu, then tap **Add to Home screen**.
 
-Your phone works through your computer, so the computer must be on, with the app opened once since it started. Only use Wi-Fi you trust, and keep the code private.
+Your phone works through your computer, so the computer must be on and awake. Only use Wi-Fi you trust, and keep the code private.
+
+### 7. Leave it running
+
+The app starts by itself when you sign in to your computer. You can close its window: it keeps collecting emails and writing drafts in the background. It never sends anything by itself.
+
+- **Stop your computer sleeping.** On Windows, open **Settings > System > Power**. On a Mac, open **System Settings** and search for **sleep**.
+- **Keep the downloaded file where it is.** If you move it, open the app once from its new place.
+- **To change this,** open **Settings > Running in the background**.
 
 ## Use it every day
 
-1. Open the app. It collects new emails and handed-in work while it's open.
-2. Read each draft and change anything you like.
+1. Open the app, or tap it on your phone. **Home** lists what needs you, most important first, with your to-do list just below. Each kind of work also has its own tab. On a phone, tap the three lines at the top to see the tabs.
+2. Under **To approve**, read what's been written and change anything you like.
 3. Choose **Send reply** or **Approve**. Choose **Reject** to throw it away.
+4. Finished work moves to **Approved** in the same tab. Choose **Move to History** when you're done with it. This also happens by itself after 30 days.
+
+**It files itself.** Emails go into Parents, Students, Staff and Others. Work goes into subjects, such as English Literature, History and Geography. You can change the folder if it picks the wrong one.
 
 To make a worksheet or quiz, open **Create work**. You can drop in Word, PowerPoint, PDF or text documents for it to follow.
+
+## What happens in the background
+
+While your computer is on, the app does all of this by itself. It only writes drafts. **Nothing is sent, saved to Google or recorded as a mark until you approve it.**
+
+**Every 10 minutes**
+
+1. Collects unread emails from Gmail and handed-in Google Docs from Classroom. Newsletters and automatic messages are left alone.
+2. Works out whether each email is from a parent, student, teacher or someone else.
+3. Looks for worrying words and puts those emails at the top at once, even before a reply is written.
+4. Writes a reply and lists what you need to do.
+5. If a teacher writes to say they'll be away, marks them as away, finds their lessons in your timetable and writes the cover work. A student's email never does this.
+6. Marks new work against your criteria, or the rubric that was made with the task.
+
+**Every day and week**
+
+| When | What it writes |
+|---|---|
+| Every day, 6:30am | Cover lessons for the next two weeks |
+| Every day, 4pm | What to teach a class again, from the marks you approved |
+| Monday, 7am | Students who need support, units to plan, exam deadlines, staff visits and training |
+| Monday, 7am, once a month | Results review and improvement plan |
+| Tuesday, 7am | Trips, competitions and events |
+| Wednesday, 7am | Moderation notes and budget check |
+| Thursday, 3pm | Meeting agenda and update for school leaders |
+| Friday, 7am | Reports |
+
+**Every time it writes something**
+
+1. Swaps known names for codes before anything goes to ChatGPT, and puts them back afterwards.
+2. Reads your files, the agent's instructions and the changes you've asked for before.
+3. Has a second check look for mistakes.
+4. Compares quotations and numbers with your files, and warns you if they don't match.
+5. Puts it in the right tab and folder.
+
+If the computer was off, it catches up once when it's next on. If your ChatGPT plan runs out, it waits and tries again. To stop everything, choose **Settings > Pause all agents**. To change or turn off one agent, open **Settings > Your agents**.
 
 ## Good to know
 
@@ -120,7 +171,7 @@ To make a worksheet or quiz, open **Create work**. You can drop in Word, PowerPo
 
 | Problem | What to do |
 |---|---|
-| The phone can't connect | Check that the computer is on, the app is open and both use the same Wi-Fi. Then scan the code again. |
+| The phone can't connect | Check that the computer is on and awake, the app has been opened, and both use the same Wi-Fi. Then scan the code again. |
 | Google says the app is blocked | Ask IT to [mark the client ID as trusted](docs/privacy.md#what-the-app-asks-google-for). |
 | A document has no text | It may be a scan or photo. Paste the text instead. |
 | You want to start again | Choose **Settings > Delete everything**. |

@@ -4,7 +4,7 @@ const INSTRUCTIONS = ['shared', 'checker', 'inbox', 'marking', 'resources', 'mod
 export const SHEETS = {
   students: 'Students and their parents. Start with this one.', staff: 'Your department\u2019s teachers.', rubrics: 'Your exam board\u2019s marking criteria.',
   deadlines: 'Exam and coursework dates.', curriculum: 'Units you teach. Put \u201cneeded\u201d in status to have one written.', cover: 'Lessons that need cover.',
-  moderation: 'Work marked by two teachers.', budget: 'Budget lines and spending.', events: 'Trips, competitions and clubs.', notes: 'Items for your next meeting.',
+  timetable: 'Who teaches what, and when. Used to find cover when a teacher is away.', moderation: 'Work marked by two teachers.', budget: 'Budget lines and spending.', events: 'Trips, competitions and clubs.', notes: 'Items for your next meeting.',
 };
 export const originals = {}; // path -> text
 
@@ -18,6 +18,6 @@ async function read(path) {
 }
 export async function loadFiles() {
   const paths = [...INSTRUCTIONS.map(x => `instructions/${x}.txt`), ...Object.keys(SHEETS).map(x => `sample/${x}.csv`),
-    ...['voice.txt', 'Assessment policy.txt', 'Department handbook.txt', 'email.json', 'work.json', 'request.json'].map(x => `sample/${x}`)];
+    ...['voice.txt', 'Assessment policy.txt', 'Department handbook.txt', 'email.json', 'work.json', 'request.json', 'past.json'].map(x => `sample/${x}`)];
   await Promise.all(paths.map(async p => { originals[p] = (await read(p)).replace(/\r\n?/g, '\n'); }));
 }

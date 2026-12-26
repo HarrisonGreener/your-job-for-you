@@ -2,14 +2,16 @@
 // A phone opens the app with a secret key in its link. The computer itself needs no key.
 const key = new URLSearchParams(globalThis.location?.search ?? '').get('k');
 export const onPhone = !!key;
-let lease = null;
+let lease = null, base = '';
+/** Used when the agents work with no window open. */
+export const connect = (address, id) => { base = address; lease = id; };
 const headers = () => ({ 'x-your-job': key ?? '1', ...(lease && { 'x-lease': lease }) }), pause = ms => new Promise(r => setTimeout(r, ms));
 export const UNREACHABLE = onPhone ? 'Can\u2019t reach your computer. Check that it is on, the app has been opened there, and your phone is on the same Wi-Fi.' : 'The app has closed. Open Your Job For You again.';
 
 export class LocalError extends Error {}
 export async function local(path, { method = 'POST', body } = {}) {
   let r;
-  try { r = await fetch(`/local/${path}`, { method, headers: { ...headers(), ...(body !== undefined && { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+  try { r = await fetch(`${base}/local/${path}`, { method, headers: { ...headers(), ...(body !== undefined && { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch { throw new LocalError(UNREACHABLE); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new LocalError(j.error ?? 'Something went wrong in the app.'), { quota: j.quota, limit: j.limit, signIn: j.signIn, google: j.google });

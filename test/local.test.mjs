@@ -114,7 +114,7 @@ test('a phone gets in only with its key, only when allowed, and can\u2019t chang
   const { local, make } = await run(t); assert.equal((await local('status')).phone.on, false);
   const { url } = await local('phone', { on: true }), u = new URL(url), key = u.searchParams.get('k'), phone = make(u.origin, key); assert.ok(key.length >= 22);
   assert.equal((await fetch(url)).status, 200); assert.equal((await phone('status')).code, 200); assert.equal((await make(u.origin, '1')('status')).code, 403); assert.equal((await make(u.origin, 'x'.repeat(22))('store/real')).code, 403);
-  for (const p of ['signin', 'signout', 'wipe', 'quit', 'phone', 'google/client', 'google/signin', 'google/signout']) assert.equal((await phone(p, {})).code, 404, p);
+  for (const p of ['signin', 'signout', 'wipe', 'quit', 'phone', 'google/client', 'google/signin', 'google/signout', 'startup']) assert.equal((await phone(p, {})).code, 404, p);
   assert.equal((await fetch(`${u.origin}/auth/callback?state=x`)).status, 404);
   await local('phone', { on: false }); await assert.rejects(fetch(url)); assert.notEqual(new URL((await local('phone', { on: true })).url).searchParams.get('k'), key);
 });
@@ -130,4 +130,39 @@ test('Google is linked once, and only Google\u2019s addresses can be called', as
   assert.equal(JSON.parse((await call({ url: 'https://gmail.googleapis.com/x' })).text).ok, 1); assert.equal(seen.at(-1)[1].headers.authorization, 'Bearer ga');
   const n = seen.length; for (const url of ['https://evil.example/', 'http://gmail.googleapis.com/', 'https://gmail.googleapis.com.evil.example/']) assert.match((await call({ url })).error, /not allowed/); assert.equal(seen.length, n);
   await local('wipe', {}); assert.equal((await local('status')).google.linked, false);
+});
+test('with no window open, emails are drafted but never sent, and a window takes over cleanly', async t => {
+  const calls = []; let mail = 1;
+  const b = x => Buffer.from(x).toString('base64url'), letter = id => ({ id, threadId: id, internalDate: String(Date.now()), labelIds: ['INBOX', 'UNREAD'], payload: { mimeType: 'text/plain', headers: [{ name: 'From', value: 'Pat Lee <pat@example.com>' }, { name: 'Subject', value: 'Question ' + id }, { name: 'Message-ID', value: '<' + id + '>' }], body: { data: b('When is the exam?') } } });
+  const get = async (u, o = {}) => { u = String(u); calls.push([o.method ?? 'GET', u]);
+    if (u.endsWith('/token')) return Response.json({ access_token: 'ga', refresh_token: 'gr', expires_in: 3600, scope: 'x' });
+    if (/messages\/\w+/.test(u)) return Response.json(letter(u.match(/messages\/(\w+)/)[1])); if (/messages\?/.test(u)) return Response.json({ messages: Array.from({ length: mail }, (_, i) => ({ id: 'm' + i })) }); return Response.json({}); };
+  const quiet = { can: true, on: async () => { calls.push(['login on', '']); }, off: async () => { calls.push(['login off', '']); } };
+  const { openai, local, signIn, at } = await run(t, { googleAt: { fetch: get }, login: quiet, idle: 40, every: 60 });
+  await signIn(); const wait = async (f, what) => { for (let i = 0; i < 100; i++) { if (await f()) return; await new Promise(r => setTimeout(r, 50)); } assert.fail(what); };
+  const draft = { category: 'x', urgent: false, summary: 's', reply: 'I will find out.', welfare_concern: '', actions: [], sources: [], unsupported: [] };
+  let hold = 0; openai.reply = async (s, json) => { const text = JSON.stringify(openai.asked.at(-1).text.format.schema.required.includes('corrected_text') ? { problems: [], corrected_text: '' } : draft); await new Promise(r => setTimeout(r, hold)); s.writeHead(200, { 'content-type': 'text/event-stream' }); s.end(`data: ${JSON.stringify({ type: 'response.output_text.delta', delta: text })}\n\ndata: {"type":"response.completed","response":{"usage":{"input_tokens":1,"output_tokens":1}}}\n\n`); };
+  // A school that is already set up and linked
+  const first = await open(at, '1'); await local('store/device', { mode: 'real' }, { method: 'PUT', lease: first.lease });
+  await local('store/real', { inputs: [{ id: 1, input: 'email', key: 'k1', from_name: 'Pat', from_email: 'pat@example.com', subject: 'Exam', body: 'When is the exam?', kind: 'parent' }], seq: 1 }, { method: 'PUT', lease: first.lease }); first.close();
+  await new Promise(r => setTimeout(r, 300)); assert.equal(openai.asked.length, 0, 'does nothing until it is switched on');
+  await local('startup', { on: true }); assert.ok(calls.some(c => c[0] === 'login on')); assert.deepEqual((await local('status')).startup, { can: true, on: true, chosen: true });
+  const drafts = async () => (await local('store/real')).items?.filter(i => i.agent === 'inbox') ?? [];
+  await wait(async () => (await drafts()).length === 1, 'an email is drafted with no window'); assert.equal((await drafts())[0].status, 'pending'); assert.ok(!calls.some(c => /send/.test(c[1])));
+  assert.equal((await local('free')).free, true, 'a window may take over');
+  const two = await open(at, '1'); assert.equal(two.code, 200); const saved = await local('store/real'); assert.equal((await local('store/real', saved, { method: 'PUT', lease: two.lease })).code, 200);
+  // A window opens while a reply is being written: the email is drafted once, by whichever comes next.
+  saved.inputs.push({ ...saved.inputs[0], id: 900, key: 'k2', subject: 'Second' }); saved.agents.inbox.last_slot = null; saved.seq = 900; await local('store/real', saved, { method: 'PUT', lease: two.lease }); hold = 700; const n = openai.asked.length; two.close();
+  await wait(() => openai.asked.length > n, 'starts the second'); const three = await open(at, '1'); await new Promise(r => setTimeout(r, 1600));
+  assert.equal((await drafts()).length, 1); assert.equal((await local('store/real')).agents.inbox.last_slot, null); hold = 0; three.close();
+  await wait(async () => (await drafts()).length === 2, 'and it is done afterwards'); await new Promise(r => setTimeout(r, 200)); assert.equal((await drafts()).length, 2);
+  await local('startup', { on: false }); assert.ok(calls.some(c => c[0] === 'login off')); assert.equal((await local('status')).startup.on, false);
+});
+test('starting with the computer is set up for each system, and can be undone', async () => {
+  const { startup } = await import('../local/startup.mjs'), ran = [], home = mkdtempSync(join(tmpdir(), 'yjsu-'));
+  const win = startup({ can: true, platform: 'win32', exe: 'C:\\My Apps\\Job.exe', run: async (f, a) => { ran.push([f, ...a]); } }); await win.on(); await win.off();
+  assert.deepEqual(ran[0].slice(0, 2), ['reg', 'add']); assert.ok(ran[0].includes('"C:\\My Apps\\Job.exe" --background')); assert.equal(ran[1][1], 'delete');
+  const mac = startup({ can: true, platform: 'darwin', exe: '/Applications/A & B.app/app', home }), file = join(home, 'Library/LaunchAgents/io.github.harrisongreener.your-job-for-you.plist');
+  await mac.on(); assert.match(readFileSync(file, 'utf8'), /A &amp; B\.app\/app<\/string><string>--background/); await mac.off(); assert.ok(!existsSync(file));
+  await assert.rejects(startup({ can: true, platform: 'darwin', exe: '/private/AppTranslocation/x', home }).on(), /Applications/); assert.equal(startup().can, false);
 });

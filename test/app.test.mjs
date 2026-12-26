@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import { config } from '../js/config.js';
 import { routes, start } from '../js/api.js';
 import { school, parseCsv } from '../js/school.js';
-import { addInput, addItem, D, getItem, listItems, openDb, setFiles } from '../js/db.js';
+import { addInput, addItem, removeInputs, removeItems, D, getItem, listItems, openDb, setFiles } from '../js/db.js';
 import { agents, agentById } from '../js/agents.js';
 import * as R from '../js/runner.js';
+import { away, lessonKey, markAway, readAbsence } from '../js/absence.js';
+import { schoolNow } from '../js/config.js';
+import { folderOf } from '../js/folders.js';
+import { whoIs } from '../js/people.js';
 import * as P from '../js/privacy.js';
 import { instructions } from '../js/instructions.js';
 import { sync } from '../js/google.js';
@@ -30,8 +34,9 @@ test('every agent runs on the sample school and has its own instructions', async
   for (const a of agents) {
     assert.ok(instructions(a.id).length > 200, a.id);
     const r = await R.runAgent(a.id);
-    assert.deepEqual(r.errors, [], a.id); if (a.id !== 'reteach') assert.ok(r.made > 0, a.id); // that one waits for approved marks
+    assert.deepEqual(r.errors, [], a.id); if (!['reteach', 'cover'].includes(a.id)) assert.ok(r.made > 0, a.id); // one waits for approved marks, the other already ran when a teacher wrote in sick
   }
+  assert.equal(listItems(of('cover')).length, 2);
   for (const i of listItems()) {
     assert.ok(!i.meta.sources?.some(s => !s.found), `${i.title}: sample citation not found`);
     assert.ok(!/undefined|NaN|\[object/.test(i.draft + i.source + i.summary), i.title);
@@ -101,7 +106,7 @@ test('an email goes out once, with edits, and sample mode sends nothing', async 
   assert.match(both.find(x => x.value).value, /nothing was sent/i); assert.equal(getItem(i.id).draft, 'Edited');
 });
 test('student work saves the answers separately', async () => {
-  const i = listItems(of('resources'))[0];
+  const i = listItems(x => x.agent === 'resources' && x.status === 'pending')[0];
   await R.approve(i.id, { teacherNotes: 'My notes' });
   const { docs } = getItem(i.id).meta; assert.equal(docs.length, 3); assert.equal(docs[1].text, 'My notes'); assert.match(docs[2].text, /Total: \d+ marks/);
 });
@@ -238,4 +243,62 @@ test('approved marks become a plan for the next lesson, and the next piece is ch
   assert.equal((await R.runAgent('reteach')).made, 1); const asked = JSON.stringify(sent[6]);
   assert.match(asked, /Pieces marked: 2/); assert.match(asked, /\(AO1\): 46%/); assert.doesNotMatch(asked, /Mei Lin|Arjun/);
   assert.equal(newest().status, 'pending');
+});
+test('a teacher who emails to say they are away is marked as away and cover is drafted, but a student never is', async t => {
+  real(t); removeInputs(i => i.input === 'absence'); removeItems(i => i.agent === 'cover'); const day = n => new Date(Date.parse(schoolNow().date) + n * 864e5), iso = n => day(n).toISOString().slice(0, 10), wd = day(1).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+  setFiles({ 'staff.csv': 'name,role,email\nRachel Ong,Teacher,r@x.sg', 'students.csv': 'name,year,class,student_email\nBen Low,10,10C,ben@x.sg', 'timetable.csv': `teacher,day,period,class,topic,text\nRachel Ong,${wd},2,10C,Birling,An Inspector Calls\nRachel Ong,${wd},5,12L,Poems,Anthology\nSomeone Else,${wd},1,9A,x,y` });
+  const absence = { away: true, from: iso(1), to: iso(1), lessons: [{ date: iso(1), period: '2', class: '10c', topic: 'Act 2', text: '' }] }, lesson = answer({ document: 'Read Act 2 again.', checks: [] });
+  const write = (id, from) => addInput('email', id, { from_name: 'A Person', from_email: from, subject: 'Tomorrow', body: 'I will not be in tomorrow.' }), covers = () => listItems(i => i.agent === 'cover' && i.key.includes(iso(1)) && /10c|12l/.test(i.key));
+  chatgpt(t, answer({})); await R.runAgent('inbox'); chatgpt(t, answer({ absence })); write('ab1', 'ben@x.sg'); await R.runAgent('inbox'); assert.equal(away(school()).length, 0, 'a student'); assert.equal(newest().meta.absence, undefined);
+  chatgpt(t, answer({ absence }), undefined, lesson, undefined, lesson); write('ab2', 'r@x.sg'); await R.runAgent('inbox');
+  assert.deepEqual(away(school()).map(a => [a.teacher, a.lessons]), [['Rachel Ong', 2]]); assert.equal(covers().length, 2); assert.ok(covers().every(i => i.status === 'pending' && !/Rachel/.test(i.draft + i.source)));
+  assert.match(covers().find(i => /10c/.test(i.key)).source, /Act 2/); assert.equal((await R.runAgent('cover', { manual: true })).made, 0, 'one draft for each lesson');
+  await R.approve(covers()[0].id); routes['away/remove']({ id: away(school())[0].id }); assert.equal(away(school()).length, 0); assert.deepEqual(covers().map(i => i.status), ['done'], 'approved cover stays');
+});
+test('finished work sorts itself into folders, and moves to History when asked', () => {
+  const item = o => ({ meta: {}, title: '', summary: '', source: '', ...o });
+  for (const [o, f] of [[{ meta: { course: 'Year 9 History' }, title: 'Letters home' }, 'History'], [{ title: 'Worksheet: Rivers and coasts' }, 'Geography'], [{ meta: { course: 'GCSE English Literature' }, title: 'A history of kings' }, 'English Literature'], [{ title: 'Budget check' }, 'General'], [{ title: 'Budget check', meta: { folder: 'Maths' } }, 'Maths']]) assert.equal(folderOf(item(o)), f);
+  const s = routes.state(), i = s.done.find(x => x.agent === 'resources'); assert.ok(i); assert.ok(!routes.history().items.some(x => x.id === i.id));
+  routes.folder({ id: i.id, folder: 'History' }); assert.equal(folderOf(getItem(i.id)), 'History'); assert.throws(() => routes.folder({ id: i.id, folder: 'Nope' }), /list/);
+  routes.file({ ids: [i.id, s.pending[0]?.id] }); assert.ok(routes.history().items.some(x => x.id === i.id)); assert.ok(!routes.state().done.some(x => x.id === i.id)); assert.ok(!s.pending[0] || !getItem(s.pending[0].id).filed, 'waiting work is never filed');
+});
+test('teachers, students and parents are told apart, and the user can correct it', async t => {
+  real(t); setFiles({ 'staff.csv': 'name,role,email\nRachel Ong,Teacher,r.ong@school.sg', 'students.csv': 'name,year,class,student_email,parent_email\nBen Low,10,10C,s1234567@school.sg,low@gmail.com' });
+  const who = (from_email, body = 'Hello') => whoIs(school(), { from_email, subject: 'x', body }).kind;
+  for (const [e, k, b] of [['R.Ong@school.sg', 'staff'], ['s7654321@school.sg', 'student'], ['new.teacher@school.sg', 'staff'], ['amy@students.school.sg', 'student'], ['low@gmail.com', 'parent'], ['x@gmail.com', 'parent'], ['x@museum.org', 'parent', 'My son is unwell'], ['r.ong@school.sg.evil.com', 'other'], ['visits@museum.org', 'other']]) assert.equal(who(e, b), k, e);
+  addInput('email', 'who1', { from_name: 'New Teacher', from_email: 'new.teacher@school.sg', subject: 'Ben Low', body: 'Hi' }); const sent = chatgpt(t, answer({})); await R.runAgent('inbox'); const i = listItems(x => x.title === 'Ben Low')[0]; assert.equal(i.meta.from, 'staff');
+  assert.ok(!/"latest_percent"/.test(JSON.stringify(sent[0])), 'a guess never opens student records');
+  assert.match(routes.person({ email: 'new.teacher@school.sg', kind: 'student' }).message, /1 email moved/); assert.equal(getItem(i.id).meta.from, 'student'); assert.equal(routes.people().find(p => p.email === 'new.teacher@school.sg').how, 'You marked them');
+  routes.person({ email: 'new.teacher@school.sg', kind: null }); assert.equal(getItem(i.id).meta.from, 'staff');
+assert.throws(() => routes.person({ email: 'nope', kind: 'staff' }), /whole/);
+  setFiles(null); t.after(() => routes.endings({})); routes.endings({ staff: ' @Academy.edu.sg ', student: 'pupils.academy.edu.sg, old.org' });
+  for (const [e, k] of [['ann@academy.edu.sg', 'staff'], ['123@academy.edu.sg', 'staff'], ['ben@pupils.academy.edu.sg', 'student'], ['z@old.org', 'student'], ['mum@yahoo.com.sg', 'parent'], ['a@fakeacademy.edu.sg', 'other']]) assert.equal(who(e), k, e);
+  routes.endings({ staff: 'one.edu' }); assert.equal(who('ann@students.one.edu'), 'student'); assert.equal(who('s1234@one.edu'), 'student'); assert.equal(whoIs(school(), { from_email: 'ann@one.edu' }).sure, false);
+  routes.endings({ staff: 'one.edu', student: 'one.edu' }); assert.equal(who('s12345@one.edu'), 'student'); assert.equal(who('ann@one.edu'), 'staff');
+  assert.throws(() => routes.endings({ staff: 'gmail.com' }), /Anyone/); assert.throws(() => routes.endings({ staff: 'school' }), /after the @/);
+});
+test('reports and support plans see skills only from marks that were approved', t => {
+  real(t); setFiles({ 'students.csv': 'name,year,class,teacher,course,target,latest,previous\nZed Ng,11,11Z,T,GCSE,70,50,60', 'curriculum.csv': 'year,term,unit,text,weeks,status,notes\nYear 7,Term 1,Myths,Beowulf,6,ready,\nYear 7,Term 2,Poems,Anthology,6,needed,x' });
+  const facts = id => agentById(id).collect(school())[0].facts, id = addItem({ agent: 'marking', key: 'zz', action: 'record_mark', title: 'z', summary: '', draft: 'f', source: '', meta: { student: 'zed ng', class: '11Z', piece: 'Essay one', marks: [{ code: 'A', name: 'Analysis', mark: 3, max: 12 }] } });
+  assert.doesNotMatch(facts('reports'), /Analysis/); D.items.find(i => i.id === id).status = 'done'; for (const a of ['reports', 'progress']) assert.match(facts(a), /Essay one": Analysis 3\/12/);
+  assert.match(facts('curriculum'), /Term 1: Myths \(Beowulf, 6 weeks\)/);
+});
+test('awkward absences are handled safely', async t => {
+  real(t); removeInputs(i => i.input === 'absence'); removeItems(i => i.agent === 'cover'); const iso = n => new Date(Date.parse(schoolNow().date) + n * 864e5).toISOString().slice(0, 10), rae = { name: 'Rae Lim' };
+  setFiles({ 'staff.csv': 'name,role,email\nRae Lim,Teacher,rae@sch.sg', 'students.csv': 'name,year,class,latest\nPat Goh,10,10C,61' });
+  for (const bad of ['12/27/2026', '2026-13-45', '', 'soon']) assert.ok(readAbsence({ from: bad, to: bad, lessons: [] }, rae, 'k').problem, bad);
+  assert.equal(lessonKey({ date: 'd', class: '10C', period: 'Period 3' }), lessonKey({ date: 'd', class: '10c', period: '3' }));
+  const lesson = d => ({ date: iso(d), period: '1', class: '10C', topic: 't', text: '' }), a = (key, from, to) => ({ key, teacher: 'Rae Lim', from: iso(from), to: iso(to), lessons: [lesson(from), lesson(to)] });
+  markAway(a('one', 1, 5), school()); markAway(a('two', 1, 4), school()); assert.deepEqual(away(school()).map(x => x.to), [iso(4)], 'a newer message replaces the older one');
+  removeInputs(i => i.input === 'absence'); const absence = { away: true, from: iso(1), to: iso(1), lessons: [lesson(1)] };
+  chatgpt(t, ...Array(60).fill(answer({}))); await R.runAgent('inbox');
+  addInput('email', 'aw1', { from_name: 'Mei Lin', from_email: 'mei.lin@sch.sg', subject: 'Away 1', body: 'I am away tomorrow' }); chatgpt(t, answer({ absence }), undefined, answer({ document: 'd', checks: [] })); await R.runAgent('inbox');
+  const i = listItems(x => x.title === 'Away 1')[0]; assert.equal(i.meta.absence, undefined); assert.equal(away(school()).length, 0, 'a guess is not enough'); await routes['away/add']({ id: i.id }); assert.equal(away(school()).length, 1); assert.equal(listItems(x => x.agent === 'cover' && x.status === 'pending').length, 1);
+  addInput('email', 'aw2', { from_name: 'X', from_email: 'x@company.com', subject: 'Away 2', body: 'How is Pat Goh doing?' }); const sent = chatgpt(t, answer({})); await R.runAgent('inbox'); assert.ok(!/latest_percent/.test(JSON.stringify(sent)), 'outsiders never open a record');
+  removeInputs(x => x.input === 'absence'); D.agents.cover = { ...D.agents.cover, last_slot: 'today' }; R.recordAway(a('three', 1, 1)); assert.equal(D.agents.cover.last_slot, null, 'cover is due at once');
+});
+test('every page file can be loaded by a browser', async () => {
+  const { execFileSync } = await import('node:child_process'), { mkdtempSync, copyFileSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'yjck-')), js = join(import.meta.dirname, '../js');
+  for (const f of ['ui.js', 'scenario-page.js', 'documents.js']) { copyFileSync(join(js, f), join(dir, f + '.mjs')); execFileSync(process.execPath, ['--check', join(dir, f + '.mjs')], { stdio: 'pipe' }); }
 });

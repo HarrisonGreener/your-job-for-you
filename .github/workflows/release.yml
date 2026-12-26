@@ -27,8 +27,13 @@ jobs:
         run: |
           export YOUR_JOB_NO_WINDOW=1 YOUR_JOB_DATA="$RUNNER_TEMP/data"
           if [ "$RUNNER_OS" = Windows ]; then ./dist/Your-Job-For-You-Windows.exe & else "./dist/Your Job For You.app/Contents/Resources/app" & fi
-          for i in $(seq 30); do curl -sf http://127.0.0.1:4311/ | grep -q '<title>' && echo "It opened" && exit 0; sleep 1; done
-          echo "It did not open"; exit 1
+          opened=; for i in $(seq 30); do curl -sf http://127.0.0.1:4311/ | grep -q '<title>' && opened=1 && break; sleep 1; done
+          [ "$opened" ] || { echo "It did not open"; exit 1; }
+          set_start() { curl -sf -X POST -H 'x-your-job: 1' -d "{\"on\":$1}" http://127.0.0.1:4311/local/startup; }
+          starts() { if [ "$RUNNER_OS" = Windows ]; then MSYS_NO_PATHCONV=1 reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' /v 'Your Job For You'; else plutil -lint ~/Library/LaunchAgents/io.github.harrisongreener.your-job-for-you.plist; fi; }
+          set_start true; starts || { echo "It would not start with the computer"; exit 1; }
+          set_start false; ! starts || { echo "It could not be turned off"; exit 1; }
+          echo "It opened, and starting with the computer can be turned on and off"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.os }}
@@ -36,6 +41,21 @@ jobs:
             dist/*.exe
             dist/*.zip
           if-no-files-found: error
+  preview:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 26 }
+      - run: node local/preview.mjs
+      - name: Publish the preview website
+        run: |
+          cd dist/preview && git init -q -b gh-pages && git add -A
+          git -c user.name="Your Job For You" -c user.email=noreply@localhost commit -qm "Preview of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
   release:
     needs: build
     runs-on: ubuntu-latest

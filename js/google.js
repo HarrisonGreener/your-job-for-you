@@ -45,7 +45,7 @@ async function syncMail(s) {
     const m = await call(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`);
     const h = n => m.payload.headers.find(x => x.name.toLowerCase() === n)?.value ?? '';
     added += addInput('email', `gmail:${id}`, {
-      ...(!known && { kind: 'other' }), from_name: from.replace(/<[^>]*>\s*$/, '').replace(/"/g, '').trim() || email, from_email: email,
+      from_name: from.replace(/<[^>]*>\s*$/, '').replace(/"/g, '').trim() || email, from_email: email,
       subject: h('subject'), body: plainBody(m.payload).trim(), threadId: m.threadId, messageId: h('message-id'), received: Number(m.internalDate),
     });
   }

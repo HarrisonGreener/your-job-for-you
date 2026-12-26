@@ -1,5 +1,5 @@
 import { config, schoolNow } from './config.js';
-import { addInput, D, setFiles } from './db.js';
+import { addInput, addPast, D, listItems, setFiles } from './db.js';
 import { originals, SHEETS } from './files.js';
 
 export function parseCsv(text) {
@@ -32,13 +32,13 @@ function rubricsFrom(rows) {
     criteria: rs.map((r, i) => ({ code: r.code || `C${i + 1}`, name: r.name, max: Math.max(1, Math.round(Number(r.max)) || 1), bands: r.bands ?? '' })),
   }));
 }
+export const dateOf = v => /^[+-]\d+$/.test(v) ? new Date(Date.parse(schoolNow().date) + Number(v) * 864e5).toISOString().slice(0, 10) : isoDate(v ?? '');
 /** Reads the department's files fresh each time, so changes are picked up at once. */
 export function school() {
   const f = files();
   // Sample files use dates like "+5" (five days from today) so that the example never goes stale.
-  const date = v => /^[+-]\d+$/.test(v) ? new Date(Date.parse(schoolNow().date) + Number(v) * 864e5).toISOString().slice(0, 10) : isoDate(v);
   const heads = n => parseCsv(`${blankSheet(n)}${blankSheet(n).trim().split(',').map(() => 'x').join(',')}`)[0];
-  const csv = n => parseCsv(f[`${n}.csv`] ?? '').map(x => ({ ...Object.fromEntries(Object.keys(heads(n)).map(k => [k, ''])), ...x })).map(x => 'date' in x ? { ...x, date: date(x.date) } : x);
+  const csv = n => parseCsv(f[`${n}.csv`] ?? '').map(x => ({ ...Object.fromEntries(Object.keys(heads(n)).map(k => [k, ''])), ...x })).map(x => 'date' in x ? { ...x, date: dateOf(x.date) } : x);
   return {
     ...Object.fromEntries(Object.keys(SHEETS).map(n => [n, csv(n)])), rubrics: rubricsFrom(csv('rubrics')), voice: f['voice.txt'] ?? '',
     knowledge: Object.keys(f).filter(k => k.startsWith(KNOWLEDGE)).sort().map(k => ({ label: k.slice(KNOWLEDGE.length).replace(/\.\w+$/, ''), text: f[k] })),
@@ -68,6 +68,8 @@ export function loadSamples() {
   if (config.mode !== 'sample') return;
   for (const kind of ['email', 'work', 'request'])
     for (const x of JSON.parse(originals[`sample/${kind}.json`])) addInput(kind, `sample:${x.ref}`, x);
+  if (!listItems().length) JSON.parse(originals['sample/past.json']).forEach(({ days, filed, from, to, course, ...x }, n) => addPast({ ...x, key: `past:${n}`, filed, action: from ? 'send_email' : 'save_doc',
+    result: from ? `Sample mode: nothing was sent. This would go to ${to}.` : 'Approved.', meta: from ? { from, to } : { course, docs: [{ title: x.title, text: x.draft }] } }, days));
 }
 /**
  * The approved rubric written for this exact task: either chosen in the app, or found because the
@@ -79,11 +81,6 @@ export function matchTaskRubric(rubrics, work) {
   const found = work.rubric_id ? rubrics.find(x => x.id === work.rubric_id)
     : rubrics.find(x => ` ${flat(work.piece)} `.includes(` ${flat(x.title)} `));
   return found && { ...found, name: `Rubric written for "${found.title}"`, guidance: 'Written for this task. Use these criteria only.' };
-}
-/** Who an email is from, judged only by the address in the school's own files. */
-export function senderKind(s, email) {
-  const at = email.toLowerCase(), is = v => v?.toLowerCase() === at;
-  return s.staff.some(x => is(x.email)) ? 'staff' : s.students.some(x => is(x.student_email)) ? 'student' : 'parent';
 }
 export function matchRubric(rubrics, text) {
   const t = text.toLowerCase();

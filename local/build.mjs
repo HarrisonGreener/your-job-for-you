@@ -8,7 +8,7 @@ const root = join(import.meta.dirname, '..'), out = join(root, 'dist'), { versio
 const NAME = 'Your Job For You', win = process.platform === 'win32', mac = process.platform === 'darwin', run = (f, ...a) => execFileSync(f, a, { stdio: 'inherit' });
 rmSync(out, { recursive: true, force: true }); mkdirSync(out);
 
-const assets = Object.fromEntries(['package.json', 'index.html', 'check.html', 'app.css', 'local/chatgpt.mjs', 'local/google.mjs', 'local/server.mjs',
+const assets = Object.fromEntries(['package.json', 'index.html', 'check.html', 'app.css', 'local/chatgpt.mjs', 'local/google.mjs', 'local/server.mjs', 'local/startup.mjs', 'local/background.mjs',
   ...['js', 'icons', 'instructions', 'sample'].flatMap(d => readdirSync(join(root, d)).map(f => `${d}/${f}`))].map(f => [f, join(root, f)]));
 let node = process.execPath;
 if (win) {

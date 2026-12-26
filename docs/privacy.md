@@ -8,6 +8,7 @@
 - **Welfare concerns:** worrying messages are marked urgent, with a reminder to follow the school's safeguarding procedure. This does not catch everything.
 - **Coursework:** exam boards in the UK say AI can’t be the only marker. A person must review all the work and decide the mark. [JCQ guidance](https://jcq.org.uk/exams-office/malpractice/artificial-intelligence) The app asks the user to confirm this for coursework, and records both its suggested mark and the final one.
 - **School approval:** Singapore’s data protection commission has [guidelines for the education sector](https://pdpc.gov.sg/guidelines-and-consultation/2018/09/advisory-guidelines-for-the-education-sector). Ask the school’s data protection officer before adding real student information.
+- **Running in the background:** once a school is set up, the app starts when the user signs in to the computer. On Windows it adds one entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. On a Mac it adds one file to `~/Library/LaunchAgents`. Turning it off in **Settings** removes it. With no window open it reads email and writes drafts, but can't approve or send.
 - **Phone access** is off until it's turned on. The phone's link holds a secret key and only works on the same Wi-Fi. The connection is not encrypted, so use it only on trusted Wi-Fi. Turning phone access off cancels the link.
 - **To delete everything,** choose **Settings > Delete everything**.
 
