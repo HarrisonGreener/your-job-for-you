@@ -1,14 +1,15 @@
 import { start } from './api.js';
+import { checkSignIn } from './ai.js';
 import { config, useDevice } from './config.js';
 import { runScenarios } from './scenarios.js';
 import * as store from './store.js';
 
 const main = document.querySelector('main'), el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls ?? '' });
-useDevice(await store.read('device').catch(() => ({}))); await start({ memory: true });
+useDevice(await store.read('device').catch(() => ({}))); await start({ memory: true }); await checkSignIn();
 const go = el('button', 'Start the test', 'main'), page = el('div', '', 'page'); main.replaceChildren(page);
 page.append(el('h1', 'How good is it?'), el('p', 'This gives the AI 25 realistic jobs, such as an angry parent, weak and strong essays, and a hidden welfare worry. It checks each answer for clear mistakes. Your own work is not touched.', 'soft'));
-if (!config.key) page.append(el('p', 'Connect ChatGPT\u2019s models in Settings first, then open this page again.', 'block'));
-else page.append(el('p', 'It uses a small amount of your OpenAI credit. Keep this page open until it finishes.', 'soft'), go);
+if (!config.ai) page.append(el('p', 'Sign in with ChatGPT in Settings first, then open this page again.', 'block'));
+else page.append(el('p', 'It uses some of your ChatGPT plan. Keep this page open until it finishes.', 'soft'), go);
 go.onclick = async () => {
   go.disabled = true;
   try {

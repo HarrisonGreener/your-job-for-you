@@ -3,23 +3,23 @@ import { addItem, agentRow, claim, findItem, flush, getItem, listItems, log, pas
 import { agents, agentById } from './agents.js';
 import { school } from './school.js';
 import { instructions } from './instructions.js';
-import { buildSources, CHECK_SCHEMA, verify, withCitations } from './check.js';
+import { buildSources, CHECK_SCHEMA, undash, verify, withCitations } from './check.js';
 import { knownNames, pseudonymiser, welfareMatch } from './privacy.js';
 import { ask, QuotaError } from './ai.js';
-import { alreadyAnswered, connect, createDoc, googleLinked, googleLive, sendMail, sync } from './google.js';
+import { alreadyAnswered, createDoc, googleLinked, sendMail, sync } from './google.js';
 
 export class UserError extends Error {}
 
 /** Why an agent may not run right now, or null. */
 export function blocked() {
   if (config.mode === 'sample') return null;
-  return config.key ? null : 'Connect ChatGPT\u2019s models in Settings first.';
+  return config.ai ? null : 'Sign in with ChatGPT in Settings first.';
 }
 async function think(agent, job, s, revision) {
   const why = blocked(); if (why) throw new UserError(why);
-  if (!config.key) {
-    if (revision) throw new UserError('Rewriting needs an AI key. You can still edit the draft yourself.');
-    return { out: agent.demo(job), by: 'Example answer (no AI key added)' };
+  if (!config.ai) {
+    if (revision) throw new UserError('Rewriting needs ChatGPT. Sign in under Settings. You can still edit the draft yourself.');
+    return { out: agent.demo(job), by: 'Example answer (not signed in to ChatGPT)' };
   }
   const p = pseudonymiser(knownNames(s, job.names));
   const notes = pastRequests(agent.id);
@@ -43,23 +43,28 @@ async function think(agent, job, s, revision) {
   } catch (e) {
     if (e instanceof QuotaError) throw e; // better to draft this again later than to skip the check
     log('Self-check did not run', e.message, { agent: agent.id }); }
-  return { out: p.restore(raw), review: p.restore(review), sources, by: config.model };
+  return { out: p.restore(raw), review: p.restore(review), sources, by: config.account?.model?.name ?? 'ChatGPT' };
 }
 function finish(agent, job, { out, by, review, sources }) {
   const item = agent.toItem(out, job);
   const example = !sources;
   const v = verify({ agent, out, review, sources: sources ?? buildSources(job, school()), draft: item.draft, example });
+  item.draft = undash(item.draft); item.summary = undash(item.summary);
+  for (const k of ['teacher_notes', 'actions', 'rubric']) if (item.meta[k]) item.meta[k] = undash(item.meta[k]);
   item.meta.warnings = [...(item.meta.warnings ?? []), ...v.warnings];
   item.meta.sources = v.sources;
   item.meta.checked = v.checked;
   if (/\[\[[A-Z]+\d+\]\]/.test(item.draft)) item.meta.warnings.push('A name could not be put back. Look for double square brackets in the draft.');
   return { ...item, agent: agent.id, key: job.key, written_by: by };
 }
+const SAFEGUARD = 'Follow the school\u2019s safeguarding procedure first. A reply does not replace it.';
+/** Shown at once, until the draft is ready. */
 const welfareItem = (agent, job, phrase) => ({
   agent: agent.id, key: job.key, action: 'acknowledge', priority: 'urgent', title: job.title,
   summary: 'Possible welfare concern. Read this yourself now.', draft: '', source: job.facts, written_by: 'Safety check',
-  meta: { welfare: true, from: job.from, warnings: [`Held back because it contains "${phrase}". It has not been sent to the AI and no reply was drafted. Follow the school\u2019s safeguarding procedure.`] },
+  meta: { welfare: true, from: job.from, warnings: [`Possible welfare concern: it contains "${phrase}". ${SAFEGUARD}`, 'The draft appears here when it is ready.'] },
 });
+const flagWelfare = (item, phrase) => ({ ...item, priority: 'urgent', meta: { ...item.meta, warnings: item.meta.warnings.some(w => w.startsWith('Possible welfare concern')) ? item.meta.warnings : [`Possible welfare concern: it contains "${phrase}". ${SAFEGUARD}`, ...item.meta.warnings] } });
 
 const busy = new Set();
 export async function runAgent(id, { manual = false } = {}) {
@@ -72,18 +77,23 @@ export async function runAgent(id, { manual = false } = {}) {
     const why = blocked();
     const s = school();
     for (const job of agent.collect(s)) {
-      const old = findItem(id, job.key);
-      if (old) {
+      const old = findItem(id, job.key), phrase = agent.kind === 'input' && welfareMatch(job.text, agent.input);
+      let alert = old?.meta.welfare && old.status === 'pending' ? old.id : null; // still waiting for its draft
+      if (old && !alert) {
         if (!manual || agent.kind !== 'document' || old.status === 'pending') continue;
         job.key += `:${Date.now()}`; // asked again after deciding on the last one
       }
       try {
-        // The welfare check comes before every other gate, so an unpaid key never delays an alert.
-        const phrase = agent.kind === 'input' && welfareMatch(job.text, agent.input);
-        if (phrase) { addItem(welfareItem(agent, job, phrase)); made++; continue; }
+        // The alert goes up before anything else, so a missing sign-in or a used-up plan never delays it. The draft then replaces it.
+        if (phrase && !old) { alert = addItem(welfareItem(agent, job, phrase)); made++; }
         if (why) { if (!errors.includes(why)) errors.push(why); continue; }
         if (job.problem) { errors.push(job.problem); continue; }
-        addItem(finish(agent, job, await think(agent, job, s))); made++;
+        const item = finish(agent, job, await think(agent, job, s));
+        if (alert) {
+          if (getItem(alert)?.status !== 'pending') continue; // dealt with while the draft was being written
+          removeItems(i => i.id === alert);
+        } else made++;
+        addItem(phrase ? flagWelfare(item, phrase) : item);
       } catch (e) {
         errors.push(e.message);
         if (e instanceof QuotaError) { quota = true; break; }
@@ -101,8 +111,6 @@ export async function approve(id, { draft, marks, readWhole, teacherNotes, rubri
   const item = getItem(id); if (!item) throw new UserError('That item no longer exists.');
   const meta = item.meta;
   draft = typeof draft === 'string' ? draft : item.draft;
-  // Google's window has to open straight after the tap, before anything else is waited for.
-  if (googleLinked() && !googleLive() && ['send_email', 'save_doc'].includes(item.action)) await connect().catch(e => { throw new UserError(e.message); });
   if (item.action !== 'acknowledge' && !draft.trim()) throw new UserError('The draft is empty.');
   if (item.action === 'send_email' && /\[\[[A-Z]+\d+\]\]/.test(draft)) throw new UserError('Replace the double square brackets with the right name first.');
   if (item.action === 'record_mark') {
@@ -144,7 +152,7 @@ async function execute(item) {
   if (item.action === 'send_email') {
     if (sample) return `Sample mode: nothing was sent. This would go to ${m.to}.`;
     if (!googleLinked()) return 'Copied for you to paste into your email. It was not sent from here.';
-    if (await alreadyAnswered(m)) throw new Error('This email has already been answered, perhaps on another device. Nothing was sent.');
+    if (await alreadyAnswered(m)) throw new Error('This email has already been answered, perhaps from Gmail. Nothing was sent.');
     await sendMail(m, item.draft);
     return `Sent to ${m.to}.`;
   }
@@ -183,32 +191,6 @@ export async function revise(id, note, draft) {
   if (next.meta.actions) replaceTodos(id, next.meta.actions);
   log('Changes requested', note.trim(), { item: id, agent: item.agent });
 }
-/** The Head of English says a held item is not a welfare concern, so the agent may work on it. */
-export async function clearWelfare(id) {
-  const item = getItem(id);
-  if (!item?.meta.welfare || item.status !== 'pending') throw new UserError('This item is not being held.');
-  const agent = agentById(item.agent), s = school(), job = jobFor(agent, item, s);
-  if (!job) throw new UserError('The original is no longer available.');
-  if (job.problem) throw new UserError(job.problem);
-  const next = finish(agent, job, await think(agent, job, s));
-  if (!claim(id, 'pending', 'done')) throw new UserError('This has already been dealt with.');
-  updateItem(id, { result: 'You checked this and said it was not a welfare concern.' });
-  log('Welfare hold cleared', item.title, { item: id, agent: item.agent });
-  return addItem({ ...next, key: item.key + ':cleared' });
-}
-
-/** Swaps the built-in example drafts for ones written by the AI. Sample school only. */
-export async function redraftExamples() {
-  if (config.mode !== 'sample') throw new UserError('This is only for the sample school.');
-  if (!config.key) throw new UserError('Add an AI key first.');
-  const example = i => i.status === 'pending' && i.written_by.startsWith('Example answer');
-  const old = new Set(listItems(example).map(x => x.agent));
-  for (const id of old) {
-    if (busy.has(id)) continue;
-    removeItems(i => i.agent === id && example(i));
-    if ((await runAgent(id)).quota) break; // the schedule picks up what is left
-  }
-}
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** The most recent time this agent was due, as a label. A computer that was off catches up once. */
@@ -229,7 +211,7 @@ export async function tick() {
     for (const a of agents) {
       const row = agentRow(a.id), slot = dueSlot(a);
       if (!row.enabled || !slot || row.last_slot === slot || busy.has(a.id)) continue;
-      if (a.every === 'poll' && !synced && googleLive()) { synced = true; await sync(); }
+      if (a.every === 'poll' && !synced && googleLinked()) { synced = true; await sync(); }
       setAgent(a.id, { last_slot: slot });
       if ((await runAgent(a.id)).quota) { setAgent(a.id, { last_slot: null }); restUntil = Date.now() + 30 * 60_000; break; }
     }

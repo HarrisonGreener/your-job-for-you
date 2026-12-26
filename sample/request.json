@@ -40,5 +40,35 @@
         }
       ]
     }
+  },
+  {
+    "ref": "r2",
+    "type": "Quiz",
+    "course": "Year 13 A-level English Literature",
+    "topic": "Frankenstein: story and structure",
+    "notes": "Ten minutes, to start a lesson.",
+    "sample": {
+      "summary": "A ten-minute starter quiz that checks knowledge of the story and how it is told.",
+      "document": "Frankenstein: story and structure\nName:                         Date:\n\nTen minutes. Do not use your book.\n\n1. Who is writing the letters that open the novel, and to whom? (2 marks)\n2. Put these narrators in order, from the outside of the story to the inside: Victor, the Creature, Walton. (2 marks)\n3. Where is Walton when he meets Victor? (1 mark)\n4. What does the Creature ask Victor to make for him? (1 mark)\n5. In one sentence, explain what the reader gains or loses by hearing the Creature’s story through Victor. (2 marks)\n6. Name one way in which Walton and Victor are alike. (2 marks)",
+      "teacher_notes": "Answers\n1. Robert Walton, to his sister Margaret Saville.\n2. Walton, Victor, the Creature.\n3. On a ship in the Arctic.\n4. A companion like himself.\n5. Accept any sensible point about trust, distance or sympathy.\n6. Accept ambition, a wish for discovery, or loneliness, with a reason.\n\nIf most students miss question 2, draw the three layers of the story on the board before moving on.",
+      "checks": [
+        "Check the answers against the edition your class uses."
+      ],
+      "sources": [],
+      "rubric": [
+        {
+          "code": "R1",
+          "name": "Knowledge of the story",
+          "max": 6,
+          "bands": "Questions 1 to 4. Give the marks shown for each correct answer."
+        },
+        {
+          "code": "R2",
+          "name": "Explaining structure",
+          "max": 4,
+          "bands": "Questions 5 and 6. 2 marks each: 1 for a relevant point, 1 for explaining it."
+        }
+      ]
+    }
   }
 ]

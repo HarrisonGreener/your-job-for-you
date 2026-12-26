@@ -5,7 +5,8 @@ Look for
 2. Quotations that are not in the sources, or that you cannot be sure are real.
 3. Promises, blame or judgements that the writer's instructions forbid.
 4. Sentences that are unclear, too long, or likely to be misread.
-5. For work set to students: tasks with no workable answer, teacher notes that do not match the questions, or a rubric that tests something not asked, leaves gaps between bands, or does not match the marks on the sheet.
+5. Writing that sounds automatic: stock phrases, long dashes, padding, or praise that could apply to anyone. Put it in plain words.
+6. For work set to students: tasks with no workable answer, teacher notes that do not match the questions, or a rubric that tests something not asked, leaves gaps between bands, or does not match the marks on the sheet.
 
 List each problem in "problems" with the exact words and what is wrong. Set "fixed" to true only if your corrected text puts it right.
 

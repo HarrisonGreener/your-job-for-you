@@ -55,7 +55,7 @@ export function addFile(name, text) {
   const stem = name.toLowerCase(), sheet = Object.keys(SHEETS).find(n => new RegExp(`^${n}(?![a-z])`).test(stem));
   if (/\.(xlsx?|numbers|ods)$/.test(stem)) return { ok: false, text: `${name}: save it as CSV first (File > Download > CSV).` };
   if (/\.(txt|md)$/.test(stem)) { const key = /^voice\./.test(stem) ? 'voice.txt' : KNOWLEDGE + name; setFiles({ ...D.files, [key]: text }); return { ok: true, text: `${name} added.` }; }
-  if (!/\.csv$/.test(stem)) return { ok: false, text: `${name}: only CSV and plain text files can be added.` };
+  if (!/\.csv$/.test(stem)) return { ok: false, text: `${name}: only CSV, Word, PowerPoint, PDF and text files can be added.` };
   if (!sheet) return { ok: false, text: `${name}: start the file name with one of these: ${Object.keys(SHEETS).join(', ')}.` };
   const want = blankSheet(sheet).trim().split(','), has = Object.keys(parseCsv(text.split(/\r?\n/)[0] + '\n' + want.map(() => 'x').join(','))[0] ?? {});
   if (!has.includes(want[0])) return { ok: false, text: `${name}: the first row must be the headings from the blank file.` };

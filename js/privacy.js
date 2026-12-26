@@ -33,7 +33,7 @@ const ANY = /self[- ]?harm|suicid|kill (?:my|him|her|them)sel|end (?:my|his|her|
 const FIRST_PERSON = /\b(?:I|I'm|I am|I've)\b[^.!?]{0,40}(?:self[- ]?harm|suicidal|kill myself|end my life|cut(?:ting)? myself|hurt(?:ing)? myself|not want to live|don'?t want to (?:live|be alive|be here any ?more)|scared to go home|afraid to go home|being abused|unsafe at home)|(?:hits|beats|hurts|touched|touches|abuses) me\b/i;
 
 /**
- * Plain-code welfare check that runs BEFORE anything is sent to an AI.
+ * Plain-code welfare check, so that a worrying message is flagged even if the AI misses it or is not available.
  * Essays use the narrower test, because set texts often deal with violence and suicide.
  * It is a safety net, not a guarantee: it only knows these phrases.
  */

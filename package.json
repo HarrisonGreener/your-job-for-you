@@ -1,9 +1,14 @@
 {
   "name": "your-job-for-you",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "start": "node app.mjs",
+    "test": "node --test",
+    "build": "node local/build.mjs"
+  },
+  "devDependencies": {
+    "rcedit": "5.0.2"
   }
 }

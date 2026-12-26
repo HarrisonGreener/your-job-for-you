@@ -1,50 +1,17 @@
-import { config, device } from './config.js';
-import { addInput, flush, hasInput, log, saveDevice } from './db.js';
+import { config } from './config.js';
+import { addInput, flush, hasInput, log } from './db.js';
+import { local } from './local.js';
 import { school } from './school.js';
-
-const A = 'https://www.googleapis.com/auth/';
-const SCOPES = ['gmail.readonly', 'gmail.send', 'classroom.courses.readonly', 'classroom.rosters.readonly',
-  'classroom.coursework.students.readonly', 'drive.readonly', 'drive.file'].map(s => A + s);
 
 const toBase64 = text => { let s = ''; for (const b of new TextEncoder().encode(text)) s += String.fromCharCode(b); return btoa(s); };
 const toUrl = b64 => b64.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 const fromBase64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)));
 
-// Google gives a web page access for about an hour at a time. It is kept in this tab only.
-let access = null, script;
-export const useAccess = (value, seconds = 3600) => { access = value && { value, until: Date.now() + (seconds - 60) * 1000 }; };
-export const googleLinked = () => config.mode === 'real' && !!(config.googleId && device.googleLinked);
-export const googleLive = () => googleLinked() && !!access && Date.now() < access.until;
-export const loadGoogle = () => script ??= new Promise((ok, no) => {
-  const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok;
-  s.onerror = () => { script = null; s.remove(); no(new Error('Could not reach Google. Check your internet connection.')); };
-  document.head.append(s);
-});
-/** Opens Google's own sign-in window. Must follow a tap, or browsers block the window. */
-export async function connect() {
-  if (config.mode !== 'real' || !config.googleId) throw new Error('Add your Google client ID first.');
-  await loadGoogle();
-  const { oauth2 } = globalThis.google.accounts;
-  const r = await new Promise((ok, no) => oauth2.initTokenClient({
-    client_id: config.googleId, scope: SCOPES.join(' '), callback: ok,
-    error_callback: e => no(new Error(e.type === 'popup_failed_to_open' ? 'Your browser blocked Google\u2019s sign-in window. Allow pop-ups for this site and try again.' : 'Google sign-in was closed before it finished.')),
-  }).requestAccessToken(device.googleLinked ? { prompt: '' } : {}));
-  if (r.error) throw new Error(`Google sign-in failed: ${r.error_description || r.error}`);
-  if (!oauth2.hasGrantedAllScopes(r, ...SCOPES)) throw new Error('Some boxes were left unticked. Connect again and tick every box.');
-  useAccess(r.access_token, Number(r.expires_in));
-  if (!device.googleLinked) { await saveDevice({ googleLinked: true }); log('Connected Google'); }
-}
-export async function disconnect() {
-  if (access) globalThis.google?.accounts.oauth2.revoke(access.value);
-  access = null; await saveDevice({ googleLinked: false });
-}
-async function call(url, opt = {}) {
-  if (!access || Date.now() > access.until) throw new Error('Google needs you to sign in again. Open Emails and choose Check now.');
-  const r = await fetch(url, { ...opt, headers: { authorization: `Bearer ${access.value}`, ...opt.headers }, signal: AbortSignal.timeout(60_000) });
-  const t = await r.text();
-  if (r.status === 401) { access = null; throw new Error('Google needs you to sign in again. Open Emails and choose Check now.'); }
-  if (!r.ok) throw new Error(`Google returned ${r.status}: ${t.slice(0, 200)}`);
-  return r.headers.get('content-type')?.includes('json') ? JSON.parse(t) : t;
+export const googleLinked = () => config.mode === 'real' && !!config.google?.linked;
+/** Requests go through the app on the computer, which holds the sign-in. */
+async function call(url, { method, headers, body } = {}) {
+  try { const r = await local('google/call', { body: { url, method, headers, body } }); return r.json ? JSON.parse(r.text) : r.text; }
+  catch (e) { if (e.google) config.google = { ...config.google, linked: false }; throw e; }
 }
 async function pages(url, key) {
   const all = []; let next = '';
@@ -63,25 +30,26 @@ export function plainBody(p) {
   return '';
 }
 
+/** Newsletters and automatic messages, which nobody expects a reply to. */
+const AUTOMATIC = /^(list-unsubscribe|list-id|auto-submitted|precedence)$/i, NO_REPLY = /(?:no|do-?not)[-_.]?reply|mailer-daemon|postmaster|notifications?@/i;
 async function syncMail(s) {
-  // Only parents, students and staff listed in the school files. Everything else is left alone and never read by an AI.
   const people = new Set([...s.students.flatMap(x => [x.parent_email, x.student_email]), ...s.staff.map(x => x.email)].filter(Boolean).map(x => x.toLowerCase()));
   const q = encodeURIComponent('is:unread in:inbox newer_than:7d');
-  let added = 0, other = 0;
+  const wanted = ['From', 'List-Unsubscribe', 'List-Id', 'Auto-Submitted', 'Precedence'].map(x => `&metadataHeaders=${x}`).join('');
+  let added = 0, skipped = 0;
   for (const { id } of (await call(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&q=${q}`)).messages ?? []) {
     if (hasInput(`gmail:${id}`)) continue;
-    const head = await call(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata&metadataHeaders=From`);
-    const from = head.payload.headers.find(h => /^from$/i.test(h.name))?.value ?? '';
-    const email = (from.match(/<([^<>]+)>\s*$/)?.[1] ?? from).trim();
-    if (!people.has(email.toLowerCase())) { other++; continue; }
+    const head = (await call(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata${wanted}`)).payload.headers;
+    const from = head.find(h => /^from$/i.test(h.name))?.value ?? '', email = (from.match(/<([^<>]+)>\s*$/)?.[1] ?? from).trim(), known = people.has(email.toLowerCase());
+    if (!known && (NO_REPLY.test(email) || head.some(h => AUTOMATIC.test(h.name) && !/^no$/i.test(h.value)))) { skipped++; continue; }
     const m = await call(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`);
     const h = n => m.payload.headers.find(x => x.name.toLowerCase() === n)?.value ?? '';
     added += addInput('email', `gmail:${id}`, {
-      from_name: from.replace(/<[^>]*>\s*$/, '').replace(/"/g, '').trim() || email, from_email: email,
+      ...(!known && { kind: 'other' }), from_name: from.replace(/<[^>]*>\s*$/, '').replace(/"/g, '').trim() || email, from_email: email,
       subject: h('subject'), body: plainBody(m.payload).trim(), threadId: m.threadId, messageId: h('message-id'), received: Number(m.internalDate),
     });
   }
-  return `${added} new, ${other} from other senders left alone`;
+  return `${added} new${skipped ? `, ${skipped} newsletters or automatic messages left alone` : ''}`;
 }
 async function syncWork() {
   const C = 'https://classroom.googleapis.com/v1/courses';
@@ -131,7 +99,7 @@ export const sendMail = (meta, body) => call('https://gmail.googleapis.com/gmail
   body: JSON.stringify({ threadId: meta.threadId, raw: toUrl(toBase64(buildMime(meta, body))) }),
 });
 export function createDoc(title, body) {
-  const b = 'hod' + crypto.randomUUID().replaceAll('-', '');
+  const b = `hod${Date.now()}${Math.random().toString(36).slice(2)}`;
   return call('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {
     method: 'POST', headers: { 'content-type': `multipart/related; boundary=${b}` },
     body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: title, mimeType: 'application/vnd.google-apps.document' })}\r\n--${b}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${body}\r\n--${b}--`,

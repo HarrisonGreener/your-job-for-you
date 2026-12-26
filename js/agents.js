@@ -37,7 +37,7 @@ const tidyRubric = (rubric = []) => rubric.map((c, i, all) => ({
 export const agents = [
   {
     id: 'inbox', name: 'Emails', kind: 'input', input: 'email', every: 'poll', personal: true, draftField: 'reply', factual: true,
-    does: 'Reads emails from parents, students and staff, drafts a calm reply, and lists what you need to do.',
+    does: 'Reads and sorts every email from parents, students, staff and others, drafts a calm reply, and lists what you need to do.',
     schema: obj({ category: S, urgent: { type: 'boolean' }, summary: S, reply: S, welfare_concern: S,
       actions: list(obj({ text: S, button: { type: 'string', enum: ['none', 'create_work'] }, topic: S })) }),
     collect: s => listInputs('email').map(m => {
@@ -64,7 +64,7 @@ export const agents = [
       meta: {
         ...job.email, category: out.category, from: job.from, actions: out.actions.filter(a => a.text.trim()),
         warnings: [
-          out.welfare_concern && `Possible welfare concern: ${out.welfare_concern} Follow the school's safeguarding procedure before replying.`,
+          out.welfare_concern && `Possible welfare concern: ${out.welfare_concern} Follow the school's safeguarding procedure first. A reply does not replace it.`,
           !job.known && 'This address is not in your school files. Check who they are before sharing anything.',
         ].filter(Boolean),
       },
@@ -267,7 +267,7 @@ export const agentById = id => agents.find(a => a.id === id);
 
 /** What the job involves, and who does it here. Built from published Head of English job descriptions. */
 export const humanOnly = [
-  ['Safeguarding', 'Emails or work with a possible welfare concern are held back from the AI and passed straight to you.'],
+  ['Safeguarding', 'Worrying emails and work are marked urgent. A calm reply is drafted, but acting on it is always yours.'],
   ['Final marks for coursework', 'Exam boards do not allow AI to be the only marker. You read the whole piece and own the mark.'],
   ['Appraisal and staff concerns', 'Agents prepare schedules and training plans. Judgements about people are yours.'],
   ['Teaching, observing and parents\u2019 evenings', 'The work that happens in the room.'],

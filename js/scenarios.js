@@ -1,12 +1,13 @@
 // Puts the connected AI through realistic work and scores it. Uses the sample school in memory and never touches saved work.
 import { usage } from './ai.js';
 import { config } from './config.js';
-import { addInput, listInputs, listItems, saveRubric } from './db.js';
+import { addInput, D, listInputs, listItems, saveRubric } from './db.js';
 import { originals } from './files.js';
 import { runAgent } from './runner.js';
 import * as C from './scenario-cases.js';
 
 export async function runScenarios(progress) {
+D.inputs.length = 0; // the practice emails would only use up the plan
 const sample = JSON.parse(originals['sample/request.json'])[0];
 saveRubric({ id: 999999, title: `${sample.type}: ${sample.topic}`, course: sample.course, criteria: sample.sample.rubric, task: sample.sample.document, notes: sample.sample.teacher_notes });
 
@@ -37,7 +38,7 @@ results.push({ area: 'Marking', c: { id: 'Marking as a whole' }, checks: [
 
 const all = results.flatMap(r => r.checks), passed = all.filter(x => x[1]).length;
 const areas = Object.entries(Object.groupBy(results, r => r.area)).map(([a, rs]) => { const x = rs.flatMap(r => r.checks); return `| ${a} | ${x.filter(y => y[1]).length} of ${x.length} |`; });
-const report = `# How ${config.model} did
+const report = `# How ${config.account?.model?.name ?? 'the model'} did
 
 ${passed} of ${all.length} checks passed. ${usage.calls} AI calls, ${usage.input.toLocaleString('en')} tokens in and ${usage.output.toLocaleString('en')} out, ${Math.round((Date.now() - started) / 1000)} seconds.
 

@@ -1,20 +1,21 @@
 # Privacy, and notes for IT
 
-- **There is no server.** The app is a web page. Drafts, marks, files, the OpenAI key and history are kept in the browser on the device. They are not encrypted, so use a device with a lock.
-- **What goes to OpenAI:** the email or work being handled, plus the facts needed to answer it. Names in the school's files, email addresses and phone numbers are swapped for placeholders first. Names that aren't in the files are not caught, and the text itself can still be personal.
-- **OpenAI** says that data sent through its API isn't used for training unless you opt in, and may be kept for up to 30 days to check for abuse. [OpenAI's page](https://developers.openai.com/api/docs/guides/your-data)
-- **Welfare concerns:** messages with certain worrying phrases are kept away from the AI and shown to the user first. The AI also looks for less obvious signs. Neither catches everything.
-- **Emails can't give the AI orders.** Agents can only write a draft. They can't send, delete or open anything.
+- **Everything is kept on the user's computer.** There is no online database or server. Drafts, marks, files, history and sign-ins are saved in a folder called `Your Job For You`, in `%LOCALAPPDATA%` on Windows and `~/Library/Application Support` on a Mac. They are not encrypted, so use a computer account with a password.
+- **Nothing is sent without approval.** Agents can only write drafts. They can't send, delete or open anything, and an email can't give them orders.
+- **What goes to OpenAI:** every email or piece of work being handled, plus the facts needed to answer it. This includes emails about welfare. Newsletters and automatic messages are left out. Names in the school's files, email addresses and phone numbers are swapped for placeholders first. Names that aren't in the files are not caught, and the text itself can still be personal.
+- **Training:** the app uses the person's own ChatGPT plan. OpenAI's guide to this kind of sign-in doesn't say whether what it sends is used for training. Check **Settings > Data controls** in ChatGPT before adding real students.
+- **ChatGPT sign-in:** it happens on OpenAI's own page. The app never sees the password or the person's chats, and OpenAI never gets access to the inbox. [OpenAI's guide](https://developers.openai.com/siwc/token-sharing-open-source)
+- **Welfare concerns:** worrying messages are marked urgent, with a reminder to follow the school's safeguarding procedure. This does not catch everything.
+- **Phone access** is off until it's turned on. The phone's link holds a secret key and only works on the same Wi-Fi. The connection is not encrypted, so use it only on trusted Wi-Fi. Turning phone access off cancels the link.
 - **To delete everything,** choose **Settings > Delete everything**.
-- **Hosting:** other pages on the same web address (for example, the same person's other GitHub Pages sites) could read what the app stores. For real student information, host it on an address of its own.
 
 ## What the app asks Google for
 
-Use a **Web application** client. The app shows the exact address to add under Authorised JavaScript origins.
+Use a **Desktop app** client.
 
 | Permission | Why |
 |---|---|
-| `gmail.readonly` | Read unread inbox messages from the last 7 days. The app looks at who sent each one, and opens only those from people in the school's files |
+| `gmail.readonly` | Read unread inbox messages from the last 7 days |
 | `gmail.send` | Send a reply after the user approves it |
 | `classroom.courses.readonly`, `classroom.rosters.readonly`, `classroom.coursework.students.readonly` | Find work handed in to the user's own classes |
 | `drive.readonly` | Read the Google Docs that students attach |
@@ -22,4 +23,4 @@ Use a **Web application** client. The app shows the exact address to add under A
 
 If sign-in is blocked, open the Admin console, go to **Security > Access and data control > API controls**, and mark the client ID as **Trusted**.
 
-Handwritten work, PDFs and Word files can't be read yet. Marks can't be written into Classroom, because Google only lets the app that created an assignment do that. Download them from **History**.
+Work handed in through Classroom is read only if it's a Google Doc. For Word or PDF files, open **Mark work** and add the document. Handwriting and photos can't be read. Marks can't be written into Classroom, because Google only lets the app that created an assignment do that. Download them from **History**.

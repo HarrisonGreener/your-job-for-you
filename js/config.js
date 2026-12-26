@@ -1,17 +1,12 @@
-/** Optional. Put a Google client ID here to save each person pasting it into Settings. It is not a secret. */
-const GOOGLE_CLIENT_ID = '';
-
 export const VERSION = 1;
-// Luna is OpenAI's small, low-cost model and is enough for this job.
-export const config = { mode: 'sample', key: '', model: 'gpt-6-luna', googleId: GOOGLE_CLIENT_ID, tz: 'Asia/Singapore', retryMs: 4000 };
+// `ai` is true while signed in with ChatGPT. The sign-in itself never reaches this page.
+export const config = { mode: 'sample', ai: false, limit: false, account: null, google: null, tz: 'Asia/Singapore' };
 
-/** Choices that belong to this device: name, key, Google link, edited instructions. */
+/** Choices that belong to this device: name and edited instructions. */
 export const device = {};
 export function useDevice(saved = {}) {
   Object.assign(device, saved);
   config.mode = device.mode === 'real' ? 'real' : 'sample';
-  config.key = device.key ?? '';
-  config.googleId = device.googleId || GOOGLE_CLIENT_ID;
 }
 
 /** Date and time in the school's time zone. */
