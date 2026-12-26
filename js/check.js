@@ -122,7 +122,7 @@ export function verify({ agent, out, review, sources, draft, example, names, own
     if (loose.length && !example) warnings.push(`These numbers are not in the source material: ${loose.slice(0, 8).join(', ')}.`);
   }
   if (!example) warnings.push(...looseFacts({ factual: agent.factual, draft, hay: `${sources.map(x => flat(x.content)).join('\n')}\n${extra}`, names, own }));
-  const notes = (out.unsupported ?? []).filter(u => u.trim()).map(u => `Not backed up by your files: ${u}`);
+  const notes = (out.unsupported ?? []).filter(u => u.trim() && !/\b(name )?(tokens?|placeholders?)\b/i.test(u)).map(u => `Not backed up by your files: ${u}`);
   for (const p of review?.problems ?? []) if (!p.fixed) warnings.push(`Self-check: ${p.problem}${p.text ? ` ("${p.text.slice(0, 120)}")` : ''}`);
   if (!example && !review) warnings.push('The self-check could not run on this draft, so read it more carefully.');
   warnings.push(...notes);

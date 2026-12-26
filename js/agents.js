@@ -1,10 +1,12 @@
-import { lastFeedback, listInputs, listItems, taskRubrics } from './db.js';
+import { lastFeedback, listInputs, listItems, taskRubrics, setting } from './db.js';
 import { config, daysUntil, schoolNow } from './config.js';
 import { matchRubric, matchTaskRubric } from './school.js';
 import { whoIs } from './people.js';
 import { corrections, examplesFor } from './learn.js';
 import { getExpert, levelOf, levelWarnings, reading, yearIn } from './experts.js';
 import { agenda, readEvents } from './schedule.js';
+import { clubs, courseFor, optionCounts, supportDept, supported } from './subjects.js';
+import { homeworkPlan } from './homework.js';
 import { awayNow, lessonKey, lessons, readAbsence } from './absence.js';
 
 const S = { type: 'string' };
@@ -71,10 +73,20 @@ export const farApart = (one, two, criteria) => {
 };
 /** What to call someone: the name they signed with, or their first name if their address shows which part is the surname, as in p.nair. Null if neither is clear. */
 export const signedAs = (name, body, email = '') => {
+  if (/\b(office|team|department|reception|admin|desk|school)\b/i.test(name)) return null; // not a person
   const words = String(name).trim().split(/\s+/), parts = words.flatMap((_, a) => words.slice(a).map((_, b) => words.slice(a, a + b + 1).join(' '))).filter(p => p.length > 1 && p !== words.join(' ') && p !== words.at(-1));
   const ends = String(body).split(/^(?:from:|-{2,}|on .* wrote:)/im)[0].split(/[\n.,!?]+/).map(x => x.trim().toLowerCase()).filter(Boolean).slice(-4);
   return parts.sort((a, b) => b.length - a.length).find(p => ends.includes(p.toLowerCase())) ?? (words.length > 1 && email.split('@')[0].toLowerCase().split(/[._-]/).slice(1).at(-1) === words.at(-1).toLowerCase() ? words.slice(0, -1).join(' ') : null);
 };
+/** Calls a parent's own child what the parent calls them, not by their full name. */
+const shortNames = (text, job) => (job.kids ?? []).reduce((t, full) => {
+  if (job.body.includes(full)) return t; const w = full.split(/\s+/), used = w.map((_, n) => w.slice(0, w.length - n).join(' ')).find(x => job.body.includes(x)) ?? w[0];
+  return t.replaceAll(full, used);
+}, text);
+/** Someone suggests a meeting at a time, but nothing was picked up from it. */
+const missedTime = t => /\b\d{1,2}([.:]\d\d)?\s?(am|pm)\b/i.test(t) && /\b(meet|meeting|briefing|training)\b/i.test(t);
+const CLUB = /\b(clubs?|activit(y|ies)|ccas?|after[- ]school|competitions?|olympiad|debat(e|es|ing)|award|dofe)\b/i, OPTION = /\b(options?|choices?|choos(e|ing)|a-?levels?|gcses?|igcses?|exam boards?|sixth form|epq|subjects? (offered|available))\b/i;
+const COMPLAINT = /\bcomplain(t|ts|ing)?\b|\bgrievance|\bdisciplinary/i;
 export const agents = [
   {
     id: 'inbox', name: 'Emails', kind: 'input', input: 'email', every: 'poll', personal: true, draftField: 'reply', factual: true,
@@ -87,9 +99,9 @@ export const agents = [
       const { kind: from, how, sure } = whoIs(s, m), at = m.from_email.toLowerCase();
       // Only a parent, a student or a known colleague gets any student's records, never a guess or an outsider.
       const about = s.students.filter(x => from === 'parent' ? x.parent_email?.toLowerCase() === at : from === 'student' ? x.student_email?.toLowerCase() === at : from === 'staff' && sure && `${m.subject} ${m.body}`.includes(x.name));
-      const person = from === 'staff' && (s.staff.find(x => x.email.toLowerCase() === at) ?? { name: m.from_name });
+      const person = from === 'staff' && (s.staff.find(x => x.email.toLowerCase() === at) ?? { name: m.from_name, role: setting('roles', {})[at] });
       return {
-        key: `email:${m.id}`, from, title: m.subject || '(no subject)', names: [m.from_name], text: `${m.subject}\n${m.body}`,
+        key: `email:${m.id}`, from, title: m.subject || '(no subject)', names: [m.from_name, ...(CLUB.test(`${m.subject} ${m.body}`) ? s.clubs.map(c => c.leader).filter(Boolean) : [])], text: `${m.subject}\n${m.body}`,
         facts: `From: ${m.from_name} <${m.from_email}>\nSubject: ${m.subject}\n\n${m.body}`,
         payload: {
           email: { from: m.from_name, subject: m.subject, body: m.body, ...(m.received && { sent_on: new Date(m.received).toLocaleDateString('en-CA', { timeZone: config.tz }) }) },
@@ -97,8 +109,10 @@ export const agents = [
           [from === 'student' ? 'this_student' : 'students_concerned']: about.map(({ name, year, class: c, teacher, course, target, latest }) => ({ name, year, class: c, teacher, course, target_percent: target, latest_percent: latest })),
           ...(from === 'staff' && { curriculum_plan: s.curriculum, cover_needed: s.cover }),
           upcoming_deadlines: s.deadlines.filter(d => daysUntil(d.date) >= 0).slice(0, 8),
+          ...(CLUB.test(`${m.subject} ${m.body}`) && s.clubs.length && { clubs: clubs(s).map(({ flags, places, signed_up, ...c }) => ({ ...c, ...(from === 'staff' ? { places, signed_up, to_sort_out: flags } : places != null && signed_up != null && { full: signed_up >= places }) })) }),
+          ...(OPTION.test(`${m.subject} ${m.body}`) && s.courses.length && { courses_offered: s.courses }),
         },
-        email: { to: m.from_email, subject: /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`, threadId: m.threadId, messageId: m.messageId, received: m.received },
+        email: { to: m.from_email, subject: /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`, threadId: m.threadId, messageId: m.messageId, received: m.received, ...(m.at && { at: m.at }) }, kids: from === 'parent' ? [...new Set(about.map(x => x.name))] : [],
         person, known: sure, how, body: m.body, sample: m.sample, sent: schoolNow(m.received ? new Date(m.received) : undefined).date,
       };
     }),
@@ -109,8 +123,8 @@ export const agents = [
       // Answering a scam only tells the sender that someone reads the address, so there is nothing to send. A known sender may have been copied or hacked, so that one stays with the user.
       const scam = out.scam && !out.welfare_concern, stop = scam && !job.known;
       const events = out.welfare_concern || scam ? [] : readEvents(out.events, job), raise = !out.welfare_concern && job.person && job.known && out.next_meeting?.trim();
-      const first = ['staff', 'student'].includes(job.from) && signedAs(job.names[0], job.body, job.email.to), reply = first ? ['Dear', 'Hi', 'Hello'].reduce((t, hi) => t.startsWith(`${hi} ${job.names[0]},`) ? `${hi} ${first}${t.slice(hi.length + 1 + job.names[0].length)}` : t, out.reply) : out.reply;
-      const top = reply.split(/\n(?=kind regards|best wishes|many thanks)/i)[0], odd = /\b(?:the|my|these) (?:sources|supplied (?:files|documents))\b|\bthe Head of English\b/i.exec(top);
+      const first = ['staff', 'student'].includes(job.from) && signedAs(job.names[0], job.body, job.email.to), named = first ? ['Dear', 'Hi', 'Hello'].reduce((t, hi) => t.startsWith(`${hi} ${job.names[0]},`) ? `${hi} ${first}${t.slice(hi.length + 1 + job.names[0].length)}` : t, out.reply) : out.reply, reply = shortNames(named, job);
+      const top = reply.split(/\n(?=kind regards|best wishes|many thanks)/i)[0], odd = /\b(?:the|my|these) (?:sources|supplied (?:files|documents))\b|\bthe Deputy Head\b/i.exec(top);
       return {
       action: stop ? 'acknowledge' : 'send_email', priority: out.urgent || out.welfare_concern || scam ? 'urgent' : 'normal', title: job.title, summary: out.summary,
       draft: stop ? '' : reply, source: job.facts,
@@ -118,6 +132,8 @@ export const agents = [
         ...job.email, category: out.category, from: job.from, ...(absence && (job.known ? { absence } : { maybe_away: absence })), actions: out.actions.filter(a => a.text.trim()), ...(events.length && { events }), ...(raise && { raise }), ...(out.wants_to_meet && !out.welfare_concern && { meet: true }),
         warnings: [
           scam && `This looks like a scam. Don\u2019t reply, open its links, pay anything or give a password. ${stop ? 'No reply was written. If you know it\u2019s genuine, answer it from your own email.' : 'It seems to come from someone you know, so check with them in person or by phone first.'}`,
+          !stop && COMPLAINT.test(`${out.category} ${job.email.subject}`) && 'This looks like a complaint. Some schools don\u2019t let AI help with complaints, so check your school\u2019s rule. Follow its complaints policy, and make the reply your own.',
+          !stop && !events.length && !absence && !out.welfare_concern && ['staff', 'other'].includes(job.from) && missedTime(job.body) && 'This email gives a time for a meeting, but it wasn\u2019t added to your schedule. If you need to go, add it under Schedule.',
           !stop && odd && `The reply says \u201c${odd[0]}\u201d, which sounds odd coming from you. Reword that sentence before you send it.`, problem, !absence && job.known && job.person && awayNow(job.person.name) && `${job.person.name} is marked as away. If that has changed, choose Not away in Cover.`, out.welfare_concern && `Possible welfare concern: ${out.welfare_concern} Follow the school's safeguarding procedure first. A reply does not replace it.`,
           !job.known && `This address is not in your school files (${job.how.replace(/^./, x => x.toLowerCase())}). Check who they are before sharing anything.`,
         ].filter(Boolean),
@@ -128,7 +144,7 @@ export const agents = [
   },
   {
     id: 'marking', name: 'Marking', kind: 'input', input: 'work', every: 'poll', personal: true, draftField: 'feedback',
-    does: 'Marks GCSE and A-level work against your criteria, quoting evidence for each mark.',
+    does: 'Marks work in any subject against your criteria, quoting evidence for each mark.',
     schema: obj({
       summary: S,
       objectives: list(obj({ code: S, mark: { type: 'integer' }, evidence: S, reason: S })),
@@ -141,7 +157,7 @@ export const agents = [
         key: `work:${w.id}`, title: `${w.student}: ${w.piece}`, names: [w.student, ...shown.names], text: w.text,
         facts: `${w.student}, ${w.class}\n${w.course}\nTask: ${w.piece}\n\n${w.text}`, rubric, work: w, sample: w.sample,
         problem: !rubric && `No marking criteria match "${w.course}". Add them to your rubrics file in Settings.`,
-        payload: { course: w.course, task: w.piece, criteria: rubric?.criteria, guidance: rubric?.guidance, student_work: w.text, ...(own && { task_as_set: own.task, teacher_notes: own.notes }), ...(before && { last_feedback: before }), ...(shown.given.length && { marked_examples: shown.given }), ...(learned?.notes.length && { past_corrections: learned.notes }) },
+        payload: { course: w.course, ...(courseFor(s, w.course, yearIn(`Year ${w.class}`))?.exam_board && { exam_board: courseFor(s, w.course, yearIn(`Year ${w.class}`)).exam_board }), task: w.piece, criteria: rubric?.criteria, guidance: rubric?.guidance, student_work: w.text, ...(own && { task_as_set: own.task, teacher_notes: own.notes }), ...(before && { last_feedback: before }), ...(shown.given.length && { marked_examples: shown.given }), ...(learned?.notes.length && { past_corrections: learned.notes }) },
       };
     }),
     toItem(out, job) {
@@ -178,13 +194,14 @@ export const agents = [
           if (!third) { for (const m of marks) m.mark = m.mark > m.second ? Math.ceil((m.mark + m.second) / 2) : Math.floor((m.mark + m.second) / 2); if (add('mark') !== first) twice.between = true; }
         } else warnings.push('The second mark was incomplete, so treat this as marked once.');
       }
+      if (job.work.formal || job.work.coursework) warnings.unshift('This counts towards a result. Some schools don\u2019t let AI help mark work like this, so check your school\u2019s rule. Treat these marks as a second opinion.');
       if (out.confidence === 'low') warnings.push('The agent was not confident in these marks.');
       if (out.authenticity_note) warnings.push(`Worth a conversation: ${out.authenticity_note}`);
       if (out.welfare_concern) warnings.unshift(`Possible welfare concern: ${out.welfare_concern} Follow the school's safeguarding procedure.`);
       return {
         action: 'record_mark', priority: out.welfare_concern ? 'urgent' : 'normal', title: job.title, summary: out.summary,
         draft: out.feedback, source: job.facts,
-        meta: { marks, ...(twice && { twice }), confidence: out.confidence, coursework: !!job.work.coursework, criteria: job.rubric.name, course: job.work.course, student: job.work.student, class: job.work.class, piece: job.work.piece, warnings },
+        meta: { marks, ...(twice && { twice }), confidence: out.confidence, coursework: !!job.work.coursework, ...(job.work.formal && { formal: true }), criteria: job.rubric.name, course: job.work.course, student: job.work.student, class: job.work.class, piece: job.work.piece, warnings },
       };
     },
     demo: job => job.sample,
@@ -196,14 +213,14 @@ export const agents = [
     collect: s => listInputs('request').map(q => {
       const words = `${q.topic} ${q.course}`.toLowerCase(), x = getExpert(q.expert), year = q.year ?? yearIn(q.course), read = x?.docs.length ? reading(x, q.topic) : null;
       const units = s.curriculum.filter(u => (!year || !yearIn(u.year) || yearIn(u.year) === year) && (words.includes(u.unit.toLowerCase()) || words.includes(u.text.toLowerCase()) || q.course.includes(u.year)));
-      const rubric = matchRubric(s.rubrics, q.course);
+      const rubric = matchRubric(s.rubrics, q.course), board = year >= 10 && courseFor(s, q.course, year)?.exam_board;
       return {
         key: `request:${q.id}`, title: `${q.type}: ${q.topic}`, text: '', sample: q.sample ?? exampleWork(q, year, x, read), year, expert: x && { id: x.id, name: x.name },
         like: i => (i?.meta.expert?.id ?? null) === (x?.id ?? null) && (i?.id ?? 0) > (x?.since ?? -1),
         gaps: q.sample || q.curriculum ? [] : x ? !read ? [`${x.name} has no documents yet, so this wasn\u2019t based on your curriculum.`] : read.found ? [] : [`None of ${x.name}\u2019s documents mention \u201c${q.topic}\u201d. Check that it belongs in this year\u2019s curriculum.`] : year && !units.length ? [`No expert was chosen and your files have no unit for this, so it wasn\u2019t based on your Year ${year} curriculum.`] : [],
         facts: `${q.type} for ${q.course}${x ? `\nMade by ${x.name}` : ''}\nTopic: ${q.topic}\n${q.notes || ''}${q.curriculum ? `\n\nCurriculum you gave\n${q.curriculum}` : ''}`,
         payload: {
-          request: { type: q.type, course: q.course, ...(year && { year: `Year ${year}`, level: levelOf(year) }), topic: q.topic, notes: q.notes },
+          request: { type: q.type, course: q.course, ...(year && { year: `Year ${year}`, level: levelOf(year) }), ...(board && { exam_board: board }), topic: q.topic, notes: q.notes, ...(q.support && { adapt_for_learning_support: true }) },
           ...(x?.notes && { about_this_year_group: x.notes }), ...Object.fromEntries((read?.docs ?? []).map(d => [`Curriculum document: ${d.name}`, d.text])),
           ...(q.curriculum && { curriculum_supplied: q.curriculum }), ...(units.length && { curriculum_plan: units }),
           ...(rubric && { marking_criteria: { criteria: rubric.criteria, guidance: rubric.guidance } }),
@@ -261,12 +278,24 @@ export const agents = [
     does: 'Finds students below target or dropping, and drafts a support plan.',
     gather(s) {
       const g = gapStudents(s); if (!g.length) return [];
-      const facts = lines(g.map(x => `${x.name}, ${x.class}, taught by ${x.teacher}: latest ${x.l}%, previous ${x.p ?? '?'}%, target ${x.t}%${skillsShown(x)}`));
-      return [{ slug: 'progress', title: `${g.length} students to support`, facts, demo: {
-        summary: `${g.length} students are 10 or more points below target, or have dropped by 8 or more.`,
-        document: `Support plan\n\nStudents\n${facts}\n\nNext four weeks\n- Class teacher holds a ten-minute conversation with each student and agrees one target.\n- Weekly small-group session on analytical paragraphs, using work from the student's own book.\n- Re-assess with one timed response in week four.\n\nReview\nBring the results to the first department meeting after week four.`,
+      const facts = lines(g.map(x => `${x.name}, ${x.class}, ${x.course}, taught by ${x.teacher}: latest ${x.l}%, previous ${x.p ?? '?'}%, target ${x.t}%${skillsShown(x)}`));
+      return [{ slug: 'progress', title: `${new Set(g.map(x => x.name)).size} students to support`, facts, demo: {
+        summary: `${new Set(g.map(x => x.name)).size} students are 10 or more points below target, or have dropped by 8 or more.`,
+        document: `Support plan\n\nStudents\n${facts}\n\nNext four weeks\n- Class teacher holds a ten-minute conversation with each student and agrees one target.\n- Weekly small-group session on one exact gap, using work from the student's own book.\n- Re-assess with one timed response in week four.\n\nReview\nBring the results to the first Heads of Department meeting after week four.`,
         checks: ['Check with pastoral staff for anything you should know before contacting home.'] } }];
     },
+  }),
+  documentAgent({
+    id: 'support', name: 'Learning support plans', every: 'Mon 07:00', personal: true, once: true,
+    does: 'Writes a one-page plan of what helps each student with learning support, when their review is coming up.',
+    gather: s => supported(s).filter(x => !x.review_date || (daysUntil(x.review_date) >= -14 && daysUntil(x.review_date) <= 21)).slice(0, 8).map(x => {
+      const rows = s.students.filter(y => y.name.toLowerCase() === x.name.toLowerCase()), helps = x.what_helps.split(/;\s*|\n/).filter(Boolean);
+      const facts = `${x.name}, Year ${x.year}\nNeed: ${x.need || 'not recorded'}\nWhat helps\n${lines(helps) || '- Not recorded'}\nExam arrangements: ${x.exam_arrangements || 'none recorded'}\nReview: ${x.review_date || 'no date set'}\nLead: ${x.lead || 'not recorded'}${rows.length ? `\n\nLatest marks\n${lines(rows.map(y => `${y.course}: ${y.latest}%, target ${y.target}%`))}` : ''}`;
+      return { key: `support:${x.name}:${x.review_date || 'none'}`, title: `Support plan: ${x.name}`, facts, names: [x.name, x.lead].filter(Boolean), priority: 'normal', meta: { folder: supportDept(x) }, demo: {
+        summary: `What helps ${x.name.split(' ')[0]} in lessons, ready for the review${x.review_date ? ` on ${x.review_date}` : ''}.`,
+        document: `Support plan: ${x.name}\nYear ${x.year}\n\nWhat helps in lessons\n${lines(helps)}\n\nIn different subjects\n- Reading and writing: share the text or notes before the lesson.\n- Maths: one worked example to keep in view.\n- Science and practical work: steps written in order, ticked off one at a time.\n\nIn tests and exams\n${x.exam_arrangements || 'No arrangement is recorded.'}\n\nFor the review\n- Which of these is helping most?\n- Where is it hardest to use?\n- What would ${x.name.split(' ')[0]} like us to change?`,
+        checks: ['Private. Share it only with staff who teach this student.', ...(x.exam_arrangements && /check|pending|applied/i.test(x.exam_arrangements) ? ['Exam arrangements are not confirmed yet. Ask the exams officer.'] : [])] } };
+    }),
   }),
   documentAgent({
     id: 'reports', name: 'Reports and references', every: 'Fri 07:00', personal: true,
@@ -308,17 +337,43 @@ export const agents = [
     }),
   }),
   documentAgent({
+    id: 'homework', name: 'Homework timetable', every: 'Mon 07:00', personal: false, once: true,
+    does: 'Spreads homework evenly across the week for each year group, and writes the timetable to share.',
+    // Written again only when the list changes, so an approved timetable stays as it is.
+    gather(s) {
+      const plan = homeworkPlan(s.homework); if (!plan.length) return [];
+      const text = plan.map(y => `${y.year}\n${y.nights.map(n => `${n.day}: ${n.items.map(i => `${i.subject} (${i.minutes} minutes${i.week ? `, week ${i.week}` : ''})`).join(', ') || 'No homework'}`).join('\n')}`).join('\n\n');
+      const heavy = plan.flatMap(y => y.nights.filter(n => n.most > 90).map(n => `${y.year} has up to ${n.most} minutes on ${n.day}.`)), key = [...JSON.stringify(s.homework)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+      return [{ key: `homework:${key}`, title: 'Homework timetable', facts: `${text}${heavy.length ? `\n\nHeavy nights\n${lines(heavy)}` : ''}`, demo: {
+        summary: `Homework spread across the week for ${plan.map(y => y.year).join(' and ')}.`,
+        document: `Homework timetable\n\nThis timetable spreads homework across the week, so that no night is too heavy. If homework often takes much longer than the time shown, please tell the form tutor.\n\nStarts: [to confirm]\n\n${text}\n\nNotes for teachers\n- Set work on the day shown. It is never due the next day.\n- Keep to the time given.\n- Say so when there is no homework.`,
+        checks: heavy } }];
+    },
+  }),
+  documentAgent({
+    id: 'options', name: 'Option choices', every: 'Mon 07:00', personal: true, once: true,
+    does: 'Counts the GCSE and A-level subjects students have chosen, and shows which classes are small and who still has to choose.',
+    gather: s => optionCounts(s).map(y => {
+      const facts = `Year ${y.year} choosing ${y.stage} subjects\nStudents on the list: ${y.students}\n\nHow many chose each subject\n${lines(y.counts.map(([c, n]) => `${c}: ${n}`)) || '- None yet'}\n\nNot chosen yet\n${lines(y.missing) || '- Nobody'}\n\nFewer subjects than most\n${lines(y.short) || '- Nobody'}\n\nSame subject twice\n${lines(y.twice) || '- Nobody'}\n\nNot on the courses list for next year\n${lines(y.unknown) || '- None'}`;
+      const key = [...facts].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36), small = y.counts.filter(([, n]) => n < 5);
+      return { key: `options:${y.year}:${key}`, title: `Option choices: Year ${y.year}`, facts, names: s.options.map(x => x.name), priority: 'normal', demo: {
+        summary: `${y.students - y.missing.length} of ${y.students} Year ${y.year} students have chosen their ${y.stage} subjects.`,
+        document: `Option choices: Year ${y.year}\n\nWhere we are\n${y.students - y.missing.length} of ${y.students} students have chosen.\n\nSubjects\n${lines(y.counts.map(([c, n]) => `${c}: ${n}`))}\n\nSmall groups to discuss\n${lines(small.map(([c, n]) => `${c} (${n})`)) || '- None'}\n\nTo follow up\n${lines([...y.missing.map(n => `${n} has not chosen yet`), ...y.short.map(n => `${n} has chosen fewer than most`)]) || '- Nobody'}\n\nTo decide\n- Which small groups can run\n- Who will speak to the students above`,
+        checks: [...y.twice.map(n => `${n} has the same subject twice.`), ...y.unknown.map(c => `${c} is not on your courses list for these years.`)] } };
+    }),
+  }),
+  documentAgent({
     id: 'results', name: 'Results and improvement plan', every: 'Mon 07:00', personal: true,
-    does: 'Reviews results once a month and drafts up to three priorities for the department.',
+    does: 'Reviews results once a month and drafts up to three priorities for the whole school.',
     gather(s, today) {
       const rows = s.students.map(x => ({ ...x, l: num(x.latest), t: num(x.target) })).filter(x => x.l != null && x.t != null); if (!rows.length) return [];
       const avg = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length);
       const by = k => Object.entries(Object.groupBy(rows, x => x[k])).map(([n, xs]) => `${n}: average ${avg(xs.map(x => x.l))}%, average target ${avg(xs.map(x => x.t))}%, ${xs.filter(x => x.l >= x.t).length} of ${xs.length} on or above target`);
       const units = s.curriculum.filter(u => /needed|review/i.test(u.status)).map(u => `${u.year}, ${u.unit}: ${u.status}. ${u.notes}`), focus = [...new Set(s.staff.map(x => x.focus).filter(Boolean))];
-      const facts = `By course\n${lines(by('course'))}\n\nBy class\n${lines(by('class'))}\n\nUnits that need work\n${lines(units) || '- None'}\n\nWhat teachers are working on\n${lines(focus) || '- Not set'}\n\nOpen notes\n${lines(s.notes.map(n => `${n.title}: ${n.notes}`)) || '- None'}`;
+      const facts = `By course\n${lines(by('course'))}\n\nBy year\n${lines(by('year').map(x => `Year ${x}`))}\n\nBy class\n${lines(by('class'))}\n\nUnits that need work\n${lines(units) || '- None'}\n\nWhat teachers are working on\n${lines(focus) || '- Not set'}\n\nOpen notes\n${lines(s.notes.map(n => `${n.title}: ${n.notes}`)) || '- None'}`;
       return [{ key: `results:${today.slice(0, 7)}`, title: 'Results review and improvement plan', facts, demo: {
         summary: `${rows.filter(x => x.l >= x.t).length} of ${rows.length} students are on or above target. Three priorities to consider.`,
-        document: `Results review and improvement plan\n\nWhat the results show\n${lines(by('course'))}\n\nQuestions to look into\n- Which skill loses the most marks in each course?\n- Are the students below target finding the texts hard, or the writing?\n\nImprovement plan\n\n1. Teach analysis step by step\nWhat changes: each unit models how to explain one word or image before students try it alone.\nWho could lead: [Head of English to decide]\nBy when: the end of this term\nWhat you would see: students explaining a detail in their own words, without a sentence starter.\n\n2. Finish the units that need work\n${lines(units) || '- None at the moment'}\n\n3. Agree one shared standard for marking\nWhat changes: everyone marks the same piece once each half-term, then compares reasons.\nWhat you would see: smaller gaps between first and second marks.`,
+        document: `Results review and improvement plan\n\nWhat the results show\n${lines(by('course'))}\n\nQuestions to look into\n- Which skill loses the most marks in each course?\n- Are the students below target finding the texts hard, or the writing?\n\nImprovement plan\n\n1. Teach analysis step by step\nWhat changes: each unit models how to explain one word or image before students try it alone.\nWho could lead: [Deputy Head (Academic) to decide]\nBy when: the end of this term\nWhat you would see: students explaining a detail in their own words, without a sentence starter.\n\n2. Finish the units that need work\n${lines(units) || '- None at the moment'}\n\n3. Agree one shared standard for marking\nWhat changes: everyone marks the same piece once each half-term, then compares reasons.\nWhat you would see: smaller gaps between first and second marks.`,
         checks: ['Small classes can mislead. Look at the work before settling on a priority.'] } }];
     },
   }),
@@ -341,7 +396,7 @@ export const agents = [
     id: 'quality', name: 'Quality and staff development', every: 'Mon 07:00', personal: true,
     does: 'Schedules learning walks and book looks, and drafts training plans.',
     gather(s) {
-      const t = s.staff.filter(x => /teach|second/i.test(x.role)); if (!t.length) return [];
+      const t = s.staff.filter(x => /teach|second|head|lead/i.test(x.role)); if (!t.length) return [];
       const facts = lines(t.map(x => `${x.name}: ${x.role}. Last visit ${x.last_visit || 'not recorded'}. Development focus: ${x.focus || 'not set'}`));
       return [{ slug: 'quality', title: 'Learning walks and training plan', facts, demo: {
         summary: `One visit each for ${t.length} teachers, longest-waiting first.`,
@@ -351,13 +406,13 @@ export const agents = [
   }),
   documentAgent({
     id: 'briefing', name: 'Meetings and leadership briefing', every: 'Thu 15:00', personal: true,
-    does: 'Prepares the department agenda and a one-page update for senior leaders.',
+    does: 'Prepares the Heads of Department meeting and a one-page update for the Head and senior leaders.',
     gather(s, today) {
-      const raised = agenda(), g = gapStudents(s).length, due = s.deadlines.filter(d => { const n = daysUntil(d.date); return n >= 0 && n <= 30; });
-      const facts = `Students needing support: ${g} of ${s.students.length}\nDeadlines in 30 days:\n${lines(due.map(d => `${d.title}, ${d.date}, ${d.owner}`)) || '- None'}\nOpen notes:\n${lines(s.notes.map(n => `${n.title}: ${n.notes}`)) || '- None'}\nRaised for this meeting:\n${lines(raised.map(x => x.by ? `${x.text} (raised by ${x.by})` : x.text)) || '- None'}`;
+      const raised = agenda(), names = xs => new Set(xs.map(x => x.name)).size, g = names(gapStudents(s)), n = names(s.students), due = s.deadlines.filter(d => { const n = daysUntil(d.date); return n >= 0 && n <= 30; });
+      const facts = `Students needing support: ${g} of ${n}\nDeadlines in 30 days:\n${lines(due.map(d => `${d.title}, ${d.date}, ${d.owner}`)) || '- None'}\nOpen notes:\n${lines(s.notes.map(n => `${n.title}: ${n.notes}`)) || '- None'}\nRaised for this meeting:\n${lines(raised.map(x => x.by ? `${x.text} (raised by ${x.by})` : x.text)) || '- None'}`;
       return [{ slug: 'briefing', title: 'Meeting agenda and leadership update', facts, meta: { agenda: raised.map(x => x.id) }, demo: {
         summary: `Agenda and leadership update for the week of ${weekOf(today)}.`,
-        document: `Department meeting (45 minutes)\n${[...raised.map(x => x.text), ...s.notes.map(n => n.title), 'Deadlines and owners', 'Students to support'].map((x, i) => `${i * 10} min: ${x}`).join('\n')}\n\nUpdate for senior leaders\n\nProgress\n${g} of ${s.students.length} students need extra support. Plans are being agreed with class teachers.\n\nComing up\n${lines(due.map(d => `${d.title}, ${d.date}`)) || '- Nothing in the next 30 days'}\n\nSupport needed\n[Head of English to add]`,
+        document: `Heads of Department meeting (45 minutes)\n${[...raised.map(x => x.text), ...s.notes.map(n => n.title), 'Deadlines and owners', 'Students to support'].map((x, i) => `${i * 10} min: ${x}`).join('\n')}\n\nAcademic update for the Head and senior leaders\n\nProgress\n${g} of ${n} students need extra support. Plans are being agreed with class teachers.\n\nComing up\n${lines(due.map(d => `${d.title}, ${d.date}`)) || '- Nothing in the next 30 days'}\n\nSupport needed\n[Deputy Head (Academic) to add]`,
         checks: ['Add successes you want senior leaders to hear about.'] } }];
     },
   }),
@@ -367,14 +422,29 @@ export const agents = [
     gather(s) {
       const rows = s.budget.map(b => ({ ...b, pc: Math.round(b.spent / b.budget * 100) })).filter(b => Number.isFinite(b.pc)); if (!rows.length) return [];
       const facts = lines(rows.map(b => `${b.item}: S$${b.spent} of S$${b.budget} spent (${b.pc}%)`)), hot = rows.filter(b => b.pc >= 85);
-      return [{ slug: 'budget', title: 'Budget check', facts, priority: hot.some(b => b.pc > 100) ? 'urgent' : 'normal', demo: {
+      return [{ slug: 'budget', title: 'Budget check', facts: `${facts}\n\nLines at 85% or more are close to their limit.`, priority: hot.some(b => b.pc > 100) ? 'urgent' : 'normal', demo: {
         summary: hot.length ? `${hot.length} budget lines are at 85% or more.` : 'All budget lines are under 85%.',
         document: `Budget note\n\n${facts}\n\nTo decide\n${lines(hot.map(b => `${b.item}: pause orders, or move money from an underspent line.`)) || '- Nothing this week'}`, checks: ['Check for orders placed but not yet invoiced.'] } }];
     },
   }),
   documentAgent({
-    id: 'enrichment', factual: false, name: 'Enrichment and events', every: 'Tue 07:00', personal: false,
-    does: 'Plans trips, competitions and reading events, and drafts the notices.',
+    id: 'clubs', name: 'Clubs and programmes', every: 'Mon 07:00', personal: true, once: true,
+    does: 'Writes the clubs and programmes notice for families, and lists what needs sorting out, such as a club that is full or has no leader.',
+    // Written again only when something changes, such as a club filling up or a leader being away.
+    gather(s) {
+      const all = clubs(s), courses = s.courses.filter(c => /programme/i.test(c.type)); if (!all.length && !courses.length) return [];
+      const row = c => [c.club, c.kind, [c.day, c.time].filter(Boolean).join(' '), c.place, c.years && `Years ${c.years}`, `Leader: ${c.leader || 'none yet'}`, c.places != null && c.signed_up != null && `${c.signed_up} of ${c.places} places taken`].filter(Boolean).join(', ');
+      const sort = all.filter(c => c.flags.length).map(c => `${c.club}: ${c.flags.join(', ').toLowerCase()}`), prog = courses.map(c => `${c.course}, Years ${c.years}${c.exam_board ? `, ${c.exam_board}` : ''}`);
+      const facts = `Clubs and activities\n${lines(all.map(row)) || '- None listed'}\n\nProgrammes taught in the school day\n${lines(prog) || '- None listed'}\n\nTo sort out\n${lines(sort) || '- Nothing'}`, key = [...facts].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36), run = all.filter(c => c.leader);
+      return [{ key: `clubs:${key}`, title: 'Clubs and programmes', facts, names: all.map(c => c.leader).filter(Boolean), demo: {
+        summary: `${all.length} clubs and ${courses.length} programmes. ${sort.length} clubs need a decision.`,
+        document: `Notice for families\n\nHere is what's on this term. Sign up through the Parent Portal, and the club leader will confirm your child's place.\n\n${lines(run.map(c => `${c.club}: ${[c.day, c.time].filter(Boolean).join(', ')}, ${c.place}, Years ${c.years}${c.places != null && c.signed_up >= c.places ? ' (full)' : ''}`))}\n\nTo sort out (for you, not for families)\n${lines(sort) || '- Nothing'}\n\nProgrammes in the school day\n${lines(prog)}`,
+        checks: all.filter(c => !c.leader).map(c => `${c.club} is left out of the notice because it has no leader.`) } }];
+    },
+  }),
+  documentAgent({
+    id: 'enrichment', factual: false, name: 'Events and trips', every: 'Tue 07:00', personal: false,
+    does: 'Plans trips, competitions, clubs and awards, and drafts the notices for families.',
     gather: s => s.events.filter(e => { const n = daysUntil(e.date); return n >= 0 && n <= 90; }).slice(0, 2).map(e => ({
       slug: `event-${e.title}`, title: `Event plan: ${e.title}`, facts: `${e.title}\n${e.date}\n${e.detail}`, demo: {
         summary: `Checklist and family notice for ${e.date}.`,
@@ -384,7 +454,7 @@ export const agents = [
 ];
 export const agentById = id => agents.find(a => a.id === id);
 
-/** What the job involves, and who does it here. Built from published Head of English job descriptions. */
+/** What the job involves, and who does it here. Built from published job descriptions for a Deputy Head (Academic). */
 export const humanOnly = [
   ['Safeguarding', 'Worrying emails and work are marked urgent. A calm reply is drafted, but acting on it is always yours.'],
   ['Final marks for coursework', 'Exam boards do not allow AI to be the only marker. You read the whole piece and own the mark.'],

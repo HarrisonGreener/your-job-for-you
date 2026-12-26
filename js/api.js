@@ -5,12 +5,14 @@ import { addInput, addTodo, agentRow, D, flush, getItem, listInputs, listItems, 
 import { addExample, canBeExample, closeness, corrections, forget, habits, listExamples, removeExample } from './learn.js';
 import { knownNames } from './privacy.js';
 import { ending, saveEnding } from './signature.js';
+import { hours, quietUntil, saveHours } from './hours.js';
 import { CHOICES, contrast, PLAIN } from './pdf.js';
 import { freeTimes, offer, readTimetable, repeats, saveTimetable, setRepeats, timetable } from './timetable.js';
 import { addAgenda, agenda, answer, asks, calendarFile, removeAgenda, schedule, typeEvent, unschedule } from './schedule.js';
 import { away, readAbsence, removeAway } from './absence.js';
 import { endings, isPublic, WHO, whoIs } from './people.js';
 import { FOLDERS } from './folders.js';
+import { clubs, departments, deptIn, foundStaff, departmentNames, deptOf, optionCounts, supported, WHOLE } from './subjects.js';
 import { agents, agentById, humanOnly } from './agents.js';
 import { approve, blocked, recordAway, reject, revise, runAgent, undoReject, UserError, writeCover } from './runner.js';
 import { loadFiles, SHEETS } from './files.js';
@@ -36,6 +38,10 @@ const known = id => { if (id !== 'shared' && !agentById(id)) throw new UserError
 const cell = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = `'${v}`; return `"${v.replaceAll('"', '""')}"`; };
 /** Approved work stays in its tab until it's moved to History, or for 30 days. */
 const kept = i => i.status === 'done' && !i.filed && Date.now() - Date.parse(i.decided) < 30 * 864e5;
+/** Adds the subject each item belongs to, for the screens. */
+/** The school's lists, plus staff the app has met in the user's emails. */
+const withFound = (s = school()) => ({ ...s, staff: [...s.staff, ...foundStaff(s, listItems(i => i.agent === 'inbox'), setting('roles', {}))] });
+const withDept = (s = withFound()) => i => ({ ...i, dept: deptOf(i, s) });
 const newest = (a, b) => b.decided.localeCompare(a.decided);
 const savedMoved = n => `Saved.${n ? ` ${n === 1 ? '1 email' : `${n} emails`} moved. If a waiting reply no longer fits, ask for a rewrite.` : ''}`;
 /** Puts emails back under the right kind of person after the user changes who's who. */
@@ -52,9 +58,10 @@ export const routes = {
     rubrics: taskRubrics().map(({ id, title, course, year, criteria }) => ({ id, title, course, year, criteria })),
     title: device.title || 'Your Job For You', mode: config.mode, ai: config.ai, limit: config.limit, account: config.account, tz: config.tz, paused: setting('paused', false),
     students: own() ? school().students.length : null, google: { ready: !!config.google?.ready, linked: googleLinked() }, phone: config.account?.phone ?? {}, startup: config.account?.startup ?? {},
-    pending: listItems(i => i.status === 'pending' || i.status === 'failed').sort((a, b) => (b.action === 'acknowledge') - (a.action === 'acknowledge') || (b.priority === 'urgent') - (a.priority === 'urgent') || a.id - b.id),
-    done: listItems(kept).sort(newest),
-    endings: setting('endings', {}), away: away(school()), teachers: school().staff.map(x => x.name), ending: ending(), todos: openTodos().map(t => t.button === 'create_work' ? { ...t, suggest: recommend({ topic: t.topic, text: t.text, email: emailFor(t.item), students: school().students }) } : t), humanOnly, today: schoolNow().date, schedule: schedule(school()), asks: asks(school()), agenda: agenda(), pdf: { ...PLAIN, ...setting('pdf_style', {}) }, timetable: timetable(), repeats: repeats(), calendar: schedule(school(), 60), free: Object.fromEntries([15, 30, 60].map(n => [n, freeTimes(n, schedule(school()))])),
+    pending: listItems(i => i.status === 'pending' || i.status === 'failed').sort((a, b) => (b.action === 'acknowledge') - (a.action === 'acknowledge') || (b.priority === 'urgent') - (a.priority === 'urgent') || a.id - b.id).map(withDept()),
+    roles: { ...Object.fromEntries(foundStaff(school(), listItems(i => i.agent === 'inbox')).map(x => [x.email, x.role])), ...setting('roles', {}), ...Object.fromEntries(school().staff.map(x => [x.email.toLowerCase(), x.role])) },
+    done: listItems(kept).sort(newest).map(withDept()),
+    endings: setting('endings', {}), away: away(school()), teachers: school().staff.map(x => x.name), subjects: departments(withFound()), departments: departmentNames(school()), supported: supported(school()), clubs: clubs(school()), options: optionCounts(school()), courses: [...new Set(school().courses.map(c => c.course).filter(Boolean))], ending: ending(), hours: hours(), quiet: quietUntil(), todos: openTodos().map(t => t.button === 'create_work' ? { ...t, suggest: recommend({ topic: t.topic, text: t.text, email: emailFor(t.item), students: school().students }) } : t), humanOnly, today: schoolNow().date, schedule: schedule(school()), asks: asks(school()), agenda: agenda(), pdf: { ...PLAIN, ...setting('pdf_style', {}) }, timetable: timetable(), repeats: repeats(), calendar: schedule(school(), 60), free: Object.fromEntries([15, 30, 60].map(n => [n, freeTimes(n, schedule(school()))])),
     experts: listExperts(),
     marker: { twice: setting('mark_twice', true), close: closeness(), examples: listExamples(), criteria: school().rubrics.map(r => ({ name: r.name, course: r.match[0], criteria: r.criteria.map(({ code, name, max }) => ({ code, name, max })) })) },
     agents: agents.map(a => ({ id: a.id, name: a.name, does: a.does, every: a.every, at: a.at, input: a.input, blocked: blocked(), ...agentRow(a.id) })),
@@ -70,22 +77,36 @@ export const routes = {
     if (problem || !absence) throw new UserError('Check the dates. They must be today or later.');
     removeInputs(i => i.key === absence.key); recordAway(absence); await writeCover(); return { message: `${person.name} is marked as away.` };
   },
+  hours: b => { const bad = saveHours(b); if (bad) throw new UserError(bad); return { message: 'Saved.' }; },
   ending: b => { saveEnding(b); return { message: 'Saved. Your waiting replies now end like this too.' }; },
   /** Everyone who has written, and any address or ending the user has marked. */
   people: () => {
     const s = school(), marks = setting('people', {}), seen = new Map();
     for (const m of listInputs('email').reverse()) { const at = m.from_email.toLowerCase(); if (!seen.has(at)) { const { kind, how } = whoIs(s, m); seen.set(at, { email: at, name: m.from_name, kind, how, marked: !!marks[at] }); } }
     for (const [email, kind] of Object.entries(marks)) if (!seen.has(email)) seen.set(email, { email, name: '', kind, how: 'You marked them', marked: true });
-    return [...seen.values()].slice(0, 300);
+    const listed = new Map(s.staff.map(x => [x.email.toLowerCase(), x.role])), roles = setting('roles', {}), met = new Map(foundStaff(s, listItems(i => i.agent === 'inbox'), roles).map(x => [x.email, x]));
+    // Staff come first, and those without a role before the rest, because that's what is left to do.
+    const rank = p => p.kind !== 'staff' ? 2 : p.role && !p.guess ? 1 : 0;
+    return [...seen.values()].map(p => p.kind !== 'staff' ? p : { ...p, listed: listed.has(p.email), role: listed.get(p.email) ?? roles[p.email] ?? met.get(p.email)?.role ?? '', guess: !listed.has(p.email) && !roles[p.email] && met.has(p.email) }).sort((a, b) => rank(a) - rank(b)).slice(0, 300);
   },
   person: b => {
     const email = need(b.email, 'The email address', 200).toLowerCase(), marks = { ...setting('people', {}) };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError('Type a whole email address.');
     if (b.kind && !WHO.includes(b.kind)) throw new UserError('Choose who they are.');
     if (b.kind) marks[email] = b.kind; else delete marks[email];
+    if (b.kind !== 'staff') { const { [email]: gone, ...rest } = setting('roles', {}); setSetting('roles', rest); }
     setSetting('people', marks);
     const moved = resort(m => m.from_email.toLowerCase() === email);
     return { message: savedMoved(moved) };
+  },
+  /** Gives a member of staff their job. The user is vouching for them, so they also count as staff from now on. */
+  role: b => {
+    const email = need(b.email, 'The email address', 200).toLowerCase(), role = String(b.role ?? '').replace(/\s+/g, ' ').trim().slice(0, 80), { [email]: old, ...rest } = setting('roles', {});
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError('Type a whole email address.');
+    setSetting('roles', role ? { ...rest, [email]: role } : rest);
+    if (role) setSetting('people', { ...setting('people', {}), [email]: 'staff' });
+    const moved = resort(m => m.from_email.toLowerCase() === email), dept = role && deptIn(role, school().courses);
+    return { message: !role ? 'Role removed.' : dept ? `Saved. They\u2019re now under ${dept}.` : 'Saved.', moved };
   },
   endings: b => {
     const clean = Object.fromEntries(['staff', 'student'].map(k => [k, endings(String(b[k] ?? '').slice(0, 500))])), all = [...clean.staff, ...clean.student];
@@ -124,7 +145,7 @@ export const routes = {
   'schedule/offer': b => { offer(Number(b.id), (b.slots ?? []).slice(0, 5).map(({ date, start, end }) => ({ date, start, end }))); return { message: 'Added to your reply. Read it before you send.' }; },
   'agenda/add': b => {
     addAgenda(need(b.text, 'What to discuss', 300), b.id ? Number(b.id) : undefined);
-    return { message: listItems(i => i.agent === 'briefing' && i.status === 'pending').length ? 'Added. This week\u2019s agenda is already written, so ask for a rewrite in Department to include it.' : 'Added. It will be on the next agenda.' };
+    return { message: listItems(i => i.agent === 'briefing' && i.status === 'pending').length ? 'Added. This week\u2019s agenda is already written, so ask for a rewrite in Leadership to include it.' : 'Added. It will be on the next agenda.' };
   },
   'agenda/remove': b => { removeAgenda(Number(b.id)); return { message: 'Removed.' }; },
   'mark-twice': b => { setSetting('mark_twice', !!b.on); return { message: b.on ? 'Each piece will be marked twice.' : 'Each piece will be marked once.' }; },
@@ -151,6 +172,7 @@ export const routes = {
   forget: b => { known(b.agent); forget(b.agent); return { message: 'Forgotten. It starts learning again from here.' }; },
   /** Moves approved work out of its tab. */
   file: b => { const ids = listItems(i => kept(i) && b.ids.includes(i.id)).map(i => i.id); for (const id of ids) updateItem(id, { filed: true }); return { message: ids.length === 1 ? 'Moved to History.' : `${ids.length} moved to History.` }; },
+  dept: b => { const i = getItem(b.id); if (!i || ![...departmentNames(school()), WHOLE].includes(b.dept)) throw new UserError('Choose a subject from the list.'); updateItem(b.id, { meta: { ...i.meta, dept: b.dept } }); return { message: `Moved to ${b.dept}.` }; },
   folder: b => { const i = getItem(b.id); if (!i || !FOLDERS.includes(b.folder)) throw new UserError('Choose a folder from the list.'); updateItem(b.id, { meta: { ...i.meta, folder: b.folder } }); return { message: `Moved to ${b.folder}.` }; },
   revise: async b => { await revise(b.id, String(b.note ?? '').slice(0, 2000), b.draft); return { message: 'Rewritten.', item: getItem(b.id) }; },
   run: async b => {
@@ -167,15 +189,15 @@ export const routes = {
     else if (b.kind === 'request') {
       const x = b.expert ? getExpert(b.expert) : null, year = Number(b.year); if (b.expert && !x) throw new UserError('That expert no longer exists. Choose another.');
       if (!YEARS.includes(year)) throw new UserError('Choose the year this is for.'); if (x && !x.years.includes(year)) throw new UserError(`${x.name} only makes work for Year ${x.years.join(' and ')}. Choose another expert, or change the year.`);
-      const course = String(b.course ?? '').trim().slice(0, 150), wrong = wrongLevel(year, `${course} ${b.topic ?? ''}`); if (wrong) throw new UserError(`${wrong} Change the year or the course.`);
-      addInput('request', id, { type: need(b.type, 'The type of work', 100), expert: x?.id ?? null, year, course: `Year ${year} ${course.replace(/^year \d+\s*/i, '') || `${levelOf(year)} English`}`, topic: need(b.topic, 'The topic', 300), notes: String(b.notes ?? '').slice(0, 60_000), curriculum: String(b.curriculum ?? '').slice(0, 60_000) });
+      const subject = String(b.subject || x?.name.replace(/\byears?\s*[\d, and]*/i, '') || '').replace(/\b(I?GCSE|A[- ]level|Key Stage \d|KS\d)\b/gi, '').replace(/\s+/g, ' ').trim().slice(0, 80), course = String(b.course ?? '').trim().slice(0, 150), wrong = wrongLevel(year, `${course} ${b.topic ?? ''}`); if (wrong) throw new UserError(`${wrong} Change the year or the course.`);
+      addInput('request', id, { type: need(b.type, 'The type of work', 100), expert: x?.id ?? null, year, course: `Year ${year} ${course.replace(/^year \d+\s*/i, '') || `${levelOf(year)}${subject ? ` ${subject}` : ''}`}`, topic: need(b.topic, 'The topic', 300), notes: String(b.notes ?? '').slice(0, 60_000), ...(b.support && { support: true }), curriculum: String(b.curriculum ?? '').slice(0, 60_000) });
     }
     else {
       const rubric = b.rubric ? taskRubrics().find(x => x.id === b.rubric) : null;
       if (b.rubric && !rubric) throw new UserError('That rubric no longer exists.');
       if (rubric && b.coursework) throw new UserError('Coursework must be marked with the exam board\u2019s criteria. Choose a course instead.');
       if (rubric) { b.course = rubric.course; b.piece ||= rubric.title; }
-      addInput('work', id, { rubric_id: rubric?.id, student: need(b.student, 'The student', 200), class: String(b.class ?? '').slice(0, 100), course: need(b.course, 'The course. Add your marking criteria in Settings if the list is empty. It', 200), piece: need(b.piece, 'The task', 500), coursework: !!b.coursework, text: need(b.text, 'The work') });
+      addInput('work', id, { rubric_id: rubric?.id, student: need(b.student, 'The student', 200), class: String(b.class ?? '').slice(0, 100), course: need(b.course, 'The course. Add your marking criteria in Settings if the list is empty. It', 200), piece: need(b.piece, 'The task', 500), coursework: !!b.coursework, ...(b.formal && { formal: true }), text: need(b.text, 'The work') });
     }
     const r = await runAgent({ email: 'inbox', request: 'resources', lesson: 'cover' }[b.kind] ?? 'marking', { manual: true });
     return { message: r.made ? 'Added. The draft is ready to check.' : ['Added, but not drafted yet.', ...r.errors].join(' ') };

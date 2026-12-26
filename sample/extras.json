@@ -84,8 +84,8 @@
  ],
  "agenda": [
   {
-   "text": "Choose a shared reading list for Year 9",
-   "by": "Rachel Ong"
+   "text": "Spread Year 10 homework across the week",
+   "by": "Samir Das"
   },
   {
    "text": "Plan the mock exam marking",
@@ -101,7 +101,7 @@
    "place": "E2"
   },
   {
-   "title": "Head of department meeting",
+   "title": "Heads of Department meeting",
    "date": "+2",
    "start": "15:15",
    "end": "16:15",
@@ -132,7 +132,7 @@
  "ending": {
   "name": "Ms Carter",
   "off": "",
-  "role": "Head of English",
+  "role": "Deputy Head (Academic)",
   "school": "Harbour School",
   "phone": "",
   "extra": "Office hours: Monday to Friday, 8am to 4pm"
@@ -152,6 +152,19 @@
     {
      "name": "Year 7 skills and vocabulary.pdf",
      "text": "What Year 7 should be able to do\n\nReading: find information, retrieve a short quotation, say what a word suggests.\nWriting: plan with a simple grid, write in paragraphs, vary sentence openings.\nSpeaking: read aloud clearly and give one reason for an opinion.\n\nKey words for the year\nsimile, metaphor, personification, alliteration, stanza, narrator, setting, character, evidence\n\nLength of tasks\nReading passages: 150 to 300 words. Written answers: one to three sentences, building to one paragraph. Extended writing: up to 300 words with a planning step."
+    }
+   ]
+  },
+  {
+   "name": "Year 8 Science",
+   "years": [
+    8
+   ],
+   "notes": "Short steps. Always include a labelled results table when there is a practical.",
+   "docs": [
+    {
+     "name": "Year 8 science plan.pdf",
+     "text": "Year 8 Science: what we teach\n\nTerm 1: Cells and organs\nParts of a cell, tissues and organs, using a microscope.\n\nTerm 2: Forces and motion\nBalanced and unbalanced forces, speed, distance and time graphs. Students calculate speed using speed = distance divided by time, in metres per second.\nFinal task: plan and write up a fair test with a trolley.\n\nTerm 3: Mixtures\nDissolving, filtering and evaporation.\n\nKey words\nforce, newton, friction, speed, distance, graph, variable, fair test"
     }
    ]
   },

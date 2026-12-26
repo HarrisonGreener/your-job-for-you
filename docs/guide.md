@@ -87,7 +87,7 @@ Do the same for **Staff** and **Timetable** when you have time. Those let the ap
 ### Step 6: Add your own details
 
 1. **Your email ending.** In **Settings**, find **How your emails end**. Add your name and job title, and your school or phone number if you like. Click **Save ending**.
-2. **Who's who.** In **Settings**, find **Who's who**. Type the part after the @ in teachers' and students' email addresses, such as `school.edu`. The app then knows who is writing.
+2. **Who's who.** In **Settings**, find **Who's who**. Type the part after the @ in teachers' and students' email addresses, such as `school.edu`. The app then knows who is writing. As teachers email you, they appear in a list there. Choose a role next to each one, such as Head of Maths.
 3. **Your timetable.** See the next part.
 
 **To upload your timetable as a PDF:**
@@ -107,7 +107,7 @@ An **expert** makes worksheets, homework and quizzes for one year group. You giv
 
 1. Click **Create work**, then **Experts** at the top.
 2. Click **Add an expert**.
-3. Tick the year group. You can give it a name, such as **Year 7 English**.
+3. Tick the year group. You can give it a name, such as **Year 7 Science**.
 4. In the last box, add anything it should always do, such as "Always include a word bank". You can leave this empty.
 5. Click **Add expert**.
 6. Click **Add PDFs or other files** and choose that year's curriculum, schemes of work and good examples. You can choose several at once.
@@ -153,13 +153,16 @@ To go back to the page you were on, use the arrow at the top. It works on a comp
 |---|---|
 | **Home** | What needs you today, your to-do list and what's coming up |
 | **Schedule** | Your meetings, events and lessons |
-| **Emails** | Replies ready to check, sorted into parents, students, staff and others |
+| **Emails** | Every reply ready to check, newest first. Use the tabs at the top to see only urgent ones, or only parents, students, staff or others |
 | **Create work** | Worksheets, homework, quizzes and practice papers. The **Rubrics** tab at the top has every marking rubric, by year group |
 | **Mark work** | Suggested marks and feedback, what to teach a class again, and notes on consistent marking |
 | **Cover** | Teachers who are away, and lessons for whoever covers them |
-| **Students** | Who needs support, reports, and exam entries |
-| **Planning** | Units of work, results and events |
-| **Department** | Meeting agendas, staff training and the budget |
+| **Students** | Who is falling behind, reports, and exam entries |
+| **Learning support** | What helps each student who has support, and plans for their reviews |
+| **Planning** | Units of work, the homework timetable, option choices and results |
+| **Clubs and programmes** | Clubs, awards, competitions, trips and events |
+| **Leadership** | Heads of Department meetings, staff training and the budget |
+| **Departments** | One page for each department, with its staff, courses, results and anything waiting for you |
 | **History** | Everything you've finished, with a search box |
 | **Settings** | Your school, your details and how the app looks |
 
@@ -179,7 +182,7 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 ![An essay with suggested marks and feedback](marking.jpg)
 
 - Each mark has a reason and usually a quotation. Change any mark before you approve it.
-- Each essay is marked twice, and the mark you see is between the two. If the two marks are far apart, it is marked a third time, the middle mark is used, and you'll see a note.
+- Each piece is marked twice, and the mark you see is between the two. If the two marks are far apart, it is marked a third time, the middle mark is used, and you'll see a note.
 - **Show it how you mark** lets you add essays your teachers have already marked. A low, a middle and a high one work best.
 
 ## Part 4: How do I...?
@@ -189,6 +192,17 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 | Make a worksheet | **Create work > New**. Choose the expert for that year, say what you need and click **Write it** |
 | Add or update a year group's curriculum | **Create work > Experts**, then open the expert |
 | Give every expert the same instructions | **Create work > Experts > Instructions every expert follows** |
+| Make work easier to use for a student with learning support | Tick **Adapt it for learning support** when you ask for the work |
+| See how one department is doing | **Departments**, then choose it |
+| Use my school's own departments and exam boards | **Settings > Your lists**, then **Courses** |
+| See which clubs need sorting out | **Clubs and programmes** |
+| Plan a session for a club | **Clubs and programmes**, then **Plan a session** next to the club |
+| See who still has to choose their options | **Settings > Your lists**, add the **Options** list, then **Planning > Options > Run now** |
+| See only the emails about one subject | **Emails > Students** or **Staff**, then choose the subject |
+| Move an email to another subject | Open it and change **Subject** |
+| Make a homework timetable | **Settings > Your lists**, add the **Homework** list, then **Planning > Homework > Run now** |
+| Add students who have learning support | **Settings > Your lists**, then **Support** |
+| Change when it reminds me not to email staff | **Settings > School email hours** |
 | Mark an essay | **Mark work > New**. Paste the essay or add the document, then click **Mark this** |
 | Download work or marking as a PDF | Open it under **Approved** and click **Download PDF** |
 | Download a marking rubric as a PDF | **Create work > Rubrics**, then **Download PDF** next to the one you want. They are sorted by year group |
@@ -225,7 +239,7 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 
 | Word | What it means |
 |---|---|
-| **Agent** | One of the 15 AI helpers. Each does one part of the job |
+| **Agent** | One of the 19 AI helpers. Each does one part of the job |
 | **Expert** | A helper that makes work for one year group, using the documents you gave it |
 | **Approve** | Say yes to a draft. For an email, this sends it |
 | **CSV** | A simple kind of spreadsheet file. Excel and Google Sheets can both make one |

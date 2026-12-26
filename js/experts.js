@@ -35,7 +35,7 @@ export function saveExpert({ id, name, years, notes }) {
   const list = [...new Set((years ?? []).map(Number))].filter(y => YEARS.includes(y)).sort((a, b) => a - b);
   if (!list.length) return { problem: 'Choose at least one year.' };
   if (new Set(list.map(levelOf)).size > 1) return { problem: 'Those years study at different levels. Make a separate expert for each level, so that nobody gets work meant for another year.' };
-  const title = tidy(name, 60) || `Year ${list.join(' and ')} English`;
+  const title = tidy(name, 60) || `Year ${list.join(' and ')}`;
   if (D.experts.some(x => x.id !== Number(id) && x.name.toLowerCase() === title.toLowerCase())) return { problem: 'There is already an expert with that name.' };
   const old = getExpert(id), x = { docs: [], ...old, id: old?.id ?? ++D.seq, name: title, years: list, notes: String(notes ?? '').trim().slice(0, 4000) };
   saveExperts(old ? D.experts.map(e => e === old ? x : e) : [...D.experts, x]); return { id: x.id };

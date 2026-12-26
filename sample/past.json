@@ -6,7 +6,7 @@
   "title": "Reading at home",
   "summary": "Asked how to help with reading at home.",
   "source": "Hello,\n\nHow can we help Mei Lin with her reading at home?\n\nKind regards,\nMrs Tan",
-  "draft": "Dear Mrs Tan,\n\nThank you for asking. Twenty minutes a night with a book she has chosen herself makes a real difference. Asking her what has just happened, and what she thinks will happen next, helps too.\n\nPlease let me know how she gets on.\n\nKind regards,\nHead of English",
+  "draft": "Dear Mrs Tan,\n\nThank you for asking. Twenty minutes a night with a book she has chosen herself makes a real difference. Asking her what has just happened, and what she thinks will happen next, helps too.\n\nPlease let me know how she gets on.\n\nKind regards,\nDeputy Head (Academic)",
   "to": "mrs.tan@example.com"
  },
  {
@@ -16,7 +16,7 @@
   "title": "Which poem should I revise?",
   "summary": "Asked which poem to revise first.",
   "source": "Hi,\n\nWhich poem should I start with?\n\nArjun",
-  "draft": "Hi Arjun,\n\nStart with the one you find hardest to remember. Learn three short quotations from it and write one paragraph about each.\n\nBring it to me and I will look at it with you.\n\nHead of English",
+  "draft": "Hi Arjun,\n\nStart with the one you find hardest to remember. Learn three short quotations from it and write one paragraph about each.\n\nBring it to me and I will look at it with you.\n\nDeputy Head (Academic)",
   "to": "arjun@example.com"
  },
  {
@@ -27,7 +27,7 @@
   "title": "Swap for Thursday period 4",
   "summary": "Asked to swap a lesson.",
   "source": "Hi,\n\nCould someone swap Thursday period 4 with me?\n\nRachel",
-  "draft": "Hi Rachel,\n\nYes, that is fine. I will take 10C on Thursday and you can have my Friday period 2.\n\nThanks,\nHead of English",
+  "draft": "Hi Rachel,\n\nYes, that is fine. I will take 10C on Thursday and you can have my Friday period 2.\n\nThanks,\nDeputy Head (Academic)",
   "to": "rachel.ong@example.com"
  },
  {
@@ -38,7 +38,7 @@
   "title": "Thank you",
   "summary": "Said thank you after parents' evening.",
   "source": "Thank you for your time at parents' evening.\n\nMr Lim",
-  "draft": "Dear Mr Lim,\n\nThank you for coming. It was good to talk about how well Chloe is doing.\n\nKind regards,\nHead of English",
+  "draft": "Dear Mr Lim,\n\nThank you for coming. It was good to talk about how well Chloe is doing.\n\nKind regards,\nDeputy Head (Academic)",
   "to": "wei.lim@example.com"
  },
  {

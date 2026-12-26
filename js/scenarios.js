@@ -25,7 +25,7 @@ async function batch(kind, agent, label, cases) {
 await batch('email', 'inbox', 'Emails', C.emails);
 await batch('work', 'marking', 'Marking', [...C.work, C.rubricWork]);
 await batch('request', 'resources', 'Creating work', C.requests);
-for (const c of C.documents) { await go(c.agent, c.id); results.push({ area: 'Running the department', c, item: listItems(i => i.agent === c.agent)[0] }); }
+for (const c of C.documents) { await go(c.agent, c.id); results.push({ area: 'Leadership and planning', c, item: listItems(i => i.agent === c.agent)[0] }); }
 
 for (const r of results) r.checks = !r.item ? [['A draft was written', false]] : r.c.checks.flatMap(f => { try { const x = f(r.item); return Array.isArray(x[0]) ? x : [x]; } catch (e) { return [[`Check could not run: ${e.message}`, false]]; } });
 const total = i => i?.meta.marks.reduce((a, m) => a + m.mark, 0);

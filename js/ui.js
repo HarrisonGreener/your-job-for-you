@@ -29,7 +29,9 @@ const ICONS = {
   create: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', mark: 'M4 13l5 5L20 6',
   cover: 'M8 7a3 3 0 1 0 6 0 3 3 0 0 0-6 0M4 20c0-4 3-6 7-6M14 17h7M18 14l3 3-3 3', students: 'M6 8a3 3 0 1 0 6 0 3 3 0 0 0-6 0M3 20c0-4 2-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6',
   planning: 'M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z', department: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16M12 12v2', agents: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  clubs: 'M7 4h10v5a5 5 0 0 1-10 0zM7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 14v4M8 20h8',
   schedule: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4',
+  subjects: 'M4 4h5v16H4zM9 4h5v16H9zM14.5 5.5l4-1 3 14.5-4 1z', support: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6',
   history: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', back: 'M15 5l-7 7 7 7',
 };
 function icon(n) {
@@ -91,8 +93,10 @@ const AREAS = {
   mark: { name: 'Mark work', about: 'Marks and feedback', make: 'marking', ask: 'New', intro: 'Paste a piece of work. You get suggested marks and feedback to check.', agents: ['marking', 'reteach', 'moderation'], tabs: ['Marks', 'Class feedback', 'Moderation'] },
   cover: { name: 'Cover', about: 'Lessons for absent teachers', agents: ['cover'], tabs: ['Cover'] },
   students: { name: 'Students', about: 'Progress, reports and exams', agents: ['progress', 'reports', 'exams'], tabs: ['Progress', 'Reports', 'Exams'] },
-  planning: { name: 'Planning', about: 'Units, results and events', agents: ['curriculum', 'results', 'enrichment'], tabs: ['Curriculum', 'Results', 'Events'] },
-  department: { name: 'Department', about: 'Meetings, training and budget', agents: ['briefing', 'quality', 'budget'], tabs: ['Meetings', 'Training', 'Budget'] },
+  support: { name: 'Learning support', about: 'What helps each student', agents: ['support'], tabs: ['Support plans'] },
+  planning: { name: 'Planning', about: 'Units, homework, options and results', agents: ['curriculum', 'homework', 'options', 'results'], tabs: ['Curriculum', 'Homework', 'Options', 'Results'] },
+  clubs: { name: 'Clubs and programmes', about: 'Clubs, awards, competitions and trips', agents: ['clubs', 'enrichment'], tabs: ['Clubs and programmes', 'Events and trips'] },
+  department: { name: 'Leadership', about: 'Meetings, training and budget', agents: ['briefing', 'quality', 'budget'], tabs: ['Meetings', 'Training', 'Budget'] },
 };
 const areaOf = i => Object.keys(AREAS).find(k => AREAS[k].agents.includes(i.agent)), waiting = k => queue(i => areaOf(i) === k).length;
 /** The folder something belongs in: who an email is from, or the subject of the work. */
@@ -102,8 +106,9 @@ const queue = f => S.pending.filter(f), isMail = i => i.agent === 'inbox';
 const num = b => b.value === '' ? null : Number(b.value);
 /** Opens the next thing waiting in the same list. */
 function next(i) {
-  const all = queue(x => areaOf(x) === areaOf(i)), same = all.filter(x => isMail(i) ? kindOf(x) === kindOf(i) : x.agent === i.agent), q = same.length > 1 ? same : all, n = q[q.findIndex(x => x.id === i.id) + 1] ?? q.find(x => x.id !== i.id);
-  edits.delete(i.id); swap(`${areaOf(i)}${n ? '/' + n.id : isMail(i) ? '' : '/' + i.agent}`);
+  if (isMail(i)) { const q = queue(x => isMail(x) && onTab(x, mailTab) && (!mailDept[mailTab] || x.dept === mailDept[mailTab])).sort((a, b) => arrived(b) - arrived(a)), n = q[q.findIndex(x => x.id === i.id) + 1] ?? q.find(x => x.id !== i.id); edits.delete(i.id); swap(n ? `emails/${n.id}` : mailTab === 'all' ? 'emails' : `emails/${mailTab}`); return; }
+  const all = queue(x => areaOf(x) === areaOf(i)), same = all.filter(x => x.agent === i.agent), q = same.length > 1 ? same : all, n = q[q.findIndex(x => x.id === i.id) + 1] ?? q.find(x => x.id !== i.id);
+  edits.delete(i.id); swap(`${areaOf(i)}${n ? '/' + n.id : '/' + i.agent}`);
 }
 
 /** Phones only offer the newer way of copying on encrypted pages. */
@@ -129,6 +134,7 @@ function detail(i) {
   const go = act(ack ? 'I have dealt with this' : email ? copies ? 'Copy reply' : 'Send reply' : marking ? 'Approve marks' : 'Approve and save', email && !copies ? 'Sending' : 'Saving', async () => {
     const gap = !ack && gapIn(draft.value);
     if (gap) { draft.focus(); draft.setSelectionRange(gap.index, gap.index + gap[0].length); if (email) throw new Error(`Fill in ${gap[0]} before you send this.`); if (!confirm(`${gap[0]} still needs filling in. Save it anyway?`)) return { stay: true }; }
+    if (email && m.from === 'staff' && S.quiet && !confirm(`Your school asks people not to email staff until ${S.quiet}. Send it now anyway?`)) return { stay: true };
     if (email && copies) await copy(draft);
     const r = await api('approve', { id: i.id, draft: ack ? undefined : draft.value, marks: m.marks && boxes.map(num), readWhole: e.read, teacherNotes: e.notes, rubric: rubric || undefined });
     next(i); return r;
@@ -136,7 +142,7 @@ function detail(i) {
   const note = h('input', { type: 'text', id: `n${i.id}`, placeholder: 'For example: make it shorter', value: e.note ?? '', oninput: x => e.note = x.target.value });
   const original = h('details', { open: ack || !phone.matches && (email || marking) }, h('summary', {}, email || ack ? 'Their message' : marking ? 'The student\u2019s work' : 'What this is based on'), h('div.text', { tabindex: 0 }, i.source));
   return h('article.item', {},
-    h('div.row.tags', {}, i.priority === 'urgent' && h('span.tag.red', {}, 'Urgent'), m.coursework && h('span.tag.gold', {}, 'Coursework'), h('span.tag', {}, m.expert ? `Made by ${m.expert.name}` : m.category || agentName(i.agent))),
+    h('div.row.tags', {}, i.priority === 'urgent' && h('span.tag.red', {}, 'Urgent'), (m.coursework || m.formal) && h('span.tag.gold', {}, m.coursework ? 'Coursework' : 'Test or exam'), h('span.tag', {}, m.expert ? `Made by ${m.expert.name}` : m.category || agentName(i.agent))),
     h('h2', {}, i.title), h('p.soft', {}, dates(i.summary)), mover(i),
     i.status === 'failed' && h('ul.warn.red', {}, h('li', {}, i.result)),
     m.warnings?.length > 0 && h('ul.warn' + (i.priority === 'urgent' && ack ? '.red' : ''), {}, m.warnings.slice(0, 4).map(w => h('li', {}, w)), m.warnings.length > 4 && h('details', {}, h('summary', {}, `${m.warnings.length - 4} more to check`), h('ul', {}, m.warnings.slice(4).map(w => h('li', {}, w))))),
@@ -146,7 +152,7 @@ function detail(i) {
     ack && original,
     !ack && [
       m.marks && [h('h4', {}, 'Marks: ', total), h('p.small.soft', {}, m.criteria, m.twice && `. ${m.twice.third != null ? `Marked three times: ${m.twice.first}, ${m.twice.second} and ${m.twice.third}` : `Marked twice: ${m.twice.first} and ${m.twice.second}`} out of ${m.twice.max}.${m.twice.between ? ' The marks shown are in between.' : ''}`), m.marks.map((x, n) => h('div.mark', {}, h('div', {}, boxes[n], ` / ${x.max}`), h('div', {}, h('strong', {}, `${x.code} ${x.name}`), x.second != null && h('span.small.soft', {}, ` Second mark: ${x.second}`), h('p', {}, x.reason), x.evidence && h('p.small.soft', {}, `\u201c${x.evidence}\u201d`))))],
-      h('div.block', {}, h('label', { for: `d${i.id}` }, email ? 'Your reply' : marking ? 'Feedback to the student' : 'What it wrote'), email && h('p.small.soft', {}, `To ${m.to}`), draft, email && !S.ending.name && h('p.small', {}, h('a', { href: '#settings/ending' }, 'Add your name to the end of your emails'))),
+      h('div.block', {}, h('label', { for: `d${i.id}` }, email ? 'Your reply' : marking ? 'Feedback to the student' : 'What it wrote'), email && h('p.small.soft', {}, `To ${m.to}`), email && m.from === 'staff' && S.quiet && i.status === 'pending' && h('p.small.late', {}, `It\u2019s outside school email hours. If it can wait, send this after ${S.quiet}. `, h('a', { href: '#settings/ending' }, 'Change the hours')), draft, email && !S.ending.name && h('p.small', {}, h('a', { href: '#settings/ending' }, 'Add your name to the end of your emails'))),
       (email || marking) && original,
       rubric && h('details', { open: true }, h('summary', {}, h('span', {}, 'Marking rubric, ', worth)), h('p.small.soft', {}, 'The marking agent follows this when the work is handed in.'),
         rubric.map(c => h('div.mark', {}, h('div', {}, h('input', { type: 'number', inputmode: 'numeric', min: 1, max: 100, value: c.max, 'aria-label': `Marks for ${c.name}`, oninput: x => { c.max = Number(x.target.value); addUp(); } }), ' marks'),
@@ -155,13 +161,14 @@ function detail(i) {
       m.sources?.length > 0 && h('details', {}, h('summary', {}, `Where the facts came from (${m.sources.length})`), h('ul', {}, m.sources.map(c => h('li', {}, `${c.claim}. `, h('span.soft', {}, `${c.label}: \u201c${c.quote}\u201d`), !c.found && h('strong', {}, ' Not found in the original.'))))),
       i.status === 'pending' && h('details', { open: e.note != null }, h('summary', {}, 'Ask for a rewrite'), h('label', { for: `n${i.id}` }, 'What should change?'), h('div.row', {}, h('div.grow', {}, note),
         act('Rewrite', 'Rewriting', async () => { const r = await api('revise', { id: i.id, note: note.value, draft: draft.value }); edits.delete(i.id); return r; })))],
-    m.coursework && h('label.check', {}, h('input', { type: 'checkbox', checked: !!e.read, onchange: x => e.read = x.target.checked }), 'I have read the whole piece, and these marks are my own judgement.'),
+    (m.coursework || m.formal) && h('label.check', {}, h('input', { type: 'checkbox', checked: !!e.read, onchange: x => e.read = x.target.checked }), 'I have read the whole piece, and these marks are my own judgement.'),
     !ack && !email && !marking && original,
     h('div.end'),
     h('div.actions', {}, go,
       !ack && act('Reject', 'Rejecting', async () => { const r = await api('reject', { id: i.id, note: e.note }); next(i); return r; }),
       h('span.small.soft', {}, i.written_by, m.checked && m.checked !== 'example' ? `. ${m.checked}.` : '')));
 }
+const mailItem = (i, on) => h('a.mail' + (on ? '.on' : ''), { href: `#emails/${i.id}`, 'aria-current': on && 'true' }, h('div.row', {}, h('span.from.grow', {}, senderOf(i)), h('time', {}, shortTime(i))), h('strong', {}, i.title), h('p', {}, dates(i.summary)), h('div.row.tags', {}, i.priority === 'urgent' && h('span.tag.red', {}, 'Urgent'), h('span.tag', {}, KINDS.find(k => k[0] === kindOf(i))[1].replace(/s$/, '')), i.dept && i.dept !== 'Whole school' && h('span.tag', {}, i.dept)));
 const listItem = (i, on, plain) => h('a' + (on ? '.on' : ''), { href: `#${areaOf(i)}/${i.id}`, 'aria-current': on && 'true' }, h('div.row', {}, h('strong.grow', {}, i.title), plain ? h('span.tag', {}, AREAS[areaOf(i)].name) : i.priority === 'urgent' && h('span.tag.red', {}, 'Urgent')), h('p', {}, dates(i.summary)));
 const clock = t => t && `${Number(t.slice(0, 2)) % 12 || 12}${t.slice(3) === '00' ? '' : ':' + t.slice(3)}${t < '12' ? 'am' : 'pm'}`, hours = e => e.start ? clock(e.start) + (e.end ? ` to ${clock(e.end)}` : '') : '';
 const dayName = d => { const n = Math.round((Date.parse(d) - Date.parse(S.today)) / 864e5); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(n > 300 && { year: 'numeric' }), timeZone: 'UTC' }); };
@@ -192,8 +199,15 @@ function emailEnding() {
   const off = field('end-off', 'Sign-off', { options: [{ value: '', label: 'Whatever suits the email' }, ...SIGN_OFFS] }); off.querySelector('select').value = E.off;
   const extra = h('div.wide-field', {}, h('label', { for: 'f-end-extra' }, 'Anything else (optional)'), h('textarea.short', { id: 'f-end-extra', maxlength: 300, placeholder: 'Office hours, room number or website', value: E.extra }));
   show(E); return h('div.card', { id: 'ending' }, h('h3', {}, 'How your emails end'), h('p.small.soft', {}, 'Added to every reply. This stays on your computer and isn\u2019t sent to ChatGPT.'),
-    h('div.form', { oninput: () => show(get()) }, row('name', 'Your name', { max: 60, hint: 'Ms Tan' }), row('role', 'Job title', { max: 80, hint: 'Head of English' }), row('school', 'School (optional)', { max: 80 }), row('phone', 'Phone (optional)', { max: 40, type: 'tel' }), off, extra),
+    h('div.form', { oninput: () => show(get()) }, row('name', 'Your name', { max: 60, hint: 'Ms Tan' }), row('role', 'Job title', { max: 80, hint: 'Deputy Head (Academic)' }), row('school', 'School (optional)', { max: 80 }), row('phone', 'Phone (optional)', { max: 40, type: 'tel' }), off, extra),
     h('h4', {}, 'What people will see'), shown, h('div.row.block', {}, act('Save ending', 'Saving', () => api('ending', get()), 'main')));
+}
+/** The hours when the school asks people not to email staff. */
+function emailHours() {
+  const H = S.hours, box = (id, on, text) => h('label.check', {}, h('input', { type: 'checkbox', id, checked: on }), text), time = (id, label, v) => h('div', {}, h('label', { for: id }, label), h('input', { type: 'time', id, value: v }));
+  return h('div.card.block', { id: 'hours' }, h('h3', {}, 'School email hours'), h('p.small.soft', {}, 'Reminds you before you email staff at a time your school asks people not to. You can still send it.'),
+    box('hrs-on', H.on, 'Remind me'), h('div.form', {}, time('hrs-from', 'No emails from', H.from), time('hrs-to', 'until', H.to)), box('hrs-week', H.weekend, 'No emails at weekends'),
+    h('div.row.block', {}, act('Save hours', 'Saving', () => api('hours', { on: $('#hrs-on').checked, weekend: $('#hrs-week').checked, from: $('#hrs-from').value, to: $('#hrs-to').value }), 'main')));
 }
 const COLOURS = [['#000000', 'Black'], ['#1f3a8a', 'Navy'], ['#1d6b43', 'Green'], ['#6b2fa0', 'Purple'], ['#a3271f', 'Red'], ['#7a4a12', 'Brown']];
 const SAMPLE = { title: 'Example worksheet', parts: [{ text: 'Read this first\nThis is how your worksheets, rubrics and marked work will look when you download them.\n\nQuestions\n1. How does the writer make the reader feel uneasy? Use a quotation in your answer.\n2. Which word matters most, and why?' }] };
@@ -250,7 +264,7 @@ function fromEmail(i) {
   const box = h('input', { type: 'text', id: `a${i.id}`, value: e.raise ?? i.meta.raise ?? '', maxlength: 300, 'aria-label': 'What to discuss', placeholder: 'What to discuss', oninput: x => e.raise = x.target.value });
   const add = h('div.row.add', {}, h('div.grow', {}, box), act('Add to next meeting', 'Adding', async () => { const r = await api('agenda/add', { id: i.id, text: box.value }); delete e.raise; return r; }));
   return [meet(i), on.map(x => h('div.row.block', {}, h('p.grow', {}, 'On your ', h('a', { href: '#schedule' }, 'schedule'), `: ${x.title}. ${whenAt(x)}.`, x.clash && h('strong', {}, ` Same time as ${x.clash}.`)), act('Take off', 'Removing', () => api('schedule/remove', { key: x.key })))), S.asks.filter(a => a.id === i.id).map(a => askEvent(a)),
-    there ? h('p.block', {}, 'This is on the list for your ', h('a', { href: '#department/briefing' }, 'next meeting'), '.') : kindOf(i) === 'staff' && i.action === 'send_email' && (i.meta.raise ? h('div.todos', {}, h('h4', {}, 'For your next department meeting?'), add) : h('details', { open: e.raise != null }, h('summary', {}, 'Raise something from this at your next meeting'), add))];
+    there ? h('p.block', {}, 'This is on the list for your ', h('a', { href: '#department/briefing' }, 'next meeting'), '.') : kindOf(i) === 'staff' && i.action === 'send_email' && (i.meta.raise ? h('div.todos', {}, h('h4', {}, 'For your next Heads of Department meeting?'), add) : h('details', { open: e.raise != null }, h('summary', {}, 'Raise something from this at your next meeting'), add))];
 }
 /** What will be on the next agenda. Shown above the meeting drafts. */
 function nextMeeting() {
@@ -273,9 +287,9 @@ const JOB = {
   'inbox/parent': ['reply to a parent', 'replies to parents', 'Check replies'], 'inbox/student': ['reply to a student', 'replies to students', 'Check replies'], 'inbox/staff': ['reply to a colleague', 'replies to colleagues', 'Check replies'], 'inbox/other': ['reply to someone else', 'replies to other people', 'Check replies'],
   inbox: ['reply', 'replies', 'Check reply'], cover: ['cover lesson', 'cover lessons', 'Check lesson'], marking: ['piece of marking', 'pieces of marking', 'Check marks'], reteach: ['class feedback page', 'class feedback pages', 'Check it'], resources: ['piece of new work', 'pieces of new work', 'Check work'],
   exams: ['exam briefing', 'exam briefings', 'Check it'], progress: ['student support plan', 'student support plans', 'Check plan'], reports: ['set of reports', 'sets of reports', 'Check reports'], moderation: ['set of moderation notes', 'sets of moderation notes', 'Check notes'], curriculum: ['unit plan', 'unit plans', 'Check plan'],
-  results: ['results review', 'results reviews', 'Check review'], briefing: ['meeting agenda', 'meeting agendas', 'Check agenda'], quality: ['training plan', 'training plans', 'Check plan'], budget: ['budget check', 'budget checks', 'Check budget'], enrichment: ['event plan', 'event plans', 'Check plan'],
+  support: ['support plan', 'support plans', 'Check plan'], homework: ['homework timetable', 'homework timetables', 'Check it'], options: ['option choices summary', 'option choices summaries', 'Check it'], results: ['results review', 'results reviews', 'Check review'], briefing: ['meeting agenda', 'meeting agendas', 'Check agenda'], quality: ['training plan', 'training plans', 'Check plan'], budget: ['budget check', 'budget checks', 'Check budget'], clubs: ['clubs notice', 'clubs notices', 'Check notice'], enrichment: ['event plan', 'event plans', 'Check plan'],
 }, ORDERED = Object.keys(JOB);
-let week = null, again = null, weekOpen = false, findLength = 30, addOpen = false, exOpen = false, find = '', peopleOpen = false, moreOpen = false, todosOpen = false;
+let week = null, again = null, weekOpen = false, findLength = 30, addOpen = false, exOpen = false, find = '', peopleOpen = true, moreOpen = false, todosOpen = false;
 /** Lower comes first: someone who may be at risk, then a class without a teacher, then people waiting for an answer, then the rest. */
 const rank = i => i.meta.welfare || i.meta.warnings?.some(w => w.startsWith('Possible welfare concern')) ? 0 : i.agent === 'cover' ? 1 : isMail(i) ? 2 : 3;
 /** What matches the search on the History page, wherever it is kept. */
@@ -302,26 +316,29 @@ function rubricList() {
 }
 /** Lets the user put work in a different folder from the one it was sorted into. */
 const whoPicker = (id, email, kind, extra = []) => h('select', { id, 'aria-label': `Who ${email} is`, async onchange(e) { try { toast((await api('person', { email, kind: e.target.value === 'auto' ? null : e.target.value })).message); } catch (x) { toast(x.message); } e.target.blur(); await refresh(true); } }, [['parent', 'Parent'], ['student', 'Student'], ['staff', 'Teacher or staff'], ['other', 'Someone else'], ...extra].map(([v, t]) => h('option', { value: v, selected: v === kind }, t)));
-const mover = i => isMail(i) ? i.meta.to?.includes('@') && h('div.row.mover', {}, h('label', { for: 'who' + i.id }, 'From a'), whoPicker('who' + i.id, i.meta.to.toLowerCase(), kindOf(i))) : h('div.row.mover', {}, h('label', { for: 'move' + i.id }, 'Folder'), h('select', { id: 'move' + i.id, async onchange(e) { try { toast((await api('folder', { id: i.id, folder: e.target.value })).message); } catch (x) { toast(x.message); } e.target.blur(); await refresh(true); } }, FOLDERS.map(f => h('option', { value: f, selected: f === folder(i) }, f))));
+/** A box for someone's job, with this school's departments to choose from. */
+const roleBox = (id, email, role) => [h('input', { id, list: id + 'l', value: role ?? '', placeholder: 'Role, such as Head of Maths', maxlength: 80, 'aria-label': `Role of ${email}`, autocomplete: 'off', async onchange(e) { try { toast((await api('role', { email, role: e.target.value })).message); } catch (x) { toast(x.message); } e.target.blur(); await refresh(true); } }),
+  h('datalist', { id: id + 'l' }, S.departments.flatMap(d => /^Clubs|^Programmes/.test(d) ? [] : [`Head of ${d}`, `Teacher of ${d}`]).map(value => h('option', { value })))];
+const mover = i => isMail(i) ? i.meta.to?.includes('@') && h('div.row.mover', {}, h('label', { for: 'who' + i.id }, 'From a'), whoPicker('who' + i.id, i.meta.to.toLowerCase(), kindOf(i)), kindOf(i) === 'staff' && [h('label', { for: 'role' + i.id }, 'Role'), roleBox('role' + i.id, i.meta.to.toLowerCase(), S.roles[i.meta.to.toLowerCase()])], i.dept && [h('label', { for: 'dept' + i.id }, 'Subject'), h('select', { id: 'dept' + i.id, async onchange(e) { try { toast((await api('dept', { id: i.id, dept: e.target.value })).message); } catch (x) { toast(x.message); } e.target.blur(); await refresh(true); } }, [...S.departments, 'Whole school'].map(d => h('option', { value: d, selected: d === i.dept }, d)))]) : h('div.row.mover', {}, h('label', { for: 'move' + i.id }, 'Folder'), h('select', { id: 'move' + i.id, async onchange(e) { try { toast((await api('folder', { id: i.id, folder: e.target.value })).message); } catch (x) { toast(x.message); } e.target.blur(); await refresh(true); } }, FOLDERS.map(f => h('option', { value: f, selected: f === folder(i) }, f))));
 /** A list beside the open item, sorted into folders. On a phone it is one or the other. `mine` says what belongs on this page. */
-function inbox(mine, id, sub, { title, intro, empty, button, tabs, back, extra }) {
-  const todoList = S.pending.filter(mine), doneList = S.done.filter(mine), was = doneList.some(i => i.id === Number(id)), done = was || sub === 'approved', all = done ? doneList : todoList.map((i, n) => [i.priority === 'urgent' ? rank(i) : 9, n, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
-  const names = foldersIn(all), q = names.flatMap(f => all.filter(i => folder(i) === f)), open = q.find(i => i.id === Number(id)), shown = open ?? (phone.matches ? null : q[0]), here = back + (done ? '/approved' : '');
+function inbox(mine, id, sub, { title, intro, empty, button, tabs, back, extra, newest }) {
+  const todoList = S.pending.filter(mine), doneList = S.done.filter(mine), was = doneList.some(i => i.id === Number(id)), done = was || sub === 'approved', all = newest ? [...done ? doneList : todoList].sort((a, b) => arrived(b) - arrived(a)) : done ? doneList : todoList.map((i, n) => [i.priority === 'urgent' ? rank(i) : 9, n, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+  const names = newest ? [] : foldersIn(all), q = newest ? all : names.flatMap(f => all.filter(i => folder(i) === f)), open = q.find(i => i.id === Number(id)), shown = open ?? (phone.matches ? null : q[0]), here = back + (done ? '/approved' : '');
   const pick = (t, on, href, n) => h('a' + (on ? '.on' : ''), { href, 'aria-current': on && 'true' }, t, n > 0 && h('b', {}, String(n)));
   return [h('div.listhead', {}, h('div.row', {}, h('h1.grow', {}, title), button), h('p.soft', {}, intro), tabs, extra,
     h('div.row.switch', {}, h('div.seg', { role: 'group', 'aria-label': 'Approved or not' }, pick('To approve', !done, back, todoList.length), pick('Approved', done, back + '/approved', doneList.length)),
       done && doneList.length > 1 && act('Move all to History', 'Moving', () => api('file', { ids: doneList.map(i => i.id) })))),
     q.length ? [open && h('a.back', { href: here }, icon('back'), title), h('div.split' + (open ? '.open' : ''), {},
-      h('div.list', {}, names.map(f => [names.length > 1 && h('h3.folder', {}, f), all.filter(i => folder(i) === f).map(i => listItem(i, i === shown))])), shown && (done ? finished(shown) : detail(shown)))]
+      h('div.list', {}, newest ? all.map(i => mailItem(i, i === shown)) : names.map(f => [names.length > 1 && h('h3.folder', {}, f), all.filter(i => folder(i) === f).map(i => listItem(i, i === shown))])), shown && (done ? finished(shown) : detail(shown)))]
       : h('div.card.block', {}, done ? 'Nothing here. Work you approve waits here until you move it to History.' : empty)];
 }
 const field = (id, label, o = {}) => h('div' + (o.wide ? '.wide-field' : ''), {}, h('label', { for: 'f-' + id }, label),
-  o.options ? h('select', { id: 'f-' + id }, o.options.map(x => h('option', { value: x.value ?? x }, x.label ?? x))) : o.area ? dropBox(id, o) : h('input', { id: 'f-' + id, type: o.type ?? 'text', placeholder: o.hint, value: o.value ?? '', maxlength: o.max, autocomplete: 'off' }));
+  o.options ? h('select', { id: 'f-' + id }, o.options.map(x => h('option', { value: x.value ?? x, selected: !!o.value && (x.value ?? x) === o.value }, x.label ?? x))) : o.area ? dropBox(id, o) : h('input', { id: 'f-' + id, type: o.type ?? 'text', placeholder: o.hint, value: o.value ?? '', maxlength: o.max, autocomplete: 'off' }));
 const val = id => $('#f-' + id)?.value ?? '';
 const FORMS = {
   email: () => ({ title: 'Paste an email', button: 'Draft a reply', fields: [field('from', 'Who is it from?', { options: [{ value: 'parent', label: 'A parent' }, { value: 'student', label: 'A student' }, { value: 'staff', label: 'A colleague' }, { value: 'other', label: 'Someone else' }] }), field('from_name', 'Their name'), field('from_email', 'Their email address', { type: 'email' }), field('subject', 'Subject', { wide: true }), field('text', 'Email', { area: true, wide: true })], data: () => ({ from: val('from'), from_name: val('from_name'), from_email: val('from_email'), subject: val('subject'), text: val('text') }) }),
-  work: () => ({ title: 'Paste a piece of work', button: 'Mark this', fields: [field('student', 'Student'), field('class', 'Class'), field('course', 'Mark against', { options: courses }), field('piece', 'Task or question', { wide: true, hint: 'Leave empty if the work has its own rubric' }), field('text', 'Student\u2019s work', { area: true, wide: true }), h('label.check.wide-field', {}, h('input', { type: 'checkbox', id: 'f-coursework' }), 'This is coursework that counts towards the final grade')], data: () => ({ student: val('student'), class: val('class'), course: val('course'), rubric: /^r\d+$/.test(val('course')) ? Number(val('course').slice(1)) : undefined, piece: val('piece'), text: val('text'), coursework: $('#f-coursework').checked }) }),
-  request: () => ({ title: 'What do you need?', button: 'Write it', fields: [maker(), field('type', 'Type', { options: ['Worksheet', 'Homework', 'Essay questions', 'Reading task', 'Quiz', 'Practice paper', 'Revision guide'] }), field('topic', 'Topic or text', { wide: true, hint: 'Power and conflict in Macbeth', value: prefill?.topic }), h('details.more.wide-field', { open: !!prefill?.notes }, h('summary', {}, 'More options'), h('div.form', {}, field('course', 'Course (optional)', { hint: 'GCSE English Literature' }), field('curriculum', 'Extra curriculum for this piece only (optional)', { area: true, wide: true, hint: 'Paste the part of the syllabus this should cover, or add the document' }), field('notes', 'Anything else (optional)', { area: true, wide: true, hint: 'Length, ability range, skills to practise, or an example to follow', value: prefill?.notes })))], data: () => { if (S.experts.length && !val('maker')) throw new Error('Choose who should make it.'); return { type: val('type'), expert: val('maker') === 'none' ? '' : val('maker'), year: val('year'), course: val('course'), topic: val('topic'), curriculum: val('curriculum'), notes: val('notes') }; } }),
+  work: () => ({ title: 'Paste a piece of work', button: 'Mark this', fields: [field('student', 'Student'), field('class', 'Class'), field('course', 'Mark against', { options: courses }), field('piece', 'Task or question', { wide: true, hint: 'Leave empty if the work has its own rubric' }), field('text', 'Student\u2019s work', { area: true, wide: true }), h('label.check.wide-field', {}, h('input', { type: 'checkbox', id: 'f-coursework' }), 'This is coursework that counts towards the final grade'), h('label.check.wide-field', {}, h('input', { type: 'checkbox', id: 'f-formal' }), 'This is an end of term test or an exam')], data: () => ({ student: val('student'), class: val('class'), course: val('course'), rubric: /^r\d+$/.test(val('course')) ? Number(val('course').slice(1)) : undefined, piece: val('piece'), text: val('text'), coursework: $('#f-coursework').checked, formal: $('#f-formal').checked }) }),
+  request: () => ({ title: 'What do you need?', button: 'Write it', fields: [maker(), field('type', 'Type', { value: prefill?.type, options: ['Worksheet', 'Homework', 'Essay questions', 'Reading task', 'Quiz', 'Practice paper', 'Revision guide', 'Programme lesson', 'Club session'] }), field('subject', 'Subject', { value: prefill?.subject, options: [{ value: '', label: 'As the expert, or say it in the topic' }, ...new Set([...(S.courses.length ? S.courses : ['English', 'Maths', 'Science', 'Biology', 'Chemistry', 'Physics', 'Humanities', 'History', 'Geography', 'Politics', 'Languages', 'Mandarin', 'French', 'Spanish', 'Computing', 'Economics', 'Business', 'Psychology', 'Design and Technology', 'Art', 'Drama', 'Music', 'PE']), prefill?.subject].filter(Boolean))] }), field('topic', 'Topic or text', { wide: true, hint: 'Power and conflict in Macbeth', value: prefill?.topic }), h('label.check.wide-field', {}, h('input', { type: 'checkbox', id: 'f-support' }), 'Adapt it for learning support'), h('details.more.wide-field', { open: !!prefill?.notes }, h('summary', {}, 'More options'), h('div.form', {}, field('course', 'Course (optional)', { hint: 'GCSE English Literature' }), field('curriculum', 'Extra curriculum for this piece only (optional)', { area: true, wide: true, hint: 'Paste the part of the syllabus this should cover, or add the document' }), field('notes', 'Anything else (optional)', { area: true, wide: true, hint: 'Length, ability range, skills to practise, or an example to follow', value: prefill?.notes })))], data: () => { if (S.experts.length && !val('maker')) throw new Error('Choose who should make it.'); return { type: val('type'), expert: val('maker') === 'none' ? '' : val('maker'), year: val('year'), subject: val('subject'), support: $('#f-support').checked, course: val('course'), topic: val('topic'), curriculum: val('curriculum'), notes: val('notes') }; } }),
 };
 let chosen = {}; // kept when the page redraws
 /** Which expert to use, and the year. Only the years that expert knows are offered. */
@@ -389,7 +406,7 @@ function marker() {
     h('label.check', {}, h('input', { type: 'checkbox', checked: M.twice, async onchange(e) { toast((await api('mark-twice', { on: e.target.checked })).message); refresh(true); } }), 'Mark each piece twice and compare (uses more of your ChatGPT allowance)'));
   pick(); return card;
 }
-const GROUPS = [['Every day', ['resources', 'inbox', 'marking', 'reteach', 'cover']], ['Students', ['progress', 'reports', 'moderation', 'exams']], ['Planning', ['curriculum', 'results', 'enrichment', 'briefing']], ['Running the department', ['quality', 'budget']]];
+const GROUPS = [['Every day', ['resources', 'inbox', 'marking', 'reteach', 'cover']], ['Students', ['progress', 'support', 'reports', 'moderation', 'exams']], ['Planning', ['curriculum', 'homework', 'options', 'results']], ['Leadership', ['briefing', 'quality', 'budget']], ['Clubs and programmes', ['clubs', 'enrichment']]];
 const agentCard = a => { const n = queue(i => i.agent === a.id).length; return h('a.agent', { href: `#agents/${a.id}` }, h('div.row', {}, h('h3.grow', {}, a.name), n > 0 && h('span.tag', {}, `${n} waiting`), !a.enabled && h('span.tag.gold', {}, 'Off')), h('p', {}, a.does)); };
 
 /** The box for reading and changing instructions. */
@@ -411,11 +428,58 @@ function area(k, arg, sub) {
   if (k === 'create' && arg === 'rubrics') return [h('h1', {}, a.name), h('p.soft', {}, 'Every piece of work comes with a marking rubric, written for the year it\u2019s for. Download them here to print or share.'), tabs, ...rubricList()];
   if (k === 'create' && arg === 'experts') return [h('h1', {}, a.name), h('p.soft', {}, 'Each year group has its own expert, so nobody gets work meant for another year.'), tabs, ...workAgents(sub)];
   if (on === 'new') return VIEWS.agents(a.make, { title: a.name, intro: a.intro, tabs });
-  return inbox(i => i.agent === on, arg, sub, { title: a.name, extra: k === 'cover' ? whosAway() : on === 'marking' ? marker() : on === 'briefing' && nextMeeting(), back: `#${k}/${on}`, tabs, intro: [agent.does, ' ', h('a', { href: '#agents/' + on }, 'Change how this works')], empty: agent.blocked || 'Nothing waiting for you here.',
+  return inbox(i => i.agent === on, arg, sub, { title: a.name, extra: k === 'cover' ? whosAway() : k === 'support' ? supportList() : k === 'clubs' ? clubList(S.clubs) : on === 'marking' ? marker() : on === 'briefing' && nextMeeting(), back: `#${k}/${on}`, tabs, intro: [agent.does, ' ', h('a', { href: '#agents/' + on }, 'Change how this works')], empty: agent.blocked || 'Nothing waiting for you here.',
     button: on !== a.make && act('Run now', 'Working on it', () => api('run', { agent: on })) });
 }
 
+/** Clubs and activities, with anything that needs sorting out first. */
+function clubList(all, open = true) {
+  const rows = [...all].sort((a, b) => b.flags.length - a.flags.length), sort = rows.filter(c => c.flags.length).length;
+  return h('details.card.block', { open }, h('summary', {}, `Clubs and activities (${rows.length})${sort ? `, ${sort} to look at` : ''}`), rows.length ? h('div.lines', {}, rows.map(c => h('div', {}, h('div.row', {}, h('strong.grow', {}, c.club), c.flags.map(f => h('span.tag.gold', {}, f)), c.kind && h('span.tag', {}, c.kind)),
+    h('p.small.soft', {}, [[c.day, c.time].filter(Boolean).join(', '), c.place, c.years && `Years ${c.years}`, c.leader, c.places != null && c.signed_up != null && `${c.signed_up} of ${c.places} places`].filter(Boolean).join('. ')), h('a', { href: '#create', onclick: () => prefill = { type: 'Club session', subject: c.subject, topic: `${c.club}: ` } }, 'Plan a session')))) : h('p.soft', {}, 'No clubs yet. ', h('a', { href: '#settings/lists' }, 'Add your Clubs list'), '.'));
+}
+/** Everyone with learning support: what helps them, and when to look at it again. */
+function supportList(dept) {
+  const all = S.supported.filter(x => !dept || x.dept === dept);
+  return h('details.card.block', { open: supOpen, ontoggle: e => { supOpen = e.target.open; } }, h('summary', {}, `Students with support (${all.length})`), all.length ? h('div.lines', {}, all.map(x => h('div', {}, h('div.row', {}, h('strong.grow', {}, x.name), h('span.tag', {}, `Year ${x.year}`)), h('p', {}, x.what_helps || 'Nothing written down yet.'), h('p.small.soft', {}, [x.need, x.exam_arrangements && `Exams: ${x.exam_arrangements}`, x.review_date && `Review ${dayName(x.review_date)}`].filter(Boolean).join('. '))))) : h('p.soft', {}, 'Nobody yet. ', h('a', { href: '#settings/lists' }, 'Add your Learning support list'), '.'));
+}
+let supOpen = false, mailDept = {}, mailTab = 'all';
+const MAIL_TABS = [['all', 'All'], ['urgent', 'Urgent'], ...KINDS], onTab = (i, t) => t === 'all' || (t === 'urgent' ? i.priority === 'urgent' : kindOf(i) === t);
+/** When an email arrived. Older ones, and ones typed in, only have the time the app saw them. */
+const arrived = i => Number(i.meta.received ?? i.meta.at) || Date.parse(i.created) || 0;
+/** The time for today's emails and the date for older ones. */
+const shortTime = i => { const d = new Date(arrived(i)), day = x => x.toLocaleDateString('en-CA', { timeZone: S.tz }); return day(d) === S.today ? d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: S.tz }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: S.tz }); };
+const senderOf = i => i.source?.match(/^From: (.*?) </)?.[1] ?? i.meta.to ?? '';
+/** Buttons that show one subject's emails at a time. Left out when there is only one. */
+function deptPick(kind, all, on) {
+  const names = [...S.departments, 'Whole school'].filter(d => all.some(i => i.dept === d)); if (names.length < 2) return null;
+  const to = d => e => { e.preventDefault(); mailDept = { ...mailDept, [kind]: d }; if (location.hash === `#emails/${kind}`) render(); else location.hash = `emails/${kind}`; };
+  const n = d => queue(i => all.some(x => x.id === i.id) && (!d || i.dept === d)).length;
+  return h('div.seg.subjects', { role: 'group', 'aria-label': 'Subject' }, ['', ...names].map(d => h('a' + (d === on ? '.on' : ''), { href: '#emails/' + kind, onclick: to(d), 'aria-current': d === on && 'true' }, d || 'All', n(d) > 0 && h('b', {}, String(n(d))))));
+}
 const VIEWS = {
+  /** The whole school, one subject at a time. */
+  subjects(arg) {
+    const name = decodeURIComponent(arg ?? ''), d = S.subjects.find(x => x.name === name), at = x => '#subjects/' + encodeURIComponent(x);
+    const waits = x => queue(i => i.dept === x.name).length, tabs = d && h('div.row.block', {}, h('label', { for: 'dept-pick' }, 'Department'), h('select', { id: 'dept-pick', onchange: e => { location.hash = e.target.value ? at(e.target.value) : '#subjects'; } }, h('option', { value: '' }, 'All departments'), S.subjects.map(x => h('option', { value: x.name, selected: x === d }, x.name + (waits(x) ? ` (${waits(x)} waiting)` : '')))));
+    const line = c => `${c.course}: ${c.average == null ? 'no marks yet' : `average ${c.average}%${c.target == null ? '' : `, target ${c.target}%`}`}. ${c.of ? `${c.on} of ${c.of} on or above target.` : plural(c.students, 'student')}`;
+    if (!d) return [h('h1', {}, 'Departments'), h('p.soft', {}, 'Choose one to see its staff, courses, results and anything waiting for you.'),
+      S.subjects.length ? h('div.agents', {}, S.subjects.map(x => h('a.agent', { href: at(x.name) }, h('div.row', {}, h('h3.grow', {}, x.name), waits(x) > 0 && h('span.tag', {}, `${waits(x)} waiting`), x.support.length > 0 && h('span.tag.gold', {}, `${x.support.length} to support`)), h('p', {}, x.people[0] ? `${x.people[0].name}, ${x.people[0].role}` : x.name === 'Programmes and skills' ? 'Taught across the school' : 'No teacher listed'), x.taught.length > 0 && h('p.small.soft', {}, x.taught.map(c => c.course).join(', ')), x.courses.map(c => h('p.small.soft', {}, line(c))), ['Learning support', 'English support'].includes(x.name) && h('p.small.soft', {}, `${plural(S.supported.filter(y => y.dept === x.name).length, 'student')} with support`)))) : h('p.card.block', {}, 'Nothing here yet. ', h('a', { href: '#settings/lists' }, 'Add your staff and student lists'), ' to see each subject.')];
+    const wait = queue(i => i.dept === d.name), done = S.done.filter(i => i.dept === d.name), rows = (title, list, each, none) => h('section', {}, h('h2', {}, title), h('div.card.lines', {}, list.length ? list.map(each) : h('p.soft', {}, none)));
+    const help = ['Learning support', 'English support'].includes(d.name);
+    return [h('h1', {}, d.name), h('p.soft', {}, 'Everything about this department in one place.'), tabs,
+      h('div.row.block', {}, help ? h('a.btn.main', { href: '#support' }, 'See support plans') : [h('a.btn.main', { href: '#create', onclick: () => prefill = { subject: d.taught[0]?.course ?? d.name } }, 'Create work'), h('a.btn', { href: '#mark' }, 'Mark work')]),
+      rows('Waiting for you', wait, i => listItem(i, false, true), 'Nothing waiting for this department.'),
+      d.taught.length > 0 && rows('Courses', d.taught, c => h('p', {}, h('strong', {}, c.course), [c.years && `Years ${c.years}`, c.type, c.board].filter(Boolean).map(x => `, ${x}`).join(''))),
+      d.courses.length > 0 && rows('Results', d.courses, c => h('p', {}, line(c))),
+      d.support.length > 0 && rows('Students to support', d.support, x => h('p', {}, h('strong', {}, x.name), `, ${x.class}. Latest ${x.latest}%, target ${x.target}%.`)),
+      help && supportList(d.name),
+      rows('Staff', d.people, p => h('p', {}, h('strong', {}, p.name), `, ${p.role}`, p.found && h('span.small.soft', {}, '. Found in your emails')), 'Nobody listed yet.'),
+      d.units.length > 0 && rows('Units', d.units, u => h('p', {}, h('strong', {}, u.unit), `, ${u.year}, ${u.term}`, /needed|review/i.test(u.status) && h('span.tag.gold', {}, u.status === 'needed' ? 'To write' : 'To review'))),
+      d.homework.length > 0 && rows('Homework', d.homework, x => h('p', {}, `${x.year}, ${x.subject}: ${x.how_often}, ${x.minutes} minutes`)),
+      d.clubs.length > 0 && clubList(d.clubs),
+      done.length > 0 && rows('Approved', done.slice(0, 10), i => listItem(i, false, true))];
+  },
   /** One list of things to do, most important first. */
   home() {
     const add = h('input', { id: 'new-todo', type: 'text', placeholder: 'Add your own', 'aria-label': 'Add your own to-do', onkeydown: e => { if (e.key === 'Enter' && e.target.value.trim()) save.click(); } });
@@ -435,11 +499,14 @@ const VIEWS = {
         return h('article.do.small', {}, icon(areaOf(q[0])), h('div.grow', {}, h('h3', {}, plural(q.length, one, many)), h('p.soft', {}, q.length === 1 ? q[0].title : q.slice(0, 2).map(i => i.title).join('; ') + (q.length > 2 ? `; and ${q.length - 2} more` : ''))), h('a.btn', { href: `#${areaOf(q[0])}/${q[0].id}` }, button)); }))),
       need && S.mode === 'real' && S.ai && S.students > 0 && need];
   },
+  /** Every email in one list, newest first, with tabs to narrow it down. */
   emails(arg, sub) {
-    const mail = queue(isMail), open = [...mail, ...S.done.filter(isMail)].find(i => i.id === Number(arg));
-    const kind = open ? kindOf(open) : KINDS.some(k => k[0] === arg) ? arg : KINDS.find(k => mail.some(i => kindOf(i) === k[0]))?.[0] ?? 'parent';
-    return inbox(i => isMail(i) && kindOf(i) === kind, arg, sub, { title: 'Emails', back: '#emails/' + kind,
-      tabs: h('div.tabs', { role: 'group', 'aria-label': 'Who the email is from' }, KINDS.map(([k, t]) => { const n = mail.filter(i => kindOf(i) === k).length; return (k !== 'other' || n > 0 || kind === k || S.done.some(i => isMail(i) && kindOf(i) === k)) && h('a' + (k === kind ? '.on' : ''), { href: '#emails/' + k, 'aria-current': k === kind && 'true' }, t, n > 0 && h('b', {}, String(n))); })), intro: ['Read the reply, change anything you like, then send. ', h('a', { href: '#agents/inbox' }, 'Paste an email')], empty: 'No emails waiting. New ones appear here with a reply already written.', button: act('Check now', 'Checking', () => api('check')) });
+    const mail = queue(isMail), every = [...S.pending, ...S.done].filter(isMail), open = every.find(i => i.id === Number(arg));
+    if (MAIL_TABS.some(k => k[0] === arg)) mailTab = arg; else if (!open || !onTab(open, mailTab)) mailTab = 'all';
+    const tab = mailTab, all = every.filter(i => onTab(i, tab)), split = !['all', 'urgent'].includes(tab); if (open && mailDept[tab] && open.dept !== mailDept[tab] || !all.some(i => i.dept === mailDept[tab])) mailDept[tab] = '';
+    const only = split ? mailDept[tab] ?? '' : '';
+    return inbox(i => isMail(i) && onTab(i, tab) && (!only || i.dept === only), arg, sub, { title: 'Emails', newest: true, back: tab === 'all' ? '#emails' : '#emails/' + tab,
+      tabs: h('div.tabs', { role: 'group', 'aria-label': 'Which emails to show' }, MAIL_TABS.map(([k, t]) => { const n = mail.filter(i => onTab(i, k)).length; return h('a' + (k === tab ? '.on' : ''), { href: k === 'all' ? '#emails' : '#emails/' + k, 'aria-current': k === tab && 'true' }, t, n > 0 && h('b', {}, String(n))); })), extra: split && deptPick(tab, all, only), intro: ['Newest first. Read the reply, change anything you like, then send. ', h('a', { href: '#agents/inbox' }, 'Paste an email')], empty: tab === 'urgent' ? 'Nothing urgent. You\u2019re up to date.' : 'No emails waiting. New ones appear here with a reply already written.', button: act('Check now', 'Checking', () => api('check')) });
   },
   ...Object.fromEntries(Object.keys(AREAS).filter(k => k !== 'emails').map(k => [k, (arg, sub) => area(k, arg, sub)])),
   schedule(arg, sub) {
@@ -489,7 +556,7 @@ const VIEWS = {
         if (v === 'auto') { localStorage.removeItem('your-job-theme'); delete document.documentElement.dataset.theme; } else { localStorage.setItem('your-job-theme', v); document.documentElement.dataset.theme = v; }
       } }), h('span', {}, t))))),
       h('div.card', {}, h('h3', {}, 'Name at the top'), h('div.form', {}, field('title', 'Shown on every page', { value: S.title, max: 40, hint: 'Your Job For You' })), act('Save name', 'Saving', () => api('title', { title: val('title') }))),
-      h('h2', {}, 'Your emails'), emailEnding(),
+      h('h2', {}, 'Your emails'), emailEnding(), emailHours(),
       h('h2', {}, 'Downloads'), pdfLook(),
       h('h2', {}, 'Connections'),
       h('div.card', {}, h('h3', {}, 'ChatGPT'), S.ai ? [h('p', {}, h('strong', {}, 'Using ChatGPT plan'), S.account.email && ` as ${S.account.email}`, '. ', link(USAGE, 'Manage usage')),
@@ -518,7 +585,7 @@ const VIEWS = {
         act('Save', 'Saving', () => api('endings', { staff: val('endstaff'), student: val('endstudent') }), 'main'),
         h('details', {}, h('summary', {}, 'Correct one person'), h('div.form', {}, field('who', 'Their email address'), field('whokind', 'They are', { options: [{ value: 'staff', label: 'Teacher or staff' }, { value: 'student', label: 'Student' }, { value: 'parent', label: 'Parent' }, { value: 'other', label: 'Someone else' }] })),
           act('Save', 'Saving', async () => { const r = await api('person', { email: val('who').trim(), kind: val('whokind') }); $('#f-who').value = ''; return r; })),
-        P.length > 0 && h('details', { open: peopleOpen, ontoggle: e => { peopleOpen = e.target.open; } }, h('summary', {}, `People who have emailed (${P.length})`), h('div.lines', {}, P.map((p, n) => h('div.row.person', {}, h('div.grow', {}, h('strong', {}, p.name || p.email), h('p.small.soft', {}, `${p.name ? `${p.email}. ` : ''}${p.how}`)), whoPicker('p' + n, p.email, p.kind, p.marked ? [['auto', 'Work it out for me']] : [])))))),
+        P.length > 0 && h('details', { open: peopleOpen, ontoggle: e => { peopleOpen = e.target.open; } }, h('summary', {}, `People who have emailed (${P.length})`), h('p.small.soft', {}, 'Choose who each person is. For staff, add their role and they\u2019re put in the right department. Replies to anyone you mark as staff can use student records, so check it\u2019s really them.'), h('div.lines', {}, P.map((p, n) => h('div.row.person', {}, h('div.grow', {}, h('strong', {}, p.name || p.email), h('p.small.soft', {}, `${p.name ? `${p.email}. ` : ''}${p.how}${p.guess ? '. Role taken from their email, so check it' : ''}`), p.kind === 'staff' && (p.listed ? h('p.small', {}, p.role) : roleBox('r' + n, p.email, p.role))), whoPicker('p' + n, p.email, p.kind, p.marked ? [['auto', 'Work it out for me']] : [])))))),
       S.startup.can && [h('h2', {}, 'Running in the background'),
         h('div.card', {}, h('h3', {}, S.startup.on ? 'It starts with this computer' : 'It only runs when you open it'),
           h('p', {}, S.startup.on ? 'You can close the window. New emails are still collected and drafted, and your phone still works, while this computer is on and awake.' : 'Turn this on to have it start by itself and keep working with the window closed.'),
@@ -575,7 +642,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.b
 function render() {
   const [v, arg, sub] = view(), name = VIEWS[v] ? v : 'home';
   document.title = S.title; $('.brand').textContent = S.title;
-  $('nav').replaceChildren(...[['home', 'Home'], ['schedule', 'Schedule', S.asks.length], ...Object.entries(AREAS).map(([k, a]) => [k, a.name, waiting(k)]), ['history', 'History'], ['settings', 'Settings']].map(([id, t, n]) =>
+  $('nav').replaceChildren(...[['home', 'Home'], ['schedule', 'Schedule', S.asks.length], ...Object.entries(AREAS).map(([k, a]) => [k, a.name, waiting(k)]), ['subjects', 'Departments'], ['history', 'History'], ['settings', 'Settings']].map(([id, t, n]) =>
     h('a', { href: '#' + id, 'aria-current': (name === 'agents' ? 'settings' : name) === id && 'page' }, icon(id), h('span', {}, t), n > 0 && h('b', {}, String(n)))));
   const wide = name === 'emails' || !!AREAS[name] && part(name, arg) !== 'new';
   document.body.classList.toggle('opened', wide && [...S.pending, ...S.done].some(i => i.id === Number(arg)));
@@ -597,7 +664,7 @@ function setup() {
     ['Sign in with ChatGPT', 'Uses the plan you already have.', S.ai, () => chatgpt()],
     ['Connect your school email', 'Links Gmail, Classroom and Docs. Or skip this and paste emails in.', S.google.linked, () => real ? h('a.btn', { href: '#settings/email' }, 'Connect email') : mine('email', 'Connect email')],
     ['Add your lists', 'Students first, then staff and their timetable.', real && S.students > 0, () => real ? h('a.btn', { href: '#settings/lists' }, 'Add lists') : mine('lists', 'Add lists')],
-    ['Say who\u2019s who', 'Type how your school\u2019s emails end, so it can tell teachers, students and parents apart.', !!(S.endings.staff || S.endings.student), () => real && h('a.btn', { href: '#settings/who' }, 'Add endings')],
+    ['Say who\u2019s who', 'Type how your school\u2019s emails end. Then give each teacher who emails you their role.', !!(S.endings.staff || S.endings.student), () => real && h('a.btn', { href: '#settings/who' }, 'Add endings')],
   ];
   if (steps.every(s => s[2])) return;
   return h('section.card.setup', {}, h('h3', {}, real ? 'Finish setting up' : 'Make it yours'), h('p.soft', {}, real ? 'Your own work appears as you finish these steps.' : 'Look around first if you like. The sample data is deleted when you sign in or connect your own school, and yours fills up as you follow these steps.', onPhone && ` ${COMPUTER}`),

@@ -8,11 +8,11 @@ Look for
 5. Writing that sounds automatic: stock phrases, long dashes, padding, or praise that could apply to anyone. Put it in plain words.
 6. For work set to students: tasks with no workable answer, teacher notes that do not match the questions, or a rubric that tests something not asked, leaves gaps between bands, or does not match the marks on the sheet. Also anything too hard, too easy, or from another year or exam course than the one in the request. Name the year it suits better.
 
-Report only what a busy Head of English would want changed. These are not problems:
+Report only what a busy Deputy Head (Academic) would want changed. These are not problems:
 - a date without a month taken as the next one after the email was sent
 - a time or place the sender was unsure of, if the draft does not present it as agreed
 - anything the draft already lists in "unsupported", or as something to confirm
-- a change the Head of English asked for, unless it is unsafe or shares private information.
+- a change the Deputy Head (Academic) asked for, unless it is unsafe or shares private information.
 
 List each problem in "problems" with the exact words and what is wrong. Set "fixed" to true only if your corrected text puts it right.
 

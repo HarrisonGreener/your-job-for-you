@@ -28,14 +28,14 @@ async function think(agent, job, s, revision) {
   const p = pseudonymiser(knownNames(s, job.names));
   const notes = pastRequests(agent.id, job.like);
   let system = [instructions('shared'), instructions(agent.id), s.voice && `House style:\n${p.hide(s.voice)}`,
-    notes.length && `The Head of English has asked for these changes before; follow the same preferences:\n${p.hide(notes).map(n => `- ${n}`).join('\n')}`].filter(Boolean).join('\n\n');
+    notes.length && `The Deputy Head (Academic) has asked for these changes before; follow the same preferences:\n${p.hide(notes).map(n => `- ${n}`).join('\n')}`].filter(Boolean).join('\n\n');
   const seen = habits(agent.id, knownNames(s, job.names), job.like);
-  if (seen.length) system += `\n\nWhat the Head of English changes when editing your drafts. Follow the same habits, but never copy a fact from here:\n${p.hide(seen).map(n => `- ${n}`).join('\n')}`;
+  if (seen.length) system += `\n\nWhat the Deputy Head (Academic) changes when editing your drafts. Follow the same habits, but never copy a fact from here:\n${p.hide(seen).map(n => `- ${n}`).join('\n')}`;
   const safe = v => JSON.stringify(p.hide(v), null, 1).replaceAll('<', '\\u003c');
   const sources = buildSources(job, s);
   const data = `Today is ${schoolNow().date}.\n<data>\n${safe(sources)}\n</data>`;
   let input = data;
-  if (revision) input += `\n\nYour previous draft:\n<data>\n${safe(revision.draft)}\n</data>\n\nThe Head of English asks for this change: ${p.hide(revision.note)}`;
+  if (revision) input += `\n\nYour previous draft:\n<data>\n${safe(revision.draft)}\n</data>\n\nThe Deputy Head (Academic) asks for this change: ${p.hide(revision.note)}`;
   const raw = await ask({ system, input, schema: withCitations(agent.schema) });
   if (agent.makes && !raw.rubric?.length) raw.rubric = await justRubric(system, data, raw);
   // Second pass: a separate call that only sees the sources and the draft, and looks for mistakes.
@@ -44,7 +44,7 @@ async function think(agent, job, s, revision) {
     const { sources: _, ...draft } = raw;
     review = await ask({
       system: [instructions('checker'), `The writer's instructions were:\n${instructions(agent.id)}`].join('\n\n'),
-      input: `${data}\n\nThe draft to check:\n<data>\n${JSON.stringify(draft).replaceAll('<', '\\u003c')}\n</data>${revision ? `\n\nThe Head of English asked the writer for this change, so keep it: ${p.hide(revision.note)}` : ''}`, schema: checkSchema(agent),
+      input: `${data}\n\nThe draft to check:\n<data>\n${JSON.stringify(draft).replaceAll('<', '\\u003c')}\n</data>${revision ? `\n\nThe Deputy Head (Academic) asked the writer for this change, so keep it: ${p.hide(revision.note)}` : ''}`, schema: checkSchema(agent),
     });
     const better = (was, now) => now?.trim() && sameText(was ?? '', now) ? now : was;
     if (review.corrected_text?.trim() && !sameText(raw[agent.draftField] ?? '', review.corrected_text)) review.problems = review.problems.map(x => ({ ...x, fixed: false }));
@@ -160,7 +160,7 @@ export async function approve(id, { draft, marks, readWhole, teacherNotes, rubri
   if (item.action === 'send_email' && /\[\[[A-Z]+\d+[A-Z]?\]\]/.test(draft)) throw new UserError('Replace the double square brackets with the right name first.');
   if (item.action === 'send_email' && gapIn(draft)) throw new UserError(`Fill in ${gapIn(draft)[0]} before you send this.`);
   if (item.action === 'record_mark') {
-    if (meta.coursework && !readWhole) throw new UserError('Confirm that you have read the whole piece and the mark is your own.');
+    if ((meta.coursework || meta.formal) && !readWhole) throw new UserError('Confirm that you have read the whole piece and the mark is your own.');
     meta.first_marks ??= Object.fromEntries(meta.marks.map(m => [m.code, m.mark]));
     meta.suggested ??= meta.marks.reduce((a, m) => a + m.mark, 0); // kept, so there is a record of what the AI said and what the teacher decided
     if (marks) meta.marks = meta.marks.map((m, i) => {

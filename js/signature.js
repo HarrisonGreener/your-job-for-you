@@ -2,7 +2,7 @@
 import { listItems, setSetting, setting, updateItem } from './db.js';
 
 export const SIGN_OFFS = ['Kind regards', 'Best wishes', 'Warm regards', 'Many thanks', 'Yours sincerely'];
-const ROLE = 'Head of English', tidy = (t, max) => String(t ?? '').replace(/[^\S\n]+/g, ' ').trim().slice(0, max);
+const ROLE = 'Deputy Head (Academic)', tidy = (t, max) => String(t ?? '').replace(/[^\S\n]+/g, ' ').trim().slice(0, max);
 /** The user's choices. An empty sign-off lets each reply use the one that suits it. */
 export const ending = () => ({ off: '', role: ROLE, school: '', phone: '', extra: '', ...setting('ending', {}), name: setting('my_name', '') });
 const lines = e => [e.name, e.role, e.school, e.phone, e.extra].filter(Boolean).join('\n');
@@ -11,7 +11,7 @@ const CLOSE = /\n([A-Z][a-z]+(?: [a-z]+)?),?[ \t]*\n+$/;
 const SIGNED = /\n(?:kind regards|best wishes|warm regards|best regards|many thanks|with thanks|regards|thanks|thank you|yours sincerely|yours faithfully|all the best|best),?[ \t]*$/i;
 /** Gives a draft the user's own ending. `always` adds one even if the AI left it off or wrote only "Kind regards". */
 export function sign(text, e = ending(), always = true) {
-  let at = text.trimEnd();
+  let at = text.trimEnd().replace(/\nDeputy Head(?:,? Academic)?$/, `\n${ROLE}`);
   if (!at.endsWith(`\n${ROLE}`)) {
     if (SIGNED.test(at)) at = `${at.replace(/,$/, '')},\n${ROLE}`;
     else if (always && at && !at.split('\n').slice(-4).some(l => SIGNED.test('\n' + l))) at = `${at}\n\n${e.off || 'Kind regards'},\n${ROLE}`;

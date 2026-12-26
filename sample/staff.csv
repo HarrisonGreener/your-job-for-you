@@ -1,4 +1,17 @@
 name,role,email,last_visit,focus
-Priya Nair,"Teacher, second in department",p.nair@example.edu,2026-10-14,Questioning that stretches the strongest
-Daniel Koh,Teacher,d.koh@example.edu,2026-09-22,Modelling writing live
-Rachel Ong,Teacher,r.ong@example.edu,2026-11-05,Feedback students act on
+Priya Nair,Head of English,p.nair@example.edu,2026-10-14,Questioning that stretches the strongest
+Daniel Koh,Teacher of English,d.koh@example.edu,2026-09-22,Modelling writing live
+Rachel Ong,Teacher of English,r.ong@example.edu,2026-11-05,Feedback students act on
+Samir Das,Head of Maths,s.das@example.edu,2026-10-02,Checking every student's answer before moving on
+Helen Foster,Head of Science,h.foster@example.edu,2026-09-30,Explaining hard ideas in small steps
+Lucas Grant,Head of History and Politics,l.grant@example.edu,,Teaching students to use sources
+Nadia Rahim,Head of Learning Support,n.rahim@example.edu,2026-10-20,Helping teachers adapt one task well
+Amara Okafor,Head of Humanities,a.okafor@example.edu,2026-11-12,Planning good questions about places
+Tomas Reyes,Head of Languages,t.reyes@example.edu,2026-11-19,More speaking time for every student
+Ingrid Vale,Head of Computing,i.vale@example.edu,2026-11-20,Finding and fixing mistakes in code
+Marcus Yeo,Head of Economics and Business,m.yeo@example.edu,2026-11-24,Using real examples
+Claire Dunn,Head of Art,c.dunn@example.edu,2026-11-25,Sketchbooks that show thinking
+Ravi Pillai,Head of Design and Technology,r.pillai@example.edu,2026-11-26,Safe and calm practical lessons
+Sofia Marsh,Head of Performing Arts,s.marsh@example.edu,2026-11-27,Quick feedback in rehearsal
+Ben Archer,Head of PE and Sport,b.archer@example.edu,2026-11-30,Including everyone
+Grace Lau,Head of English Language Support,g.lau@example.edu,2026-12-01,Teaching key words before the lesson

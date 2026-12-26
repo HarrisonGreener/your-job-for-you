@@ -22,7 +22,7 @@ const KNOWLEDGE = 'knowledge/';
 const files = () => config.mode === 'real' ? D.files ?? {} : sampleFiles;
 const sampleFiles = new Proxy({}, {
   get: (_, k) => originals[`sample/${String(k).replace(KNOWLEDGE, '')}`],
-  ownKeys: () => ['knowledge/Assessment policy.txt', 'knowledge/Department handbook.txt'], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
+  ownKeys: () => ['knowledge/Assessment policy.txt', 'knowledge/School handbook.txt'], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
 });
 
 /** One row per criterion in the spreadsheet becomes one set of criteria per course. */
@@ -39,7 +39,7 @@ export function school() {
   const f = files();
   // Sample files use dates like "+5" (five days from today) so that the example never goes stale.
   const heads = n => parseCsv(`${blankSheet(n)}${blankSheet(n).trim().split(',').map(() => 'x').join(',')}`)[0];
-  const csv = n => parseCsv(f[`${n}.csv`] ?? '').map(x => ({ ...Object.fromEntries(Object.keys(heads(n)).map(k => [k, ''])), ...x })).map(x => 'date' in x ? { ...x, date: dateOf(x.date) } : x);
+  const csv = n => parseCsv(f[`${n}.csv`] ?? '').map(x => ({ ...Object.fromEntries(Object.keys(heads(n)).map(k => [k, ''])), ...x })).map(x => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, /^(review_)?date$/.test(k) ? dateOf(v) : v])));
   return {
     ...Object.fromEntries(Object.keys(SHEETS).map(n => [n, csv(n)])), rubrics: rubricsFrom(csv('rubrics')), voice: f['voice.txt'] ?? '',
     knowledge: Object.keys(f).filter(k => k.startsWith(KNOWLEDGE)).sort().map(k => ({ label: k.slice(KNOWLEDGE.length).replace(/\.\w+$/, ''), text: f[k] })),
@@ -69,7 +69,7 @@ export function loadSamples() {
   if (config.mode !== 'sample') return;
   if (!listItems().length && !D.experts.length) for (const { docs, ...x } of JSON.parse(originals['sample/extras.json']).experts) addDocs(saveExpert(x).id, docs);
   for (const kind of ['email', 'work', 'request'])
-    for (const x of JSON.parse(originals[`sample/${kind}.json`])) addInput(kind, `sample:${x.ref}`, x.expert ? { ...x, expert: D.experts.find(e => e.name === x.expert)?.id ?? null } : x);
+    for (const [n, x] of JSON.parse(originals[`sample/${kind}.json`]).entries()) addInput(kind, `sample:${x.ref}`, x.expert ? { ...x, expert: D.experts.find(e => e.name === x.expert)?.id ?? null } : kind === 'email' ? { ...x, at: Date.now() - (n * 53 + 9) * 6e4 } : x);
   if (!setting('timetable')) setSetting('timetable', JSON.parse(originals['sample/my-week.json']));
   if (!listItems().length) {
     const x = JSON.parse(originals['sample/extras.json']); saveExamples(x.examples.map(e => ({ ...e, id: ++D.seq }))); saveAgenda(x.agenda.map(a => ({ ...a, id: ++D.seq, item: null, done: false })));

@@ -41,7 +41,7 @@ export function recordEvents(id, s) {
     if (e.sure) { put({ ...plain(e), key: `${id}:${n}`, item: id, from: i.title }); log('Added to your schedule', `${e.title}, ${e.date}`, { item: id, agent: 'inbox' }); }
   });
 }
-const MINE = /head of english|head of department|\ball\b|everyone/i;
+const MINE = /deputy head|\ball\b|everyone/i;
 /** Everything coming up, soonest first: from emails, typed in, and from the school files. `back` adds that many past days. */
 export function schedule(s, back = 0) {
   const me = flat(setting('my_name', '')), files = [

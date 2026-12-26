@@ -1,0 +1,30 @@
+course,department,years,exam_board,type
+English,English,7-9,,core
+English Language,English,10-11,Pearson Edexcel,core
+English Literature,English,10-13,Pearson Edexcel,core
+Maths,Maths,7-13,Pearson Edexcel,core
+Further Maths,Maths,12-13,Pearson Edexcel,option
+Science,Science,7-8,,core
+Biology,Science,9-13,Pearson Edexcel,core
+Chemistry,Science,9-13,Pearson Edexcel,core
+Physics,Science,9-13,Pearson Edexcel,core
+Geography,Humanities,7-13,Cambridge,option
+Psychology,Humanities,12-13,Cambridge,option
+History,History and Politics,7-13,Cambridge,option
+Politics,History and Politics,12-13,Pearson Edexcel,option
+Economics,Economics and Business,12-13,Pearson Edexcel,option
+Business,Economics and Business,12-13,Cambridge,option
+Mandarin,Languages,7-13,Pearson Edexcel,option
+French,Languages,7-13,Pearson Edexcel,option
+Spanish,Languages,7-13,Pearson Edexcel,option
+Computing,Computing,7-9,,core
+Computer Science,Computing,10-13,Cambridge,option
+Art and Design,Art,7-13,Pearson Edexcel,option
+Design and Technology,Design and Technology,7-13,Cambridge,option
+Drama,Performing arts,7-13,Pearson Edexcel,option
+Music,Performing arts,7-13,Pearson Edexcel,option
+Physical Education,PE and Sport,7-13,Pearson Edexcel,core
+PSHE,Programmes and skills,7-13,,programme
+Presentation Skills,Programmes and skills,9,,programme
+Critical Thinking,Programmes and skills,12-13,,programme
+Extended Project,Programmes and skills,12-13,Cambridge,programme
