@@ -1,3 +1,4 @@
+import { addDocs, saveExpert } from './experts.js';
 import { config, schoolNow } from './config.js';
 import { addInput, addPast, D, listItems, saveAgenda, saveExamples, saveSchedule, setFiles, setSetting, setting } from './db.js';
 import { originals, SHEETS } from './files.js';
@@ -66,8 +67,9 @@ export function addFile(name, text) {
 export const removeFile = key => { const { [key]: _, ...rest } = D.files ?? {}; setFiles(rest); };
 export function loadSamples() {
   if (config.mode !== 'sample') return;
+  if (!listItems().length && !D.experts.length) for (const { docs, ...x } of JSON.parse(originals['sample/extras.json']).experts) addDocs(saveExpert(x).id, docs);
   for (const kind of ['email', 'work', 'request'])
-    for (const x of JSON.parse(originals[`sample/${kind}.json`])) addInput(kind, `sample:${x.ref}`, x);
+    for (const x of JSON.parse(originals[`sample/${kind}.json`])) addInput(kind, `sample:${x.ref}`, x.expert ? { ...x, expert: D.experts.find(e => e.name === x.expert)?.id ?? null } : x);
   if (!setting('timetable')) setSetting('timetable', JSON.parse(originals['sample/my-week.json']));
   if (!listItems().length) {
     const x = JSON.parse(originals['sample/extras.json']); saveExamples(x.examples.map(e => ({ ...e, id: ++D.seq }))); saveAgenda(x.agenda.map(a => ({ ...a, id: ++D.seq, item: null, done: false })));

@@ -26,10 +26,10 @@ async function think(agent, job, s, revision) {
     return { out: agent.demo(job), by: 'Example answer (not signed in to ChatGPT)' };
   }
   const p = pseudonymiser(knownNames(s, job.names));
-  const notes = pastRequests(agent.id);
+  const notes = pastRequests(agent.id, job.like);
   let system = [instructions('shared'), instructions(agent.id), s.voice && `House style:\n${p.hide(s.voice)}`,
     notes.length && `The Head of English has asked for these changes before; follow the same preferences:\n${p.hide(notes).map(n => `- ${n}`).join('\n')}`].filter(Boolean).join('\n\n');
-  const seen = habits(agent.id, knownNames(s, job.names));
+  const seen = habits(agent.id, knownNames(s, job.names), job.like);
   if (seen.length) system += `\n\nWhat the Head of English changes when editing your drafts. Follow the same habits, but never copy a fact from here:\n${p.hide(seen).map(n => `- ${n}`).join('\n')}`;
   const safe = v => JSON.stringify(p.hide(v), null, 1).replaceAll('<', '\\u003c');
   const sources = buildSources(job, s);

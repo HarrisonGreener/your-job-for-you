@@ -35,6 +35,7 @@ Work handed in through Classroom is read only if it's a Google Doc. For Word or 
 - **Replies you edit** are turned into habits, such as shorter replies or a different greeting. A sentence only counts if it comes up twice, and never if it has a known name or a figure in it.
 
 - **Your schedule and timetable** are kept on your computer. When you add a timetable as a document, its text goes to ChatGPT once so it can be read, with known names swapped out. A simple CSV with day, start and end columns is read without it.
+- **Experts' documents** are kept on your computer. When you ask for a piece of work, the parts that expert needs go to ChatGPT, with known names swapped out.
 - **Your email ending** is added on your computer and isn't sent to ChatGPT.
 - **PDFs** are made on your computer.
 

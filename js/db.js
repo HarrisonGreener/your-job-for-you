@@ -2,7 +2,7 @@ import { config, device } from './config.js';
 import * as store from './store.js';
 
 // One school's work. The sample and the real school are stored apart, so a made-up item can never reach a real parent.
-const blank = () => ({ seq: 0, inputs: [], items: [], log: [], agents: {}, marks: [], rubrics: [], examples: [], schedule: [], unscheduled: [], agenda: [], todos: [], settings: {}, files: null });
+const blank = () => ({ seq: 0, inputs: [], items: [], log: [], agents: {}, marks: [], rubrics: [], examples: [], experts: [], schedule: [], unscheduled: [], agenda: [], todos: [], settings: {}, files: null });
 export let D = blank();
 let keep = false, timer, onError = () => {};
 const copy = x => x && structuredClone(x), now = () => new Date().toISOString();
@@ -26,7 +26,8 @@ export function log(event, detail = '', { item = null, agent = null } = {}) {
   save();
 }
 export const listLog = () => copy(D.log.slice(-100).reverse());
-export const pastRequests = agent => D.log.filter(l => l.agent === agent && l.event === 'Changes requested').slice(-5).map(l => l.detail);
+/** `like` narrows it to requests about some items, so what one expert is told doesn't change another's work. */
+export const pastRequests = (agent, like) => D.log.filter(l => l.agent === agent && l.event === 'Changes requested' && (!like || like(D.items.find(i => i.id === l.item)))).slice(-5).map(l => l.detail);
 
 export const getItem = id => copy(D.items.find(i => i.id === id));
 export const findItem = (agent, key) => copy(D.items.find(i => i.agent === agent && i.key === key));
@@ -71,6 +72,7 @@ export const listInputs = kind => copy(D.inputs.filter(x => x.input === kind));
 export const taskRubrics = () => copy(D.rubrics.toSorted((a, b) => b.id - a.id));
 export function saveRubric(x) { D.rubrics = [...D.rubrics.filter(r => r.id !== x.id), copy(x)]; save(); }
 export function saveExamples(list) { D.examples = copy(list); save(); }
+export function saveExperts(list) { D.experts = copy(list); save(); }
 export function saveSchedule(list, hidden = D.unscheduled) { D.schedule = copy(list); D.unscheduled = copy(hidden); save(); }
 export function saveAgenda(list) { D.agenda = copy(list); save(); }
 export function saveMark(x) { D.marks = [...D.marks.filter(m => m.item !== x.item), { ...x, at: now() }]; save(); }

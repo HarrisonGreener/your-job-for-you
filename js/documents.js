@@ -33,11 +33,11 @@ export function layout(items) {
   for (const i of items.filter(i => i.str?.trim())) { const [x, y] = i.transform.slice(4), row = rows.find(r => Math.abs(r.y - y) < 3); if (row) row.items.push([x, i.str]); else rows.push({ y, items: [[x, i.str]] }); }
   return rows.sort((a, b) => b.y - a.y).map(r => r.items.sort((a, b) => a[0] - b[0]).reduce((line, [x, t]) => line + ' '.repeat(Math.max(line ? 1 : 0, Math.round(x / 5) - line.length)) + t, '|')).join('\n'); // the bar keeps the first column in place when spaces are trimmed
 }
-async function pdf(bytes, columns) {
+async function pdf(bytes, columns, max = LIMIT) {
   const lib = await import('./pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
   const task = lib.getDocument({ data: bytes, isEvalSupported: false, useSystemFonts: true, useWasm: false }), doc = await task.promise, out = [];
   try {
-    for (let n = 1, size = 0; n <= doc.numPages && size < LIMIT; n++) {
+    for (let n = 1, size = 0; n <= doc.numPages && size <= max; n++) {
       const { items } = await (await doc.getPage(n)).getTextContent(), text = columns ? layout(items) : items.map(i => (i.str ?? '') + (i.hasEOL ? '\n' : '')).join('');
       out.push(text); size += text.length;
     }
@@ -46,7 +46,7 @@ async function pdf(bytes, columns) {
 }
 
 /** Returns `{ text, cut }`. Throws a message worth showing if the document can't be read. */
-export async function readDocument(file, { columns = false } = {}) {
+export async function readDocument(file, { columns = false, max = LIMIT } = {}) {
   const type = file.name.toLowerCase().match(/\.(\w+)$/)?.[1], no = why => { throw new Error(`${file.name}: ${why}`); };
   if (/^(doc|odt|rtf|pages|gdoc)$/.test(type)) no('save it as a Word document (.docx) or PDF first.');
   if (/^(png|jpe?g|heic|gif|webp)$/.test(type)) no('pictures can\u2019t be read. Type or paste the text instead.');
@@ -56,9 +56,9 @@ export async function readDocument(file, { columns = false } = {}) {
   try {
     if (type === 'docx') text = (await unzip(bytes, /^word\/(document|footnotes)\.xml$/)).sort().map(x => words(x[1])).join('\n');
     else if (type === 'pptx') text = (await unzip(bytes, /^ppt\/slides\/slide\d+\.xml$/)).sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true })).map(x => words(x[1])).join('\n\n');
-    else text = type === 'pdf' ? await pdf(bytes, columns) : decode(bytes);
+    else text = type === 'pdf' ? await pdf(bytes, columns, max) : decode(bytes);
   } catch (e) { console.error(e); no(/password/i.test(e.name + e.message) ? 'it has a password. Save a copy without one.' : 'it could not be opened. It may be damaged or have a password.'); }
   text = text.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   if (text.length < 3) no('no text was found. It may be a scan or a photo.');
-  return { text: text.slice(0, LIMIT), cut: text.length > LIMIT };
+  return { text: text.slice(0, max), cut: text.length > max };
 }

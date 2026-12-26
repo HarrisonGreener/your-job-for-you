@@ -41,8 +41,8 @@ const sentences = t => t.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(x 
 const often = (list, n = 2) => { const seen = Map.groupBy(list, low); return [...seen.values()].filter(x => x.length >= n).map(x => x[0]); };
 const line = (t, re) => t.split('\n').map(x => x.trim().match(re)?.[1]).find(Boolean);
 /** Habits seen in the last ten drafts the user edited. A sentence only counts if it came up twice, and never if it names anyone or gives a figure. */
-export function habits(agent, names = []) {
-  const done = listItems(i => i.agent === agent && i.status === 'done' && i.meta.drafted && i.id > since(agent)).slice(-10), out = [];
+export function habits(agent, names = [], like = () => true) {
+  const done = listItems(i => i.agent === agent && i.status === 'done' && i.meta.drafted && i.id > since(agent) && like(i)).slice(-10), out = [];
   if (done.length < 2) return out;
   const plain = x => !/\d|@|\[/.test(x) && !names.some(n => new RegExp(`(?<![\\p{L}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'u').test(x)) && !GREET.test(x);
   if (done.length >= 3) { const size = done.reduce((a, i) => a + i.draft.length / Math.max(1, i.meta.drafted.length), 0) / done.length; if (size < 0.85) out.push(`They usually shorten drafts by about ${Math.round((1 - size) * 100)}%. Write less.`); if (size > 1.15) out.push(`They usually add about ${Math.round((size - 1) * 100)}% to drafts. Give a little more detail.`); }

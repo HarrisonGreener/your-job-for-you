@@ -43,6 +43,12 @@ test('every agent runs on the sample school and has its own instructions', async
   }
 });
 test('running again does not repeat work', async () => { for (const a of agents) assert.equal((await R.runAgent(a.id)).made, 0, a.id); });
+test('the made-up school shows the whole way from an email to finished work', async () => {
+  const todo = routes.state().todos.find(x => x.button === 'create_work' && x.suggest?.expert); assert.ok(todo, 'an email recommends an expert'); assert.equal(routes.state().experts.find(x => x.id === todo.suggest.expert).name, 'GCSE English Literature'); assert.equal(todo.suggest.year, 11);
+  const seven = routes.state().experts.find(x => x.years.includes(7)); await routes.add({ kind: 'request', type: 'Worksheet', topic: 'Similes in nature poetry', year: 7, expert: seven.id });
+  const i = newest(); assert.match(i.written_by, /Example answer/); assert.match(i.draft, /Year 7/); assert.match(i.meta.teacher_notes, /Poetry about nature/); assert.match(i.meta.teacher_notes, /word bank/); assert.equal(i.meta.rubric.reduce((a, c) => a + c.max, 0), 10); assert.deepEqual(i.meta.warnings, []);
+  await assert.rejects(routes.add({ kind: 'email', from_name: 'x' }), /Sign in/);
+});
 test('a worrying email is read, sorted and drafted like any other, and flagged', async t => {
   const example = listItems(of('inbox')).find(i => i.title === 'Worried about Ethan');
   assert.equal(example.priority, 'urgent'); assert.match(example.draft, /995/); assert.match(example.meta.warnings[0], /safeguarding/); assert.equal(example.status, 'pending');
@@ -449,4 +455,38 @@ test('something typed in can repeat, and come off once or altogether', async t =
   add({ title: 'Two', date: d0, repeat: 'two', until: day(30) }); assert.equal(list().filter(x => x.title === 'Two').length, 3);
   add({ title: 'Days', date: d0, repeat: 'days', until: day(14) }); const w = list().filter(x => x.title === 'Days'); assert.equal(w.length, 10); assert.ok(w.every(x => new Date(x.date).getUTCDay() % 6));
   add({ title: 'Month', date: d0, repeat: 'month', until: day(100) }); const m = list().filter(x => x.title === 'Month'); assert.ok(m.length >= 3); assert.equal(new Set(m.map(x => x.date.slice(0, 7))).size, m.length);
+});
+
+test('each year group has its own agent, which reads only its own documents', async t => {
+  real(t); setFiles({ 'rubrics.csv': '', 'curriculum.csv': 'year,term,unit,text,weeks,status,notes\nYear 10,T2,Power in Macbeth,Macbeth,6,ready,TENONLY' }); D.experts = []; t.after(() => { D.experts = []; });
+  const save = o => routes['expert/save'](o), docs = (id, name, text, old) => routes['expert/docs']({ id, old, files: [{ name, text }] }), out = o => ({ summary: 's', document: 'Read the myth.', teacher_notes: 'n', checks: [], rubric: [{ code: 'R1', name: 'a', max: 4, bands: '1-4' }], sources: [], unsupported: [], ...o });
+  assert.throws(() => save({ years: [] }), /at least one year/); assert.throws(() => save({ years: [9, 10] }), /different levels/);
+  const y7 = save({ years: [7], notes: 'ALWAYSBANK' }).id, al = save({ name: 'Upper', years: [12, 13] }).id; assert.equal(routes.state().experts[0].name, 'Year 7 English'); assert.throws(() => save({ name: 'upper', years: [7] }), /already/);
+  docs(y7, 'seven.pdf', 'SEVENDOC myths and legends'); docs(al, 'upper.pdf', 'UPPERDOC gothic Frankenstein'); assert.ok(!JSON.stringify(routes.state().experts).includes('SEVENDOC'), 'the page is not sent whole documents');
+  const sent = chatgpt(t, out(), undefined, out({ document: 'A GCSE question on AO1 for Year 10.' }), undefined, out(), undefined, out(), undefined, out(), undefined, out()), ask = o => routes.add({ kind: 'request', type: 'Worksheet', topic: 'Myths', course: '', notes: '', expert: y7, year: 7, ...o });
+  await assert.rejects(ask({ year: '' }), /Choose the year/); await assert.rejects(ask({ year: 12 }), /only makes work for Year 7/); await assert.rejects(ask({ course: 'A-level Literature' }), /A-level work isn/); await assert.rejects(ask({ course: 'GCSE' }), /GCSE work isn/); await assert.rejects(ask({ expert: 9999 }), /no longer exists/); assert.equal(sent.length, 0);
+  await ask({}); const first = newest(); assert.match(sent[0].input, /SEVENDOC/); assert.match(sent[0].input, /ALWAYSBANK/); assert.match(sent[0].input, /Key Stage 3/); assert.doesNotMatch(sent[0].input, /UPPERDOC|TENONLY/); assert.match(sent[0].system, /The right year comes first/); assert.equal(first.meta.expert.name, 'Year 7 English'); assert.equal(first.meta.warnings.length, 0);
+  await ask({ topic: 'Macbeth' }); const w = newest().meta.warnings.join(' '); assert.doesNotMatch(sent[2].input, /TENONLY/, 'another year\u2019s unit is left out'); assert.match(w, /None of Year 7 English/); assert.match(w, /GCSE work isn/); assert.match(w, /mentions Year 10/); assert.match(w, /AO1/);
+  const id = routes.state().experts[0].docs[0].id, r = docs(y7, 'new.pdf', 'NEWDOC myths of the sea', id); assert.match(r.message, /forgotten.*rewrite/); assert.deepEqual(routes.state().experts[0].docs.map(d => d.name), ['new.pdf']);
+  await routes.revise({ id: first.id, note: 'MAKEITSHORT' }); assert.match(sent[4].input, /NEWDOC/); assert.doesNotMatch(sent[4].input, /SEVENDOC/);
+  await ask({ topic: 'Sea myths' }); assert.match(sent[6].system, /MAKEITSHORT/); await ask({ topic: 'Frankenstein', expert: al, year: 13 }); assert.doesNotMatch(sent[8].system, /MAKEITSHORT/, 'what one agent is told does not change another'); assert.doesNotMatch(sent[8].input, /NEWDOC/);
+  routes['expert/fresh']({ id: y7 }); assert.equal(routes.state().experts[0].docs.length, 0); await ask({ topic: 'Sea stories' }); assert.doesNotMatch(sent[10].system + sent[10].input, /MAKEITSHORT|NEWDOC/); assert.match(newest().meta.warnings.join(' '), /no documents yet/);
+  routes['expert/remove']({ id: y7 }); assert.equal(routes.state().experts.length, 1);
+});
+test('a long curriculum is cut down to the parts about the topic', async () => {
+  const { reading } = await import('../js/experts.js'), page = w => (w + ' lorem ipsum dolor sit amet. ').repeat(60), text = Array.from({ length: 200 }, (_, n) => page(n === 150 ? 'personification' : 'other' + n)).join('\n\n');
+  const r = reading({ docs: [{ name: 'a', text }, { name: 'b', text: 'Start of b' }] }, 'Personification in poems'); assert.ok(r.partly && r.found); const all = r.docs.map(d => d.text).join(''); assert.ok(all.length < 75_000); assert.match(all, /personification/); assert.match(all, /Start of b/); assert.match(all, /\[\.\.\.\]/);
+  assert.equal(reading({ docs: [{ name: 'a', text: 'poems' }] }, 'Volcanoes').found, false);
+});
+test('every year from 1 to 13 has a level, and work for another level is refused', async () => {
+  const X = await import('../js/experts.js'); assert.deepEqual(X.YEARS, Array.from({ length: 13 }, (_, n) => n + 1)); assert.deepEqual([1, 2, 3, 6, 7, 9, 10, 11, 12, 13].map(y => X.levelOf(y).slice(0, 11)), ['Key Stage 1', 'Key Stage 1', 'Key Stage 2', 'Key Stage 2', 'Key Stage 3', 'Key Stage 3', 'GCSE', 'GCSE', 'A-level', 'A-level']);
+  assert.equal(X.yearIn('Year 1 phonics'), 1); assert.equal(X.yearIn('Year 12'), 12); assert.equal(X.yearIn('for 11B'), 11); assert.equal(X.yearIn('a 2B pencil'), null);
+  for (const [y, w] of [[4, 'GCSE'], [4, 'KS3'], [7, 'A level'], [7, 'KS2'], [11, 'A-level'], [12, 'Key Stage 3'], [10, 'KS2']]) assert.ok(X.wrongLevel(y, w), y + w); for (const [y, w] of [[4, 'KS2'], [7, 'KS3'], [9, 'GCSE'], [11, 'IGCSE'], [12, 'GCSE resit'], [13, 'A-level']]) assert.equal(X.wrongLevel(y, w), '', y + w);
+});
+test('the right expert is recommended from an email only when it is plain', async t => {
+  real(t); setFiles({ 'students.csv': 'name,year,class\nMei Tan,7,7B\nBen Low,12,12L' }); const X = await import('../js/experts.js'), old = D.experts; t.after(() => { D.experts = old; }); D.experts = [];
+  const seven = X.saveExpert({ years: [7] }).id, exam = X.saveExpert({ name: 'GCSE', years: [10, 11] }).id, up = X.saveExpert({ name: 'A', years: [12, 13] }).id; X.addDocs(seven, [{ name: 'a', text: 'Myths and legends' }]); X.addDocs(exam, [{ name: 'b', text: 'Macbeth. Ambition and guilt. Poetry' }]); X.addDocs(up, [{ name: 'c', text: 'Frankenstein. Poetry' }]);
+  const go = (topic, email) => X.recommend({ topic, text: '', email, students: school().students }), pick = (...a) => { const r = go(...a); return r && [r.expert, r.year]; };
+  assert.deepEqual(pick('Persuasive writing', 'A worksheet for 11B please'), [exam, 11]); assert.deepEqual(pick('Year 7 poems', 'Before the Year 10 trip'), [seven, 7]); assert.deepEqual(pick('Essay', 'Could Ben Low have more practice?'), [up, 12]); assert.match(go('Essay', 'For Mei Tan').why, /Mei Tan is in Year 7/);
+  assert.deepEqual(pick('Ambition in Macbeth', 'Please make a worksheet'), [exam, null]); assert.equal(pick('Poetry', 'Please make a worksheet'), null, 'two experts could do it'); assert.equal(pick('Poems', 'For Year 7 and Year 11'), null, 'two years'); assert.deepEqual(pick('Spelling', 'For Year 9'), [null, 9]); assert.equal(pick('Spelling', 'Please'), null);
 });

@@ -136,5 +136,52 @@
   "school": "Harbour School",
   "phone": "",
   "extra": "Office hours: Monday to Friday, 8am to 4pm"
- }
+ },
+ "experts": [
+  {
+   "name": "Year 7 English",
+   "years": [
+    7
+   ],
+   "notes": "Mixed ability. Always include a word bank and one question that stretches the strongest.",
+   "docs": [
+    {
+     "name": "Year 7 scheme of work.pdf",
+     "text": "Year 7 English: scheme of work\n\nTerm 1: Myths and legends\nStudents read short retellings of Greek and South East Asian myths. They learn to pick out the main events of a story, describe a character with well chosen adjectives, and use capital letters, full stops and commas correctly.\nFinal task: retell a myth in 300 words from another character’s point of view.\n\nTerm 2: Poetry about nature\nStudents read short poems about weather, animals and the sea. They learn simile, metaphor, personification and alliteration, and explain in one or two sentences what a comparison makes them picture.\nFinal task: write a 12-line poem using two similes and one metaphor, then explain one choice.\n\nTerm 3: Reading a whole novel together\nStudents practise predicting, asking questions and finding evidence. They answer in Point, Evidence, Explain sentences, with sentence starters.\nFinal task: a letter to a character giving advice, with two pieces of evidence from the book."
+    },
+    {
+     "name": "Year 7 skills and vocabulary.pdf",
+     "text": "What Year 7 should be able to do\n\nReading: find information, retrieve a short quotation, say what a word suggests.\nWriting: plan with a simple grid, write in paragraphs, vary sentence openings.\nSpeaking: read aloud clearly and give one reason for an opinion.\n\nKey words for the year\nsimile, metaphor, personification, alliteration, stanza, narrator, setting, character, evidence\n\nLength of tasks\nReading passages: 150 to 300 words. Written answers: one to three sentences, building to one paragraph. Extended writing: up to 300 words with a planning step."
+    }
+   ]
+  },
+  {
+   "name": "GCSE English Literature",
+   "years": [
+    10,
+    11
+   ],
+   "notes": "Build towards timed essays. Give planning time.",
+   "docs": [
+    {
+     "name": "GCSE Literature curriculum.pdf",
+     "text": "GCSE English Literature: what we teach\n\nYear 10, Term 1: An Inspector Calls\nResponsibility, class and generations. How Priestley presents Mr Birling, Sheila and the Inspector. Stage directions and dramatic irony.\n\nYear 10, Term 2: Power and conflict in Macbeth\nAmbition, kingship, guilt and the supernatural. How Macbeth and Lady Macbeth change. Soliloquy, imagery of blood and sleep.\nAssessment: one timed essay.\n\nYear 11, Term 1: Poetry anthology\nComparing how two poets present an idea.\n\nYear 11, Term 2: Revision\nTimed essays on every text. Unseen poetry."
+    }
+   ]
+  },
+  {
+   "name": "A-level Literature",
+   "years": [
+    12,
+    13
+   ],
+   "notes": "",
+   "docs": [
+    {
+     "name": "A-level Literature curriculum.pdf",
+     "text": "A-level English Literature: what we teach\n\nYear 12, Term 1: Frankenstein\nNarrative frames, isolation, ambition and the Gothic. Reading short pieces of criticism and arguing with them.\n\nYear 12, Term 2: Comparing poetry\nForm, voice and structure across a selection of poems.\n\nYear 13, Term 1: Coursework\nA comparative essay on two texts, with the student’s own question.\n\nYear 13, Term 2: Revision\nUnseen prose and full timed papers."
+    }
+   ]
+  }
+ ]
 }

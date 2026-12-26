@@ -29,7 +29,12 @@ It shows you how to set the app up and where everything is, in plain words.
 
 **Creating and marking work**
 - Writes worksheets, homework, essay questions, reading tasks, quizzes, practice papers and revision guides
-- Follows any curriculum document you drop in, and adds teacher notes and a marking rubric
+- Lets you add an **expert** for each year group, from Year 1 to Year 13, with its own curriculum PDFs. It reads them before it makes anything
+- Keeps years apart: Year 7 can't be given GCSE or A-level work by mistake, and you're warned if a finished piece doesn't suit the year
+- Recommends the right expert when an email asks for work and makes the year, student or topic clear
+- Lets you replace a document whenever the curriculum changes. The old one is forgotten straight away
+- Has one set of instructions that every expert follows, which you can read and change
+- Adds teacher notes and a marking rubric to every piece of work
 - Marks essays against your criteria, with a quotation and a reason for each mark, and feedback for the student
 - Marks each essay twice and tells you if the two marks are far apart
 - Follows essays your teachers have already marked, and learns from the marks you change
@@ -57,7 +62,7 @@ It shows you how to set the app up and where everything is, in plain words.
 - Works in the background and can start with your computer
 - Opens on your phone over the same Wi-Fi, and has its own back button when you add it to your home screen
 - Connects to Gmail, Google Classroom and Google Docs
-- Has light and dark mode, your own name at the top, and backups
+- Has three text sizes, light and dark mode, your own name at the top, and backups
 
 ## [View it before you download](https://harrisongreener.github.io/your-job-for-you/)
 
@@ -120,19 +125,7 @@ You'll see a made-up school with sample emails and work. Try anything you like: 
 
 The sample school is deleted as soon as you sign in. From then on you only see your own.
 
-### 4. Add your school
-
-1. In **Settings > Your school > Your files**, download the **Blank** students file.
-2. Fill it in with Excel or Google Sheets, and save it as **CSV**.
-3. Choose **Add files** and pick it.
-4. Do the same with **Staff** and **Timetable**, so it can arrange cover when a teacher is away.
-5. Add your handbook, policies and syllabus as Word, PDF or text files. The more you add, the better the drafts.
-6. Upload your timetable: open **Schedule**, choose **Upload your timetable (PDF)**, then **Upload a PDF or other file**. Check each line, choose how it repeats, then save. You can choose **Type it in** instead.
-7. In **Settings > How your emails end**, add your name, job title and anything else you want at the end of replies.
-
-**Tell it who's who.** In **Settings > Who's who**, type how teachers' and students' email addresses end, such as `school.edu` and `students.school.edu`. It then sorts every email by itself. Normal addresses, such as Gmail, count as parents, and other organisations go under Others. You can correct one person at any time.
-
-### 5. Link your email
+### 4. Connect your school email
 
 Email links to this app, not to ChatGPT. One sign-in covers Gmail, Google Classroom and Google Docs.
 
@@ -146,13 +139,26 @@ Email links to this app, not to ChatGPT. One sign-in covers Gmail, Google Classr
 
 **Then link it in the app.**
 
-1. Open **Settings** and find **Gmail, Google Classroom and Google Docs**.
+1. On the Home page, choose **Connect email**. This opens **Settings > Your school email**.
 2. Paste in the client ID and client secret, then choose **Connect Google**.
 3. Sign in and tick every box.
 
 Can't choose **Internal**? Choose **External** and add your own address under **Test users**. Google will then ask you to sign in again every 7 days.
 
 Don't want to link email? Skip this step and use **Paste an email** instead.
+
+### 5. Add your lists
+
+1. On the Home page, choose **Add lists**. This opens **Settings > Your lists**.
+2. Next to **Students**, choose **Get the blank list**. Fill it in with Excel or Google Sheets, and save it as **CSV**.
+3. Choose **Add list** next to **Students** and pick your file.
+4. Do the same with **Staff** and **Timetable**, so it can arrange cover when a teacher is away.
+5. Under **Handbook, policies and syllabus**, choose **Add files** and add yours as Word, PDF or text files. The more you add, the better the drafts.
+6. Upload your timetable: open **Schedule**, choose **Upload your timetable (PDF)**, then **Upload a PDF or other file**. Check each line, choose how it repeats, then save. You can choose **Type it in** instead.
+7. Add an expert for each year group: open **Create work > Experts**, choose **Add an expert**, tick the year, then add that year's curriculum PDFs.
+8. In **Settings > How your emails end**, add your name, job title and anything else you want at the end of replies.
+
+**Tell it who's who.** In **Settings > Who's who**, type how teachers' and students' email addresses end, such as `school.edu` and `students.school.edu`. It then sorts every email by itself. Normal addresses, such as Gmail, count as parents, and other organisations go under Others. You can correct one person at any time.
 
 ### 6. Put it on your phone
 

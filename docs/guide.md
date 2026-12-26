@@ -13,6 +13,8 @@ This guide helps you set up the app, then shows you where everything is. You don
 
 **Want to look first?** [Open the example](https://harrisongreener.github.io/your-job-for-you/). It has a made-up school, so you can press anything.
 
+**Text too small?** In the app, click **Settings** and choose **Large** or **Largest** under **Text size**.
+
 ## Before you start
 
 You need:
@@ -60,17 +62,29 @@ You'll see this page, with a made-up school. Look around as much as you like.
 
 The made-up school disappears and yours starts empty.
 
-### Step 4: Add your students
+### Step 4: Connect your school email
 
-1. Click **Settings**, then find **Your school** and open **Your files**.
-2. Next to **Students**, click **Blank** to download an empty table. Click **Example** if you'd like to see one filled in.
+**This step is harder, so ask your school's IT team for help.** Send them this link: [How to connect the email](https://github.com/HarrisonGreener/your-job-for-you#4-connect-your-school-email).
+
+They will give you two codes, called a **client ID** and a **client secret**. When you have them:
+
+1. On **Home**, click **Connect email**. This opens **Your school email** in Settings.
+2. Paste in both codes and click **Connect Google**.
+3. Sign in with your school account and tick every box.
+
+**You can skip this and come back later.** Click **Emails**, then **Paste an email**. Copy the reply into your own email when it's ready.
+
+### Step 5: Add your lists
+
+1. On **Home**, click **Add lists**. This opens **Your lists** in Settings.
+2. Next to **Students**, click **Get the blank list** to download an empty table. Click **See an example** to see one filled in.
 3. Open it in Excel or Google Sheets. Type one student on each row.
 4. Save it as a **CSV** file. In Excel, choose **File > Save As**, then pick **CSV** from the list of file types. In Google Sheets, choose **File > Download > Comma Separated Values**.
-5. Back in the app, click **Add files** and choose the file you saved.
+5. Back in the app, click **Add list** next to **Students** and choose the file you saved.
 
 Do the same for **Staff** and **Timetable** when you have time. Those let the app plan cover when a teacher is away. You can also add your handbook, policies and syllabus as Word or PDF files.
 
-### Step 5: Add your own details
+### Step 6: Add your own details
 
 1. **Your email ending.** In **Settings**, find **How your emails end**. Add your name and job title, and your school or phone number if you like. Click **Save ending**.
 2. **Who's who.** In **Settings**, find **Who's who**. Type the part after the @ in teachers' and students' email addresses, such as `school.edu`. The app then knows who is writing.
@@ -87,19 +101,26 @@ Do the same for **Staff** and **Timetable** when you have time. Those let the ap
 
 **To type it in yourself:** click **Type it in** instead. Fill in the day, times, class and room, and click **Add a line** for each lesson. Then do steps 5 and 6.
 
-### Step 6: Link your school email
+### Step 7: Add an expert for each year group
 
-**This step is harder, so ask your school's IT team for help.** Send them this link: [How to link email](https://github.com/HarrisonGreener/your-job-for-you#5-link-your-email).
+An **expert** makes worksheets, homework and quizzes for one year group. You give it that year's curriculum, and it reads it before it makes anything.
 
-They will give you two codes, called a **client ID** and a **client secret**. When you have them:
+1. Click **Create work**, then **Experts** at the top.
+2. Click **Add an expert**.
+3. Tick the year group. You can give it a name, such as **Year 7 English**.
+4. In the last box, add anything it should always do, such as "Always include a word bank". You can leave this empty.
+5. Click **Add expert**.
+6. Click **Add PDFs or other files** and choose that year's curriculum, schemes of work and good examples. You can choose several at once.
 
-1. In **Settings**, find **Gmail, Google Classroom and Google Docs**.
-2. Paste in both codes and click **Connect Google**.
-3. Sign in with your school account and tick every box.
+For Years 1 to 6, open **Primary years** first.
 
-**You can use the app without this.** Click **Emails**, then **Paste an email**. Copy the reply into your own email when it's ready.
+Do this again for each year group. Years 10 and 11 can share an expert, and so can Years 12 and 13.
 
-### Step 7: Put it on your phone
+**From an email:** when a teacher asks for work, click **Create it** on their email. If the class, student or topic makes it clear, the right expert is already chosen and it says why. You can change it.
+
+**When the curriculum changes,** open the expert and click **Replace** next to the old document. The old one is forgotten straight away. For a whole new curriculum, click **Forget everything and start again**, then add the new files.
+
+### Step 8: Put it on your phone
 
 1. Connect your phone to the same Wi-Fi as your computer.
 2. On the computer, find **Your phone** in **Settings** and click **Turn on phone access**. If Windows asks, click **Allow**.
@@ -165,7 +186,9 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 
 | I want to... | Do this |
 |---|---|
-| Make a worksheet | **Create work > New**. Say what you need and click **Write it** |
+| Make a worksheet | **Create work > New**. Choose the expert for that year, say what you need and click **Write it** |
+| Add or update a year group's curriculum | **Create work > Experts**, then open the expert |
+| Give every expert the same instructions | **Create work > Experts > Instructions every expert follows** |
 | Mark an essay | **Mark work > New**. Paste the essay or add the document, then click **Mark this** |
 | Download work or marking as a PDF | Open it under **Approved** and click **Download PDF** |
 | Change the font, size, spacing or colours of a PDF | **Settings > How PDFs look** |
@@ -181,6 +204,7 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 | Find an old email | **History**, then type in the search box |
 | Undo a reject | Click **Undo** in the message that appears straight away |
 | Change my name or job title on emails | **Settings > How your emails end** |
+| Make the text bigger | **Settings > Text size** |
 | Use dark mode | **Settings > Colours** |
 | Change what a helper is told to do | **Settings > Your agents** |
 | Stop everything for a while | **Settings > Pause all agents** |
@@ -200,6 +224,7 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 | Word | What it means |
 |---|---|
 | **Agent** | One of the 15 AI helpers. Each does one part of the job |
+| **Expert** | A helper that makes work for one year group, using the documents you gave it |
 | **Approve** | Say yes to a draft. For an email, this sends it |
 | **CSV** | A simple kind of spreadsheet file. Excel and Google Sheets can both make one |
 | **Rubric** | The list of what earns marks in a piece of work |

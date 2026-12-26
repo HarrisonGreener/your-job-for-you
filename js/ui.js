@@ -2,6 +2,7 @@ import { flush, routes, start } from './api.js';
 import { decode, DOCUMENTS, readDocument } from './documents.js';
 import { SIGN_OFFS } from './signature.js';
 import { calendar, isDay, MODES } from './calendar.js';
+import { MAX_TEXT, YEARS, yearIn } from './experts.js';
 import { REPEATS } from './schedule.js';
 import { lessonsOn } from './timetable.js';
 import { CHOICES, fontCss, makePdf, markSheet } from './pdf.js';
@@ -112,7 +113,7 @@ async function copy(box) { if (navigator.clipboard) return navigator.clipboard.w
 function todo(t, showAbout) {
   return h('div.todo', {}, h('label', {}, h('input', { type: 'checkbox', async onchange(e) { try { await api('todo', { id: t.id, done: e.target.checked }); toast('Done.'); } catch (x) { toast(x.message); } setTimeout(() => refresh(true), 350); } }),
     h('span', {}, t.text, showAbout && t.about && h('small', {}, t.about))),
-    t.button === 'create_work' && h('a.btn', { href: '#create', onclick: () => prefill = { topic: t.topic, notes: t.text } }, 'Create it'));
+    t.button === 'create_work' && h('a.btn', { href: '#create', onclick: () => prefill = { topic: t.topic, notes: t.text, expert: t.suggest?.expert ? String(t.suggest.expert) : undefined, year: t.suggest?.year, why: t.suggest?.expert ? t.suggest.why : '' } }, 'Create it'));
 }
 const todosFor = i => S.todos.filter(t => t.item === i.id);
 
@@ -135,7 +136,7 @@ function detail(i) {
   const note = h('input', { type: 'text', id: `n${i.id}`, placeholder: 'For example: make it shorter', value: e.note ?? '', oninput: x => e.note = x.target.value });
   const original = h('details', { open: ack || !phone.matches && (email || marking) }, h('summary', {}, email || ack ? 'Their message' : marking ? 'The student\u2019s work' : 'What this is based on'), h('div.text', { tabindex: 0 }, i.source));
   return h('article.item', {},
-    h('div.row.tags', {}, i.priority === 'urgent' && h('span.tag.red', {}, 'Urgent'), m.coursework && h('span.tag.gold', {}, 'Coursework'), h('span.tag', {}, m.category || agentName(i.agent))),
+    h('div.row.tags', {}, i.priority === 'urgent' && h('span.tag.red', {}, 'Urgent'), m.coursework && h('span.tag.gold', {}, 'Coursework'), h('span.tag', {}, m.expert ? `Made by ${m.expert.name}` : m.category || agentName(i.agent))),
     h('h2', {}, i.title), h('p.soft', {}, dates(i.summary)), mover(i),
     i.status === 'failed' && h('ul.warn.red', {}, h('li', {}, i.result)),
     m.warnings?.length > 0 && h('ul.warn' + (i.priority === 'urgent' && ack ? '.red' : ''), {}, m.warnings.map(w => h('li', {}, w))),
@@ -312,8 +313,51 @@ const val = id => $('#f-' + id)?.value ?? '';
 const FORMS = {
   email: () => ({ title: 'Paste an email', button: 'Draft a reply', fields: [field('from', 'Who is it from?', { options: [{ value: 'parent', label: 'A parent' }, { value: 'student', label: 'A student' }, { value: 'staff', label: 'A colleague' }, { value: 'other', label: 'Someone else' }] }), field('from_name', 'Their name'), field('from_email', 'Their email address', { type: 'email' }), field('subject', 'Subject', { wide: true }), field('text', 'Email', { area: true, wide: true })], data: () => ({ from: val('from'), from_name: val('from_name'), from_email: val('from_email'), subject: val('subject'), text: val('text') }) }),
   work: () => ({ title: 'Paste a piece of work', button: 'Mark this', fields: [field('student', 'Student'), field('class', 'Class'), field('course', 'Mark against', { options: courses }), field('piece', 'Task or question', { wide: true, hint: 'Leave empty if the work has its own rubric' }), field('text', 'Student\u2019s work', { area: true, wide: true }), h('label.check.wide-field', {}, h('input', { type: 'checkbox', id: 'f-coursework' }), 'This is coursework that counts towards the final grade')], data: () => ({ student: val('student'), class: val('class'), course: val('course'), rubric: /^r\d+$/.test(val('course')) ? Number(val('course').slice(1)) : undefined, piece: val('piece'), text: val('text'), coursework: $('#f-coursework').checked }) }),
-  request: () => ({ title: 'What do you need?', button: 'Write it', fields: [field('type', 'Type', { options: ['Worksheet', 'Homework', 'Essay questions', 'Reading task', 'Quiz', 'Practice paper', 'Revision guide'] }), field('course', 'Year and course', { hint: 'Year 10 GCSE English Literature' }), field('topic', 'Topic or text', { wide: true, hint: 'Power and conflict in Macbeth', value: prefill?.topic }), field('curriculum', 'Curriculum to follow (optional)', { area: true, wide: true, hint: 'Paste the part of the syllabus this should cover, or add the document' }), field('notes', 'Anything else (optional)', { area: true, wide: true, hint: 'Length, ability range, skills to practise, or an example to follow', value: prefill?.notes })], data: () => ({ type: val('type'), course: val('course'), topic: val('topic'), curriculum: val('curriculum'), notes: val('notes') }) }),
+  request: () => ({ title: 'What do you need?', button: 'Write it', fields: [maker(), field('type', 'Type', { options: ['Worksheet', 'Homework', 'Essay questions', 'Reading task', 'Quiz', 'Practice paper', 'Revision guide'] }), field('topic', 'Topic or text', { wide: true, hint: 'Power and conflict in Macbeth', value: prefill?.topic }), h('details.more.wide-field', { open: !!prefill?.notes }, h('summary', {}, 'More options'), h('div.form', {}, field('course', 'Course (optional)', { hint: 'GCSE English Literature' }), field('curriculum', 'Extra curriculum for this piece only (optional)', { area: true, wide: true, hint: 'Paste the part of the syllabus this should cover, or add the document' }), field('notes', 'Anything else (optional)', { area: true, wide: true, hint: 'Length, ability range, skills to practise, or an example to follow', value: prefill?.notes })))], data: () => { if (S.experts.length && !val('maker')) throw new Error('Choose who should make it.'); return { type: val('type'), expert: val('maker') === 'none' ? '' : val('maker'), year: val('year'), course: val('course'), topic: val('topic'), curriculum: val('curriculum'), notes: val('notes') }; } }),
 };
+let chosen = {}; // kept when the page redraws
+/** Which expert to use, and the year. Only the years that expert knows are offered. */
+function maker() {
+  if (prefill) chosen = { who: prefill.expert, why: prefill.why, year: prefill.year ?? yearIn(`${prefill.topic ?? ''} ${prefill.notes ?? ''}`) };
+  const guess = chosen.year, all = S.experts, first = all.find(x => String(x.id) === chosen.who) ?? (chosen.who ? null : guess ? all.find(x => x.years.includes(guess)) : all.length === 1 && all[0]), note = h('p.small.soft', { role: 'status' });
+  const keep = () => { chosen = { why: chosen.who === who.value ? chosen.why : '', who: who.value, year: Number(year.value) || null }; };
+  const year = h('select', { id: 'f-year', onchange: () => keep() }), who = h('select', { id: 'f-maker', onchange: () => { fit(); keep(); } }, h('option', { value: '', disabled: all.length > 0, selected: !first }, all.length ? 'Choose an expert' : 'General (reads no year group documents)'), all.map(x => h('option', { value: x.id, selected: x === first }, x.name)), all.length > 0 && h('option', { value: 'none', selected: chosen.who === 'none' }, 'General (reads no year group documents)'));
+  const fit = want => {
+    const x = all.find(e => String(e.id) === who.value), years = x?.years ?? YEARS, now = Number(want ?? year.value);
+    year.replaceChildren(...(years.length > 1 ? [h('option', { value: '' }, 'Choose a year')] : []), ...years.map(y => h('option', { value: y, selected: y === now }, `Year ${y}`)));
+    note.replaceChildren(...(x && chosen.why && String(x.id) === chosen.who ? [h('strong', {}, `Recommended because ${chosen.why}. `)] : []), ...(x ? [x.docs.length ? `Reads ${plural(x.docs.length, 'document')} before it writes. Only makes work for Year ${x.years.join(' and ')}.` : h('a', { href: '#create/experts/' + x.id }, `${x.name} has nothing to read yet. Add its documents`)] : [h('a', { href: '#create/experts' }, all.length ? 'See or add experts' : 'Add an expert for a year group'), ' so that work follows your own curriculum.']));
+  };
+  fit(guess); return h('div.maker.wide-field', {}, h('div', {}, h('label', { for: 'f-maker' }, 'Who should make it?'), who), h('div', {}, h('label', { for: 'f-year' }, 'Year group'), year), note);
+}
+/** The page for adding experts and giving them documents to read. */
+function workAgents(arg) {
+  const x = S.experts.find(e => String(e.id) === arg), fresh = arg === 'new', base = '#create/experts';
+  if (!x && !fresh) return [h('div.row.block', {}, h('p.grow.soft', {}, 'Make one for each year group or course. Give it the PDFs that year works from, and it reads them before it makes anything.'), h('a.btn.main', { href: base + '/new' }, 'Add an expert')),
+    S.experts.length ? h('div.agents', {}, S.experts.map(e => h('a.agent', { href: `${base}/${e.id}` }, h('div.row', {}, h('h3.grow', {}, e.name), !e.docs.length && h('span.tag.gold', {}, 'Nothing to read')), h('p', {}, `Year ${e.years.join(' and ')}. ${plural(e.docs.length, 'document')}.`)))) : h('p.card', {}, 'No experts yet. Add one for the first year group you teach.'),
+    h('details.card.block', { ontoggle: e => { rulesOpen = e.target.open; if (rulesOpen && ins.id !== 'resources') loadIns('resources').then(render); }, open: rulesOpen }, h('summary', {}, 'Instructions every expert follows'), h('p.soft', {}, 'These apply to all of them. The documents and notes you add are used as background for each piece of work.'), editor('resources'))];
+  const boxes = YEARS.map(y => h('label.check', {}, h('input', { type: 'checkbox', value: y, checked: !!x?.years.includes(y) }), `Year ${y}`));
+  const save = act(x ? 'Save' : 'Add expert', 'Saving', async () => { const r = await api('expert/save', { id: x?.id, name: val('exname'), years: boxes.map(b => b.querySelector('input')).filter(b => b.checked).map(b => Number(b.value)), notes: val('exnotes') }); if (!x) swap(`create/experts/${r.id}`); return r; }, x ? '' : 'main');
+  const read = async (fs, old) => { if (!fs.length) return; const files = [], bad = []; docBusy = fs.length === 1 ? fs[0].name : plural(fs.length, 'document'); render(); try { for (const f of fs) try { files.push({ name: f.name, ...await readDocument(f, { max: MAX_TEXT }) }); } catch (e) { bad.push(e.message); } const r = files.length ? await api('expert/docs', { id: x.id, files, old }) : null; toast([r?.message, ...bad].filter(Boolean).join(' ')); } finally { docBusy = null; render(); } };
+  return [h('p.block', {}, h('a', { href: base }, 'All experts')), h('h2', {}, x?.name ?? 'New expert'),
+    x && h('div.card.block.drop', { ondragover: e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); }, ondrop: async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); await read([...e.dataTransfer.files]); refresh(true); } }, h('h3', {}, 'What it reads'), h('p.soft', {}, 'Add the curriculum, schemes of work, book lists and good examples for this year. PDF, Word, PowerPoint and text files all work.'),
+      x.docs.length > 0 && h('div.lines', {}, x.docs.map(d => h('div.row', {}, h('div.grow', {}, h('strong', {}, d.name), h('p.small.soft', {}, d.cut ? 'Very long, so only the first part was kept. Split it into smaller files to keep it all.' : `About ${plural(Math.max(1, Math.round(d.size / 2500)), 'page')} of text. Added ${when(d.added)}.`)), choose('Replace', { accept: DOCUMENTS, use: fs => read(fs, d.id) }), act('Remove', 'Removing', () => api('expert/undoc', { id: x.id, doc: d.id }))))),
+      docBusy ? h('p', { role: 'status' }, `Reading ${docBusy}...`) : h('div.row.block', {}, choose('Add PDFs or other files', { accept: DOCUMENTS, multiple: true, main: !x.docs.length, use: read }), x.docs.length > 0 && h('a.btn.main', { href: '#create', onclick: () => prefill = { expert: String(x.id) } }, 'Make work with it'))),
+    x?.docs.length > 0 && h('div.card.block', {}, h('h3', {}, 'When the curriculum changes'), h('p.soft', {}, 'Choose Replace next to a document to swap in the new one. The old one is forgotten straight away. For a whole new curriculum, start again and add the new files. Work you\u2019ve already approved isn\u2019t changed.'), act('Forget everything and start again', 'Forgetting', async () => confirm(`Remove everything ${x.name} has read, and what it learned from your changes?`) ? api('expert/fresh', { id: x.id }) : null)),
+    h('div.card.block', {}, h('h3', {}, x ? 'About this expert' : 'Who is it for?'), h('fieldset.years', {}, h('legend', {}, 'Year groups'), boxes.slice(6)), h('details.more', { open: !!x?.years.some(y => y < 7) }, h('summary', {}, 'Primary years (1 to 6)'), h('fieldset.years', { 'aria-label': 'Primary years' }, boxes.slice(0, 6))), h('div.form', {}, field('exname', 'Name (optional)', { value: x?.name, max: 60, hint: 'Year 7 English', wide: true }), field('exnotes', 'Anything it should always do (optional)', { area: true, wide: true, value: x?.notes, hint: 'Mixed ability. Always include a word bank and one stretch question.' })), save),
+    x && h('p.block', {}, act('Delete this expert', 'Deleting', async () => { if (!confirm(`Delete ${x.name} and its documents from the app?`)) return null; swap('create/experts'); return api('expert/remove', { id: x.id }); }, 'plain'))];
+}
+let docBusy = null, rulesOpen = false;
+const MAIN = ['students', 'staff', 'timetable'];
+/** Leaves the made-up school and opens the part of Settings that was asked for. */
+const mine = (part, label) => act(label, 'Opening', () => { history.replaceState(history.state, '', '#settings/' + part); return api('school', { mode: 'real' }); }, 'main');
+/** `as` says which list a file is, whatever it's called. */
+async function addFiles(fs, as) {
+  const said = [];
+  for (const f of fs) try { const doc = /\.(docx|pdf|pptx)$/i.test(f.name); if (as && !/\.csv$/i.test(f.name)) throw new Error(`${f.name}: save it as CSV first. In Excel, choose File, Save As, then CSV.`); said.push(...(await api('files/add', { files: [{ name: as ? as + '.csv' : doc ? f.name.replace(/\.\w+$/, '.txt') : f.name, text: doc ? (await readDocument(f)).text : decode(await f.arrayBuffer()) }] })).map(x => x.text)); } catch (e) { said.push(e.message); }
+  toast(said.join(' '));
+}
+const sheet = f => h('div', {}, h('strong', {}, f.name.replace(/^./, x => x.toUpperCase())), f.rows != null && h('span.tag', {}, plural(f.rows, 'row')), h('p.small.soft', {}, f.about),
+  h('div.row.links', {}, choose(f.rows != null ? 'Replace list' : 'Add list', { accept: '.csv', main: f.name === 'students' && f.rows == null, use: fs => addFiles(fs, f.name) }), get(f.name, 'blank', 'Get the blank list'), get(f.name, 'example', 'See an example'), f.rows != null && get(f.name, 'mine', 'Download yours')));
 /** Who is away, and a way to add a lesson by hand. Shown above the cover lessons. */
 function whosAway() {
   const day = d => new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }), f = (n, t, o) => field(n, t, o);
@@ -354,8 +398,9 @@ function part(k, arg) {
 }
 function area(k, arg, sub) {
   const a = AREAS[k], on = part(k, arg), agent = S.agents.find(x => x.id === on), count = x => queue(i => i.agent === x).length;
-  const tab = (id, t, n) => h('a' + (id === on ? '.on' : ''), { href: id === 'new' ? '#' + k : `#${k}/${id}`, 'aria-current': id === on && 'true' }, t, n > 0 && h('b', {}, String(n)));
-  const tabs = (a.make || a.agents.length > 1) && h('div.tabs', { role: 'group', 'aria-label': a.name }, a.make && tab('new', a.ask), a.agents.map((x, n) => tab(x, a.tabs[n], count(x))));
+  const tab = (id, t, n) => h('a' + (id === on && arg !== 'experts' ? '.on' : ''), { href: id === 'new' ? '#' + k : `#${k}/${id}`, 'aria-current': id === on && arg !== 'experts' && 'true' }, t, n > 0 && h('b', {}, String(n)));
+  const tabs = (a.make || a.agents.length > 1) && h('div.tabs', { role: 'group', 'aria-label': a.name }, a.make && tab('new', a.ask), a.agents.map((x, n) => tab(x, a.tabs[n], count(x))), k === 'create' && h('a' + (arg === 'experts' ? '.on' : ''), { href: '#create/experts', 'aria-current': arg === 'experts' && 'true' }, 'Experts'));
+  if (k === 'create' && arg === 'experts') return [h('h1', {}, a.name), h('p.soft', {}, 'Each year group has its own expert, so nobody gets work meant for another year.'), tabs, ...workAgents(sub)];
   if (on === 'new') return VIEWS.agents(a.make, { title: a.name, intro: a.intro, tabs });
   return inbox(i => i.agent === on, arg, sub, { title: a.name, extra: k === 'cover' ? whosAway() : on === 'marking' ? marker() : on === 'briefing' && nextMeeting(), back: `#${k}/${on}`, tabs, intro: [agent.does, ' ', h('a', { href: '#agents/' + on }, 'Change how this works')], empty: agent.blocked || 'Nothing waiting for you here.',
     button: on !== a.make && act('Run now', 'Working on it', () => api('run', { agent: on })) });
@@ -430,6 +475,7 @@ const VIEWS = {
     const g = S.google, now = document.documentElement.dataset.theme ?? 'auto';
     return [h('h1', {}, 'Settings'),
       h('h2', {}, 'Look'),
+      h('div.card', {}, h('h3', { id: 'size' }, 'Text size'), h('div.pick', { role: 'radiogroup', 'aria-labelledby': 'size' }, [['normal', 'Normal'], ['large', 'Large'], ['largest', 'Largest']].map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'size', value: v, checked: (document.documentElement.dataset.size ?? 'normal') === v, onchange() { if (v === 'normal') { localStorage.removeItem('your-job-size'); delete document.documentElement.dataset.size; } else { localStorage.setItem('your-job-size', v); document.documentElement.dataset.size = v; } } }), h('span', {}, t))))),
       h('div.card', {}, h('h3', { id: 'theme' }, 'Colours'), h('div.pick', { role: 'radiogroup', 'aria-labelledby': 'theme' }, [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'theme', value: v, checked: now === v, onchange() {
         if (v === 'auto') { localStorage.removeItem('your-job-theme'); delete document.documentElement.dataset.theme; } else { localStorage.setItem('your-job-theme', v); document.documentElement.dataset.theme = v; }
       } }), h('span', {}, t))))),
@@ -442,23 +488,22 @@ const VIEWS = {
           !onPhone && h('div.row', {}, h('a.btn', { href: 'check.html', target: '_blank' }, 'Test how good it is'), act('Sign out', 'Signing out', () => api('ai/stop')))]
         : [h('p', {}, 'Use the ChatGPT plan you already have. It works with Go, Plus, Pro and Business, and there is no extra charge from this app.'), onPhone ? h('p.soft', {}, COMPUTER) : h('p.small.soft', {}, 'You sign in on ChatGPT\u2019s own page. The app can\u2019t see your password or your chats.'),
           !onPhone && h('div.row', {}, chatgpt(), S.account.email && chatgpt('Use a different account', true))]),
-      h('div.card', {}, h('h3', {}, 'Your school'), S.mode === 'sample'
-        ? [h('p', {}, 'You are using a made-up school. Switch when you are ready to add your own students and emails. You can come back to it.'), act('Set up my school', 'Opening', () => api('school', { mode: 'real' }), 'main')]
-        : [h('p', {}, S.students ? `Your files have ${plural(S.students, 'student')}.` : 'Add your student list first. Everything else can wait.'),
-          h('div.row', {}, choose('Add files', { accept: DOCUMENTS, multiple: true, async use(fs) { const said = []; for (const f of fs) try { const doc = /\.(docx|pdf|pptx)$/i.test(f.name); said.push(...(await api('files/add', { files: [{ name: doc ? f.name.replace(/\.\w+$/, '.txt') : f.name, text: doc ? (await readDocument(f)).text : decode(await f.arrayBuffer()) }] })).map(x => x.text)); } catch (e) { said.push(e.message); } toast(said.join(' ')); } }), act('Back to the made-up school', 'Opening', () => api('school', { mode: 'sample' }))),
-          h('details', { open: !S.students }, h('summary', {}, 'Your files'), h('p.small.soft', {}, 'Download a blank file, fill it in with Google Sheets or Excel, save it as CSV, then choose Add files.'),
-            h('div.lines', {}, F.sheets.map(f => h('div', {}, h('strong', {}, f.name.replace(/^./, x => x.toUpperCase())), f.rows != null && h('span.tag', {}, plural(f.rows, 'row')), h('p.small.soft', {}, f.about),
-              h('div.row.links', {}, f.rows != null && get(f.name, 'mine', 'Download yours'), get(f.name, 'blank', 'Blank'), get(f.name, 'example', 'Example')))),
-              h('div', {}, h('strong', {}, 'Handbook, policies and syllabus'), h('p.small.soft', {}, 'Add these as Word, PDF or text files. Agents quote from them. A file called voice.txt says how you like emails to sound.'),
-                F.texts.map(x => h('div.row', {}, h('span.grow', {}, x.name), act('Remove', 'Removing', () => api('files/remove', { key: x.key }))))))) ]),
-      h('div.card', {}, h('h3', {}, 'Gmail, Google Classroom and Google Docs'), S.mode === 'sample' ? h('p', {}, 'Set up your school first. Google stays off while you use the made-up school.')
+      h('div.card', { id: 'email' }, h('h3', {}, 'Your school email'), S.mode === 'sample' ? [h('p', {}, 'Links Gmail, Google Classroom and Google Docs. It stays off while you\u2019re looking at the made-up school.'), !onPhone && mine('email', 'Connect my school email')]
         : g.linked ? [h('p', {}, 'Connected. New emails and handed-in work are collected every 10 minutes while the app is running.'), h('div.row', {}, act('Check Google now', 'Checking', () => api('check')), !onPhone && act('Disconnect', 'Disconnecting', () => api('google/stop')))]
         : onPhone ? h('p', {}, COMPUTER)
-        : g.ready ? [h('p', {}, 'Sign in once to link all three.'), act('Connect Google', 'Opening Google', () => api('google/start'), 'main')]
-        : [h('p', {}, 'One sign-in links all three.'), h('details', {}, h('summary', {}, 'How to get a client ID (once, about 10 minutes)'), googleSteps()),
+        : g.ready ? [h('p', {}, 'Sign in once to link Gmail, Google Classroom and Google Docs.'), act('Connect Google', 'Opening Google', () => api('google/start'), 'main')]
+        : [h('p', {}, 'One sign-in links Gmail, Google Classroom and Google Docs. Your school\u2019s IT team may need to do the first part. You can skip this and paste emails in instead.'), h('details', {}, h('summary', {}, 'How to get a client ID (once, about 10 minutes)'), googleSteps()),
           h('div.form', {}, field('gid', 'Client ID'), field('gsecret', 'Client secret', { type: 'password' })), act('Connect Google', 'Opening Google', () => api('google/client', { id: val('gid').trim(), secret: val('gsecret').trim() }), 'main')]),
+      h('div.card', { id: 'lists' }, h('h3', {}, 'Your lists'), S.mode === 'sample'
+        ? [h('p', {}, 'Your students, staff and timetable. You\u2019re looking at a made-up school, so switch to your own to add them. You can come back.'), mine('lists', 'Add my lists')]
+        : [h('p', {}, S.students ? `You\u2019ve added ${plural(S.students, 'student')}.` : 'Add your students first. Everything else can wait.'), h('p.small.soft', {}, 'Get the blank list, fill it in with Google Sheets or Excel, save it as CSV, then choose Add list.'),
+          h('div.lines', {}, F.sheets.filter(f => MAIN.includes(f.name)).map(sheet)),
+          h('details', {}, h('summary', {}, 'More lists'), h('div.lines', {}, F.sheets.filter(f => !MAIN.includes(f.name)).map(sheet))),
+          h('h4', {}, 'Handbook, policies and syllabus'), h('p.small.soft', {}, 'Add these as Word, PDF or text files. Agents quote from them. A file called voice.txt says how you like emails to sound.'),
+          F.texts.map(x => h('div.row', {}, h('span.grow', {}, x.name), act('Remove', 'Removing', () => api('files/remove', { key: x.key })))),
+          h('div.row.block', {}, choose('Add files', { accept: DOCUMENTS, multiple: true, use: fs => addFiles(fs) }), act('Back to the made-up school', 'Opening', () => api('school', { mode: 'sample' })))]),
       h('h2', {}, 'Who\u2019s who'),
-      h('div.card', {}, h('h3', {}, 'Teachers, students and parents'), h('p', {}, 'Type how your school\u2019s email addresses end. That\u2019s all it needs to sort your emails. Normal addresses, such as Gmail, count as parents, and other organisations go under Others.'),
+      h('div.card', { id: 'who' }, h('h3', {}, 'Teachers, students and parents'), h('p', {}, 'Type how your school\u2019s email addresses end. That\u2019s all it needs to sort your emails. Normal addresses, such as Gmail, count as parents, and other organisations go under Others.'),
         h('div.form', {}, field('endstaff', 'Teachers\u2019 emails end in', { hint: 'school.edu', value: S.endings.staff }), field('endstudent', 'Students\u2019 emails end in', { hint: 'students.school.edu', value: S.endings.student })),
         h('p.small.soft', {}, 'If both end the same way, type it in both boxes. Addresses with a number are then treated as students, and ones with a name as teachers.'),
         act('Save', 'Saving', () => api('endings', { staff: val('endstaff'), student: val('endstudent') }), 'main'),
@@ -541,12 +586,12 @@ function setup() {
   if (S.account.preview) return null; // the note at the top already has the download link
   const real = S.mode === 'real', steps = [
     ['Sign in with ChatGPT', 'Uses the plan you already have.', S.ai, () => chatgpt()],
-    ['Add your school', 'Your student list first. Everything else can wait.', real && S.students > 0, () => real ? h('a.btn', { href: '#settings' }, 'Add files') : act('Set up my school', 'Opening', () => api('school', { mode: 'real' }))],
-    ['Say how your school\u2019s emails end', 'So it can tell teachers, students and parents apart.', !!(S.endings.staff || S.endings.student), () => real && h('a.btn', { href: '#settings' }, 'Add endings')],
-    ['Link your email', 'Gmail, Classroom and Docs. Or skip this and paste emails in.', S.google.linked, () => real && h('a.btn', { href: '#settings' }, 'Link Google')],
+    ['Connect your school email', 'Links Gmail, Classroom and Docs. Or skip this and paste emails in.', S.google.linked, () => real ? h('a.btn', { href: '#settings/email' }, 'Connect email') : mine('email', 'Connect email')],
+    ['Add your lists', 'Students first, then staff and their timetable.', real && S.students > 0, () => real ? h('a.btn', { href: '#settings/lists' }, 'Add lists') : mine('lists', 'Add lists')],
+    ['Say who\u2019s who', 'Type how your school\u2019s emails end, so it can tell teachers, students and parents apart.', !!(S.endings.staff || S.endings.student), () => real && h('a.btn', { href: '#settings/who' }, 'Add endings')],
   ];
   if (steps.every(s => s[2])) return;
-  return h('section.card.setup', {}, h('h3', {}, real ? 'Finish setting up' : 'Make it yours'), h('p.soft', {}, real ? 'Your own work appears as you finish these steps.' : 'Look around first if you like. The sample data is deleted when you sign in or set up your own school, and yours fills up as you follow these steps.', onPhone && ` ${COMPUTER}`),
+  return h('section.card.setup', {}, h('h3', {}, real ? 'Finish setting up' : 'Make it yours'), h('p.soft', {}, real ? 'Your own work appears as you finish these steps.' : 'Look around first if you like. The sample data is deleted when you sign in or connect your own school, and yours fills up as you follow these steps.', onPhone && ` ${COMPUTER}`),
     h('ol', {}, steps.map(([t, about, done, button], n) => h('li' + (done ? '.done' : ''), {}, h('b', { 'aria-hidden': 'true' }, done ? '\u2713' : String(n + 1)), h('div.grow', {}, h('strong', {}, t), h('p.small.soft', {}, done ? 'Done' : about)), !done && !onPhone && button()))));
 }
 const GUIDE = 'https://github.com/HarrisonGreener/your-job-for-you#set-it-up';
@@ -580,7 +625,9 @@ async function go(e) {
   prefill = null; // used once
   if (e) $('main').focus({ preventScroll: true });
 }
-addEventListener('hashchange', async () => { await go(); if (view()[1] === 'pdf') $('#pdf')?.scrollIntoView(); if (view()[1] === 'ending') $('#ending')?.scrollIntoView(); if (view()[1] === 'timetable') $('#timetable')?.scrollIntoView(); }); phone.addEventListener('change', () => S && render());
+/** Opens Settings or the timetable at the part a link asked for. */
+const toPlace = () => { const [v, part] = view(); if (part && (v === 'settings' || part === 'timetable')) document.getElementById(part)?.scrollIntoView(); };
+addEventListener('hashchange', async () => { await go(); toPlace(); }); phone.addEventListener('change', () => S && render());
 
 const COMPUTER = 'Do this on your computer.';
 const claim = () => hold({
@@ -603,7 +650,7 @@ const stop = (title, text, button = 'Try again') => $('main').replaceChildren(h(
 try {
   await claim();
  await start({ failed: () => leaving || toast('Your latest change could not be saved. This computer may be out of space.') });
- await go();
+ await go(); toPlace();
  const problem = S.account.problem || S.account.google.problem; if (problem) toast(problem);
  if (S.account.google.fresh && S.mode === 'real') api('google/ready').then(r => { toast(r.message); return refresh(true); }).catch(e => toast(e.message));
  if (S.account.fresh) { const r = await api('ai/ready'); if (r.reload) { leaving = true; welcome(r); await new Promise(() => {}); } if (r.first) welcome(); }

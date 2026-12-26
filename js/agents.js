@@ -3,6 +3,7 @@ import { config, daysUntil, schoolNow } from './config.js';
 import { matchRubric, matchTaskRubric } from './school.js';
 import { whoIs } from './people.js';
 import { corrections, examplesFor } from './learn.js';
+import { getExpert, levelOf, levelWarnings, reading, yearIn } from './experts.js';
 import { agenda, readEvents } from './schedule.js';
 import { awayNow, lessonKey, lessons, readAbsence } from './absence.js';
 
@@ -44,6 +45,20 @@ const tidyRubric = (rubric = []) => rubric.map((c, i, all) => ({
   code: c.code && all.findIndex(x => x.code === c.code) === i ? c.code : `R${i + 1}`,
 }));
 
+/** Shown in the made-up school when someone asks for work, so they can see each step. ChatGPT writes the real thing. */
+function exampleWork(q, year, x, read) {
+  const old = year >= 12, exam = year >= 10 && !old, topic = q.topic, key = topic.toLowerCase().match(/[a-z]{5,}/g) ?? [];
+  const from = read?.docs.map(d => ({ name: d.name, text: d.text.split(/\n\n+/).find(p => key.some(k => p.toLowerCase().includes(k))) })).find(d => d.text);
+  const tasks = old ? ['Write one sentence that sums up your view.', 'Choose two short passages that support it and one that challenges it.', 'Explain how form or structure shapes the reader\u2019s response in one of them.', 'Write a paragraph that argues with a different reading.']
+    : exam ? ['List three things you already know.', 'Find two short quotations that would help you answer a question on this.', 'Choose one word from a quotation. What does it suggest, and why might the writer have chosen it?', 'Plan an essay in five minutes, then write the first paragraph.']
+    : ['Talk to a partner. What do you already know?', 'Find or think of one good example. Write it down.', 'Finish this sentence: "This makes me picture... because..."', 'Write three sentences of your own. Use one word from the word bank.'];
+  return {
+    summary: x ? `An example made by ${x.name} for Year ${year}.${from ? ` It used "${from.name}".` : ''}` : `An example for Year ${year}.`,
+    document: `${topic}\nYear ${year} ${q.type.toLowerCase()}\n\nName:                         Date:\n\n${tasks.map((t, n) => `${n + 1}. ${t} (${n === 3 ? 4 : 2} marks)`).join('\n\n')}`,
+    teacher_notes: `This is an example, so you can see how it works. ChatGPT writes the real one once you sign in.${from ? `\n\nWhat the expert found in "${from.name}"\n${from.text}` : ''}${x?.notes ? `\n\nWhat you told it to always do\n${x.notes}` : ''}`,
+    checks: [], rubric: [{ code: 'R1', name: 'Finding and choosing', max: 4, bands: '3-4: chooses well and says why. 1-2: makes a simple choice.' }, { code: 'R2', name: 'Explaining and writing', max: 6, bands: '5-6: clear and developed. 3-4: clear in places. 1-2: a simple attempt.' }],
+  };
+}
 export const agents = [
   {
     id: 'inbox', name: 'Emails', kind: 'input', input: 'email', every: 'poll', personal: true, draftField: 'reply', factual: true,
@@ -148,14 +163,17 @@ export const agents = [
     schema: obj({ summary: S, document: S, teacher_notes: S, checks: list(S),
       rubric: list(obj({ code: S, name: S, max: { type: 'integer' }, bands: S })) }),
     collect: s => listInputs('request').map(q => {
-      const words = `${q.topic} ${q.course}`.toLowerCase();
-      const units = s.curriculum.filter(u => words.includes(u.unit.toLowerCase()) || words.includes(u.text.toLowerCase()) || q.course.includes(u.year));
+      const words = `${q.topic} ${q.course}`.toLowerCase(), x = getExpert(q.expert), year = q.year ?? yearIn(q.course), read = x?.docs.length ? reading(x, q.topic) : null;
+      const units = s.curriculum.filter(u => (!year || !yearIn(u.year) || yearIn(u.year) === year) && (words.includes(u.unit.toLowerCase()) || words.includes(u.text.toLowerCase()) || q.course.includes(u.year)));
       const rubric = matchRubric(s.rubrics, q.course);
       return {
-        key: `request:${q.id}`, title: `${q.type}: ${q.topic}`, text: '', sample: q.sample,
-        facts: `${q.type} for ${q.course}\nTopic: ${q.topic}\n${q.notes || ''}${q.curriculum ? `\n\nCurriculum you gave\n${q.curriculum}` : ''}`,
+        key: `request:${q.id}`, title: `${q.type}: ${q.topic}`, text: '', sample: q.sample ?? exampleWork(q, year, x, read), year, expert: x && { id: x.id, name: x.name },
+        like: i => (i?.meta.expert?.id ?? null) === (x?.id ?? null) && (i?.id ?? 0) > (x?.since ?? -1),
+        gaps: q.sample || q.curriculum ? [] : x ? !read ? [`${x.name} has no documents yet, so this wasn\u2019t based on your curriculum.`] : read.found ? [] : [`None of ${x.name}\u2019s documents mention \u201c${q.topic}\u201d. Check that it belongs in this year\u2019s curriculum.`] : year && !units.length ? [`No expert was chosen and your files have no unit for this, so it wasn\u2019t based on your Year ${year} curriculum.`] : [],
+        facts: `${q.type} for ${q.course}${x ? `\nMade by ${x.name}` : ''}\nTopic: ${q.topic}\n${q.notes || ''}${q.curriculum ? `\n\nCurriculum you gave\n${q.curriculum}` : ''}`,
         payload: {
-          request: { type: q.type, course: q.course, topic: q.topic, notes: q.notes },
+          request: { type: q.type, course: q.course, ...(year && { year: `Year ${year}`, level: levelOf(year) }), topic: q.topic, notes: q.notes },
+          ...(x?.notes && { about_this_year_group: x.notes }), ...Object.fromEntries((read?.docs ?? []).map(d => [`Curriculum document: ${d.name}`, d.text])),
           ...(q.curriculum && { curriculum_supplied: q.curriculum }), ...(units.length && { curriculum_plan: units }),
           ...(rubric && { marking_criteria: { criteria: rubric.criteria, guidance: rubric.guidance } }),
         },
@@ -164,8 +182,8 @@ export const agents = [
     toItem: (out, job) => ({
       action: 'save_doc', priority: 'normal', title: job.title, summary: out.summary, draft: out.document, source: job.facts,
       meta: {
-        teacher_notes: out.teacher_notes, course: job.payload.request.course, rubric: tidyRubric(out.rubric),
-        warnings: [...out.checks, ...(out.rubric?.length ? [] : ['No rubric was written. Ask for a rewrite before using this for marking.'])],
+        teacher_notes: out.teacher_notes, course: job.payload.request.course, ...(job.expert && { expert: job.expert }), rubric: tidyRubric(out.rubric),
+        warnings: [...job.gaps, ...levelWarnings(job.year, [out.document, out.teacher_notes, ...(out.rubric ?? []).map(c => `${c.code} ${c.name} ${c.bands}`)].join('\n')), ...out.checks, ...(out.rubric?.length ? [] : ['No rubric was written. Ask for a rewrite before using this for marking.'])],
       },
     }),
     demo: job => job.sample,

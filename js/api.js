@@ -1,3 +1,4 @@
+import { addDocs, getExpert, levelOf, listExperts, removeDoc, recommend, removeExpert, saveExpert, startAgain, wrongLevel, YEARS } from './experts.js';
 import { checkSignIn } from './ai.js';
 import { config, daysUntil, device, schoolNow, useDevice, VERSION } from './config.js';
 import { addInput, addTodo, agentRow, D, flush, getItem, listInputs, listItems, listLog, log, openDb, openTodos, removeInputs, saveDevice, setAgent, setFiles, setSetting, setting, taskRubrics, tickTodo, updateItem } from './db.js';
@@ -28,6 +29,8 @@ export async function start({ memory = false, saved, failed } = {}) {
   await openDb(memory ? null : await store.read(config.mode), { persist: !memory, failed });
   loadSamples();
 }
+/** The email a to-do came from, as it was sent. */
+const emailFor = id => { const i = id && getItem(id), m = i && listInputs('email').find(x => `email:${x.id}` === i.key); return m ? `${m.subject}\n${m.body}` : ''; };
 const need = (v, what, max = 60_000) => { if (typeof v !== 'string' || !v.trim()) throw new UserError(`${what} is missing.`); return v.trim().slice(0, max); };
 const known = id => { if (id !== 'shared' && !agentById(id)) throw new UserError('Unknown agent.'); };
 const cell = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = `'${v}`; return `"${v.replaceAll('"', '""')}"`; };
@@ -50,7 +53,8 @@ export const routes = {
     students: own() ? school().students.length : null, google: { ready: !!config.google?.ready, linked: googleLinked() }, phone: config.account?.phone ?? {}, startup: config.account?.startup ?? {},
     pending: listItems(i => i.status === 'pending' || i.status === 'failed').sort((a, b) => (b.action === 'acknowledge') - (a.action === 'acknowledge') || (b.priority === 'urgent') - (a.priority === 'urgent') || a.id - b.id),
     done: listItems(kept).sort(newest),
-    endings: setting('endings', {}), away: away(school()), teachers: school().staff.map(x => x.name), ending: ending(), todos: openTodos(), humanOnly, today: schoolNow().date, schedule: schedule(school()), asks: asks(school()), agenda: agenda(), pdf: { ...PLAIN, ...setting('pdf_style', {}) }, timetable: timetable(), repeats: repeats(), calendar: schedule(school(), 60), free: Object.fromEntries([15, 30, 60].map(n => [n, freeTimes(n, schedule(school()))])),
+    endings: setting('endings', {}), away: away(school()), teachers: school().staff.map(x => x.name), ending: ending(), todos: openTodos().map(t => t.button === 'create_work' ? { ...t, suggest: recommend({ topic: t.topic, text: t.text, email: emailFor(t.item), students: school().students }) } : t), humanOnly, today: schoolNow().date, schedule: schedule(school()), asks: asks(school()), agenda: agenda(), pdf: { ...PLAIN, ...setting('pdf_style', {}) }, timetable: timetable(), repeats: repeats(), calendar: schedule(school(), 60), free: Object.fromEntries([15, 30, 60].map(n => [n, freeTimes(n, schedule(school()))])),
+    experts: listExperts(),
     marker: { twice: setting('mark_twice', true), close: closeness(), examples: listExamples(), criteria: school().rubrics.map(r => ({ name: r.name, course: r.match[0], criteria: r.criteria.map(({ code, name, max }) => ({ code, name, max })) })) },
     agents: agents.map(a => ({ id: a.id, name: a.name, does: a.does, every: a.every, at: a.at, input: a.input, blocked: blocked(), ...agentRow(a.id) })),
   }),
@@ -137,6 +141,12 @@ export const routes = {
     return { message: 'The marker will use this as an example.' };
   },
   'example/remove': b => { removeExample(b.id); return { message: 'Removed.' }; },
+  /** Experts, one for each year group or course. */
+  'expert/save': b => { const r = saveExpert(b); if (r.problem) throw new UserError(r.problem); return { ...r, message: b.id ? 'Saved.' : 'Added. Now give it something to read.' }; },
+  'expert/docs': b => { const bad = addDocs(b.id, b.files ?? [], b.old), waiting = listItems(i => i.status === 'pending' && i.meta.expert?.id === Number(b.id)).length; if (bad) throw new UserError(bad); return { message: `${b.old ? 'Replaced. The old one is forgotten' : b.files.length === 1 ? 'Added. It will be read before any work is made' : `${b.files.length} documents added. They will be read before any work is made`}.${waiting ? ' Work already waiting for you was written before this. Ask for a rewrite to update it.' : ''}` }; },
+  'expert/fresh': b => { startAgain(b.id); return { message: 'It has forgotten everything it read. Add the new documents.' }; },
+  'expert/undoc': b => { removeDoc(b.id, b.doc); return { message: 'Removed.' }; },
+  'expert/remove': b => { removeExpert(b.id); return { message: 'Expert deleted. Work it made is still here.' }; },
   forget: b => { known(b.agent); forget(b.agent); return { message: 'Forgotten. It starts learning again from here.' }; },
   /** Moves approved work out of its tab. */
   file: b => { const ids = listItems(i => kept(i) && b.ids.includes(i.id)).map(i => i.id); for (const id of ids) updateItem(id, { filed: true }); return { message: ids.length === 1 ? 'Moved to History.' : `${ids.length} moved to History.` }; },
@@ -150,10 +160,15 @@ export const routes = {
   pause: b => { setSetting('paused', !!b.paused); log(b.paused ? 'Paused all agents' : 'Resumed agents'); return { message: b.paused ? 'All agents paused.' : 'Agents are running again.' }; },
   add: async b => {
     const id = `added:${Date.now()}${Math.random().toString(36).slice(2)}`;
-    if (!own() && !config.ai) throw new UserError('Sign in with ChatGPT in Settings first. Until then you can only see the built-in examples.');
+    if (!own() && !config.ai && b.kind !== 'request') throw new UserError('Sign in with ChatGPT in Settings first. Until then you can only see the built-in examples.');
     if (b.kind === 'email') addInput('email', id, { kind: ['student', 'staff', 'other'].includes(b.from) ? b.from : 'parent', from_name: need(b.from_name, 'Their name', 200), from_email: need(b.from_email, 'The email address', 200), subject: need(b.subject, 'The subject', 300), body: need(b.text, 'The email') });
     else if (b.kind === 'lesson') { const date = need(b.date, 'The date', 10); if (!/^\d{4}-\d\d-\d\d$/.test(date) || daysUntil(date) < 0 || daysUntil(date) > 14) throw new UserError('Choose a date in the next two weeks.'); addInput('lesson', id, { date, class: need(b.class, 'The class', 100), period: String(b.period ?? '').slice(0, 30), topic: need(b.topic, 'The topic', 300), text: String(b.text ?? '').slice(0, 300) }); }
-    else if (b.kind === 'request') addInput('request', id, { type: need(b.type, 'The type of work', 100), course: need(b.course, 'The course', 200), topic: need(b.topic, 'The topic', 300), notes: String(b.notes ?? '').slice(0, 60_000), curriculum: String(b.curriculum ?? '').slice(0, 60_000) });
+    else if (b.kind === 'request') {
+      const x = b.expert ? getExpert(b.expert) : null, year = Number(b.year); if (b.expert && !x) throw new UserError('That expert no longer exists. Choose another.');
+      if (!YEARS.includes(year)) throw new UserError('Choose the year this is for.'); if (x && !x.years.includes(year)) throw new UserError(`${x.name} only makes work for Year ${x.years.join(' and ')}. Choose another expert, or change the year.`);
+      const course = String(b.course ?? '').trim().slice(0, 150), wrong = wrongLevel(year, `${course} ${b.topic ?? ''}`); if (wrong) throw new UserError(`${wrong} Change the year or the course.`);
+      addInput('request', id, { type: need(b.type, 'The type of work', 100), expert: x?.id ?? null, year, course: `Year ${year} ${course.replace(/^year \d+\s*/i, '') || `${levelOf(year)} English`}`, topic: need(b.topic, 'The topic', 300), notes: String(b.notes ?? '').slice(0, 60_000), curriculum: String(b.curriculum ?? '').slice(0, 60_000) });
+    }
     else {
       const rubric = b.rubric ? taskRubrics().find(x => x.id === b.rubric) : null;
       if (b.rubric && !rubric) throw new UserError('That rubric no longer exists.');
