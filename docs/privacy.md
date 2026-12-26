@@ -27,3 +27,11 @@ Use a **Desktop app** client.
 If sign-in is blocked, open the Admin console, go to **Security > Access and data control > API controls**, and mark the client ID as **Trusted**.
 
 Work handed in through Classroom is read only if it's a Google Doc. For Word or PDF files, open **Mark work** and add the document. Handwriting and photos can't be read. Marks can't be written into Classroom, because Google only lets the app that created an assignment do that. Download them from **History**.
+
+## What it learns from you
+
+- **Marked examples** are kept on your computer. When a similar essay is marked, up to three examples go to ChatGPT with it, with known names swapped out.
+- **Marks you change** are turned into averages, such as "about 1 mark lower for analysis". No essay or name is included.
+- **Replies you edit** are turned into habits, such as shorter replies or a different greeting. A sentence only counts if it comes up twice, and never if it has a known name or a figure in it.
+
+You can see what an agent has learned, and make it forget, under **Settings > Your agents**.

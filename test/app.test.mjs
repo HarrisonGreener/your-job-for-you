@@ -233,14 +233,14 @@ test('approved marks become a plan for the next lesson, and the next piece is ch
   const piece = 'Reteach test essay', add = (id, student) => addInput('work', id, { student, class: '11A', course: 'GCSE English Literature', piece, text: 'Macbeth is brave at first.' });
   const mark = n => ({ summary: 's', objectives: ['AO1', 'AO2', 'AO3'].map((code, i) => ({ code, mark: n - i, evidence: 'Macbeth is brave', reason: 'r' })), feedback: `Target: explain one word. (${n})`, confidence: 'high', authenticity_note: '', welfare_concern: '', sources: [], unsupported: [] });
   const ok = { problems: [], corrected_text: '' }, page = { summary: 's', document: 'Next lesson', checks: [], sources: [], unsupported: [] };
-  const sent = chatgpt(t, mark(6), ok, mark(4), ok, mark(5), ok, page, ok);
+  const twin = n => ({ marks: mark(n).objectives }), sent = chatgpt(t, mark(6), ok, twin(6), mark(4), ok, twin(4), mark(5), ok, twin(5), page, ok);
   add('rt1', 'Mei Lin Tan'); add('rt2', 'Arjun Menon'); await R.runAgent('marking');
   const mine = () => listItems(i => i.agent === 'marking' && i.meta.piece === piece); assert.equal(mine().length, 2);
   assert.equal((await R.runAgent('reteach')).made, 0, 'waits for approval');
   await R.approve(mine()[0].id, { marks: [7, 5, 4] }); await R.approve(mine()[1].id);
   assert.match(getItem(mine()[0].id).result, /Recorded 16\/30.*The AI suggested 15/); assert.doesNotMatch(getItem(mine()[1].id).result, /suggested/);
-  add('rt3', 'Arjun Menon'); await R.runAgent('marking'); assert.match(JSON.stringify(sent[4]), /last feedback[\s\S]*Target: explain one word\. \(4\)/i);
-  assert.equal((await R.runAgent('reteach')).made, 1); const asked = JSON.stringify(sent[6]);
+  add('rt3', 'Arjun Menon'); await R.runAgent('marking'); assert.match(JSON.stringify(sent[6]), /last feedback[\s\S]*Target: explain one word\. \(4\)/i);
+  assert.equal((await R.runAgent('reteach')).made, 1); const asked = JSON.stringify(sent[9]);
   assert.match(asked, /Pieces marked: 2/); assert.match(asked, /\(AO1\): 46%/); assert.doesNotMatch(asked, /Mei Lin|Arjun/);
   assert.equal(newest().status, 'pending');
 });
@@ -313,4 +313,33 @@ test('the fixes from the Head of English review hold', async t => {
   await routes['away/new']({ teacher: 'Rae Lim', from: day }); const [w] = away(school()); assert.deepEqual(w.free.map(l => l.who), [['Cy Ho']], 'only someone with no lesson then');
   routes['my-name']({ name: ' Ms  Tan ' }); t.after(() => routes['my-name']({})); addInput('email', 'nm1', { from_name: 'X', from_email: 'x@gmail.com', subject: 'Name', body: 'Hi' }); const sent = chatgpt(t, answer({ reply: 'Hi.\n\nKind regards,\nHead of English' })); await R.runAgent('inbox');
   assert.match(listItems(i => i.title === 'Name')[0].draft, /Kind regards,\nMs Tan\nHead of English$/); assert.doesNotMatch(JSON.stringify(sent), /Ms Tan/);
+});
+test('essays are marked twice, follow teacher-marked examples and learn from corrections', async t => {
+  removeItems(i => i.agent === 'marking'); removeInputs(i => i.input === 'work'); t.after(() => { D.examples = []; });
+  const course = 'GCSE English Literature', criteria = `Criteria for ${course}`, essay = n => `Macbeth is brave at first, essay ${n}.`, add = n => addInput('work', 'lx' + n, { student: 'Mei Lin Tan', class: '11A', course, piece: 'Learn ' + n, text: essay(n) });
+  const three = (a, b, c) => ['AO1', 'AO2', 'AO3'].map((code, i) => ({ code, mark: [a, b, c][i], evidence: 'Macbeth is brave', reason: 'r' })), first = (...m) => ({ summary: 's', objectives: three(...m), feedback: 'f', confidence: 'high', authenticity_note: '', welfare_concern: '', sources: [], unsupported: [] }), ok = { problems: [], corrected_text: '' };
+  for (const [n, mark] of [2, 11, 6, 9].entries()) routes['example/add']({ criteria, task: 'Ex ' + mark, student: 'Hidden Person', text: `Hidden Person wrote example ${mark}`, marks: { AO1: mark, AO2: mark, AO3: 3 } });
+  assert.throws(() => routes['example/add']({ criteria, task: 'x', text: 'y', marks: { AO1: 13, AO2: 1, AO3: 1 } }), /AO1/);
+  let sent = chatgpt(t, first(8, 8, 4), ok, { marks: three(8, 7, 4) }, first(8, 8, 4), ok, { marks: three(3, 8, 4) }, first(8, 8, 4), ok, new Response('{', { status: 500 }));
+  for (const n of [1, 2, 3]) add(n); await R.runAgent('marking'); const items = () => listItems(of('marking')), [a, b, c] = items();
+  assert.equal(sent.length, 9); assert.match(sent[0].input, /Ex 2"[\s\S]*Ex (6|9)"[\s\S]*Ex 11"/); assert.doesNotMatch(JSON.stringify(sent), /Hidden|Mei Lin/); assert.match(sent[2].system, /second marker/); assert.doesNotMatch(sent[2].input, /"objectives"/);
+  assert.deepEqual(a.meta.twice, { first: 20, second: 19, max: 30 }); assert.ok(!a.meta.warnings.some(w => /Marked twice/.test(w))); assert.match(b.meta.warnings[0], /far apart: 20 and 15/); assert.ok(c.meta.warnings.some(w => /only once/.test(w))); assert.equal(c.meta.marks[0].mark, 8);
+  mock.restoreAll(); routes['mark-twice']({ on: false }); sent = chatgpt(t, first(8, 8, 4), ok, first(8, 8, 4), ok, first(8, 8, 4), ok); add(4); add(5); await R.runAgent('marking'); assert.equal(sent.length, 4);
+  for (const i of items()) await R.approve(i.id, { marks: [8, 6, 4] });
+  assert.equal(routes.state().marker.close.changed, 5); assert.equal(routes.state().marker.close.average, -2);
+  add(6); await R.runAgent('marking'); assert.match(sent[4].input, /AO2 Language, form and structure: the teacher usually gives about 2\.0 less/); routes['mark-twice']({ on: true });
+  routes['example/use']({ id: a.id }); assert.equal(D.examples.length, 5); assert.ok(routes.instructions({ agent: 'marking' }).learned.length); routes.forget({ agent: 'marking' }); assert.equal(routes.instructions({ agent: 'marking' }).learned.length, 0);
+});
+test('habits come from repeated edits, and never carry names or figures', async () => {
+  const { habits } = await import('../js/learn.js'); removeItems(of('inbox')); const edit = (n, was, now) => { const id = addItem({ agent: 'inbox', key: 'h' + n, action: 'send_email', title: 't', summary: '', draft: was, source: '', meta: {} }); Object.assign(D.items.find(i => i.id === id), { status: 'done', draft: now, meta: { drafted: was } }); };
+  const was = 'Dear Ann,\n\nI hope that this is of some help to you. Arjun got the lowest mark there. He scored 41 on the test paper. See you there soon enough.\n\nKind regards,\nHead of English', now = 'Hi Ann,\n\nSee you there soon enough.\n\nBest wishes,\nHead of English';
+  edit(1, was, now); assert.deepEqual(habits('inbox', ['Arjun']), []); edit(2, was, now); edit(3, was, now); const all = habits('inbox', ['Arjun']).join('\n');
+  assert.match(all, /shorten/); assert.match(all, /start with "Hi"/); assert.match(all, /finish with "Best wishes"/); assert.match(all, /taking out: "I hope that this/); assert.doesNotMatch(all, /Arjun|41/); removeItems(of('inbox'));
+});
+test('people, dates, times and classes that are not in the sources are pointed out', async () => {
+  const { looseFacts } = await import('../js/check.js'), names = ['Arjun Menon', 'Arjun', 'Menon', 'Mei Lin Tan', 'Mei', 'Lin', 'Tan', 'Mark'], hay = 'Mdm Menon asked about Arjun Menon in 11B. Parents evening 2027-01-14 at 16:00, or 3 to 5 March.', go = (draft, factual = true) => looseFacts({ factual, draft, hay, names, own: 'Ms Tan' }).join(' | ');
+  assert.equal(go('Dear Mdm Menon,\n\nMark this: Arjun, 11B, on Thursday 14 January at 4pm, or 5 March.\n\nMs Tan'), '');
+  const bad = go('Dear Mrs Lim,\n\nMei Lin Tan in 10C is due on 2 February at 5.30pm. See you Friday 14 January.');
+  for (const x of [/Mei Lin Tan, Lim|Lim/, /10C/, /2 February/, /5\.30pm/, /14 January is a Thursday/]) assert.match(bad, x); assert.doesNotMatch(bad, /, Mei,|, Tan/);
+  assert.equal(go('Mr Birling speaks on 2 February.', false), ''); assert.equal(go('He scored 5 Marks and may 10 more follow.'), '');
 });

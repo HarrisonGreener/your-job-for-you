@@ -2,6 +2,46 @@
 
 AI helpers that do a Head of English's paperwork. They write it, you check it. **Nothing is ever sent until you approve it.**
 
+**How it works.** It's an app on your computer that uses your own ChatGPT plan. There are 15 AI helpers, each with instructions for one part of the job. They look at your school files, write a draft and have it checked for mistakes. You then read it, change anything you like, and approve it or throw it away. It learns from the changes you make.
+
+### Everything it does
+
+**Emails**
+- Reads every email and drafts a calm reply that you can edit and send
+- Sorts emails into parents, students, staff and others
+- Puts urgent and worrying emails first, and lists what you need to do
+- Won't send a reply that still has a gap to fill in
+
+**Creating and marking work**
+- Writes worksheets, homework, essay questions, reading tasks, quizzes, practice papers and revision guides
+- Follows any curriculum document you drop in, and adds teacher notes and a marking rubric
+- Marks essays against your criteria, with a quotation and a reason for each mark, and feedback for the student
+- Marks each essay twice and tells you if the two marks are far apart
+- Follows essays your teachers have already marked, and learns from the marks you change
+- Turns a class's marks into a plan for what to teach again
+
+**Cover**
+- Marks a teacher as away when they email to say so, and writes the cover lesson
+- Shows who has no lesson at that time
+
+**The rest of the job**
+- Students: support plans, reports, and exam entries and deadlines
+- Planning: units of work, results reviews and improvement plans, trips and competitions
+- Department: meeting agendas, updates for school leaders, checks that marking is consistent, staff visits and training, and the budget
+
+**Staying in control**
+- Home shows what needs you, most important first, with your to-do list
+- You approve, edit, reject or ask for a rewrite of everything, and can undo a rejection
+- Finished work is filed in folders by subject or person, and you can search all of it
+- Quotations, numbers, names, dates, times and classes are checked against your files
+- You can read and change every helper's instructions, or turn any of them off
+
+**Using it**
+- Works in the background and can start with your computer
+- Opens on your phone over the same Wi-Fi
+- Connects to Gmail, Google Classroom and Google Docs
+- Has light and dark mode, your own name at the top, and backups
+
 ## [View it before you download](https://harrisongreener.github.io/your-job-for-you/)
 
 This opens the real app in your browser, on a computer or phone, with a made-up school. There's nothing to download or connect, and nothing is sent.
@@ -19,8 +59,6 @@ This opens the real app in your browser, on a computer or phone, with a made-up 
 <img src="docs/phone.jpg" width="280" alt="A reply to a complaint, ready to send from a phone">
 
 </details>
-
-It drafts replies to emails, marks work, plans what to teach again, creates worksheets with a marking rubric, and drafts the rest of the job: cover, reports, exam entries, meetings, a results review and more.
 
 ## What you need
 
@@ -123,6 +161,8 @@ The app starts by itself when you sign in to your computer. You can close its wi
 
 To make a worksheet or quiz, open **Create work**. You can drop in Word, PowerPoint, PDF or text documents for it to follow.
 
+**Show it how you mark.** In **Mark work > Marks**, open **Show it how you mark** and add essays your teachers have already marked. A low, a middle and a high one for each course works best. You can also use any marking you've approved.
+
 ## What happens in the background
 
 While your computer is on, the app does all of this by itself. It only writes drafts. **Nothing is sent, saved to Google or recorded as a mark until you approve it.**
@@ -134,7 +174,7 @@ While your computer is on, the app does all of this by itself. It only writes dr
 3. Looks for worrying words and puts those emails at the top at once, even before a reply is written.
 4. Writes a reply and lists what you need to do.
 5. If a teacher writes to say they'll be away, marks them as away, finds their lessons in your timetable and writes the cover work. A student's email never does this. You can also mark a teacher as away yourself in **Cover**, which shows who has no lesson at that time.
-6. Marks new work against your criteria, or the rubric that was made with the task.
+6. Marks new work against your criteria, or the rubric that was made with the task. It marks each piece twice, separately, and tells you if the two marks are far apart.
 
 **Every day and week**
 
@@ -152,9 +192,9 @@ While your computer is on, the app does all of this by itself. It only writes dr
 **Every time it writes something**
 
 1. Swaps known names for codes before anything goes to ChatGPT, and puts them back afterwards.
-2. Reads your files, the agent's instructions and the changes you've asked for before.
+2. Reads your files, the agent's instructions, the changes you've asked for and the habits it has seen in your edits.
 3. Has a second check look for mistakes.
-4. Compares quotations and numbers with your files, and warns you if they don't match.
+4. Compares quotations, numbers, names, dates, times and classes with your files, and warns you if they don't match.
 5. Puts it in the right tab and folder.
 
 If the computer was off, it catches up once when it's next on. If your ChatGPT plan runs out, it waits and tries again. To stop everything, choose **Settings > Pause all agents**. To change or turn off one agent, open **Settings > Your agents**.

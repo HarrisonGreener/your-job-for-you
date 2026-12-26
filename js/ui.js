@@ -138,7 +138,7 @@ function detail(i) {
     todosFor(i).length > 0 && h('div.todos', {}, h('h4', {}, 'What you need to do'), todosFor(i).map(t => todo(t))),
     ack && original,
     !ack && [
-      m.marks && [h('h4', {}, 'Marks: ', total), h('p.small.soft', {}, m.criteria), m.marks.map((x, n) => h('div.mark', {}, h('div', {}, boxes[n], ` / ${x.max}`), h('div', {}, h('strong', {}, `${x.code} ${x.name}`), h('p', {}, x.reason), x.evidence && h('p.small.soft', {}, `\u201c${x.evidence}\u201d`))))],
+      m.marks && [h('h4', {}, 'Marks: ', total), h('p.small.soft', {}, m.criteria, m.twice && `. Marked twice: ${m.twice.first} and ${m.twice.second} out of ${m.twice.max}.`), m.marks.map((x, n) => h('div.mark', {}, h('div', {}, boxes[n], ` / ${x.max}`), h('div', {}, h('strong', {}, `${x.code} ${x.name}`), x.second != null && h('span.small.soft', {}, ` Second mark: ${x.second}`), h('p', {}, x.reason), x.evidence && h('p.small.soft', {}, `\u201c${x.evidence}\u201d`))))],
       h('div.block', {}, h('label', { for: `d${i.id}` }, email ? 'Your reply' : marking ? 'Feedback to the student' : 'What it wrote'), email && h('p.small.soft', {}, `To ${m.to}`), draft),
       (email || marking) && original,
       rubric && h('details', { open: true }, h('summary', {}, h('span', {}, 'Marking rubric, ', worth)), h('p.small.soft', {}, 'The marking agent follows this when the work is handed in.'),
@@ -164,7 +164,7 @@ function finished(i) {
     todosFor(i).length > 0 && h('div.todos', {}, h('h4', {}, 'Still to do'), todosFor(i).map(t => todo(t))),
     i.draft && h('div.block', {}, h('h4', {}, email ? 'Your reply' : i.action === 'record_mark' ? 'Feedback to the student' : 'What you approved'), h('div.text.whole', {}, i.draft)),
     papers(i), h('details', {}, h('summary', {}, email ? 'Their message' : 'What this was based on'), h('div.text', { tabindex: 0 }, i.source)),
-    h('div.end'), h('div.actions', {}, act('Move to History', 'Moving', async () => { const r = await api('file', { ids: [i.id] }); location.hash = '#' + homeOf(i) + '/approved'; return r; }, 'main')));
+    h('div.end'), h('div.actions', {}, i.action === 'record_mark' && /^Criteria for /.test(m.criteria ?? '') && !S.marker.examples.some(x => x.from === i.id) && act('Use as an example', 'Adding', () => api('example/use', { id: i.id })), act('Move to History', 'Moving', async () => { const r = await api('file', { ids: [i.id] }); location.hash = '#' + homeOf(i) + '/approved'; return r; }, 'main')));
 }
 /** What each kind of draft is called on Home, and the button that opens it. */
 const JOB = {
@@ -173,7 +173,7 @@ const JOB = {
   exams: ['exam briefing', 'exam briefings', 'Check it'], progress: ['student support plan', 'student support plans', 'Check plan'], reports: ['set of reports', 'sets of reports', 'Check reports'], moderation: ['set of moderation notes', 'sets of moderation notes', 'Check notes'], curriculum: ['unit plan', 'unit plans', 'Check plan'],
   results: ['results review', 'results reviews', 'Check review'], briefing: ['meeting agenda', 'meeting agendas', 'Check agenda'], quality: ['training plan', 'training plans', 'Check plan'], budget: ['budget check', 'budget checks', 'Check budget'], enrichment: ['event plan', 'event plans', 'Check plan'],
 }, ORDERED = Object.keys(JOB);
-let find = '', peopleOpen = false, moreOpen = false, todosOpen = false;
+let exOpen = false, find = '', peopleOpen = false, moreOpen = false, todosOpen = false;
 /** Lower comes first: someone who may be at risk, then a class without a teacher, then people waiting for an answer, then the rest. */
 const rank = i => i.meta.welfare || i.meta.warnings?.some(w => w.startsWith('Possible welfare concern')) ? 0 : i.agent === 'cover' ? 1 : isMail(i) ? 2 : 3;
 /** What matches the search on the History page, wherever it is kept. */
@@ -217,6 +217,20 @@ function whosAway() {
     h('details.card.block', { open: S.away.some(a => !a.lessons) }, h('summary', {}, 'Add a lesson to cover'), h('div.form', {}, f('date', 'Date', { type: 'date' }), f('period', 'Period'), f('class', 'Class'), f('text', 'Book or text'), f('topic', 'Topic', { wide: true })),
       act('Write the lesson', 'Writing', async () => { const r = await api('add', { kind: 'lesson', ...Object.fromEntries(['date', 'period', 'class', 'text', 'topic'].map(x => [x, val(x)])) }); for (const x of document.querySelectorAll('.form input')) x.value = ''; return r; }, 'main'))];
 }
+/** How close the suggested marks have been, and the essays that show the marker the school's standard. */
+function marker() {
+  const M = S.marker, c = M.close;
+  const boxes = h('div.row.marksfor.wide-field'), pick = () => { const r = M.criteria.find(x => x.name === val('excriteria')) ?? M.criteria[0]; boxes.replaceChildren(...(r?.criteria ?? []).map(x => h('div', {}, h('label', { for: 'exm-' + x.code }, `${x.code} (out of ${x.max})`), h('input', { id: 'exm-' + x.code, type: 'number', inputmode: 'numeric', min: 0, max: x.max, 'data-code': x.code, title: x.name })))); };
+  const course = field('excriteria', 'Marked with', { options: M.criteria.map(x => ({ value: x.name, label: x.course })), wide: true }); course.querySelector('select').addEventListener('change', pick);
+  const card = h('details.card.block', { open: exOpen, ontoggle: e => { exOpen = e.target.open; } }, h('summary', {}, `Show it how you mark${M.examples.length ? ` (${plural(M.examples.length, 'example')})` : ''}`),
+    c && h('p', {}, c.changed ? `You changed ${c.changed} of the last ${plural(c.pieces, 'piece', 'pieces')} it marked. ${c.average ? `On average you gave ${Math.abs(c.average)} ${c.average < 0 ? 'less' : 'more'} than it suggested.` : 'On average your totals matched.'}` : `You agreed with every mark on the last ${plural(c.pieces, 'piece', 'pieces')}.`),
+    h('p.soft', {}, 'Add essays your teachers have already marked. A low, a middle and a high one for each course works best. You can also open approved marking and choose Use as an example.'),
+    M.examples.length > 0 && h('div.lines', {}, M.examples.map(x => h('div.row', {}, h('div.grow', {}, h('strong', {}, x.task), h('p.small.soft', {}, `${x.criteria.replace('Criteria for ', '')}. ${x.mark} out of ${x.max}.`)), act('Remove', 'Removing', () => api('example/remove', { id: x.id }))))),
+    M.criteria.length ? [h('div.form', {}, course, field('extask', 'Task or question', { wide: true }), boxes, field('exstudent', 'Student\u2019s name (so it can be hidden)'), field('excomment', 'Teacher\u2019s comment (optional)'), field('extext', 'The student\u2019s work', { area: true, wide: true })),
+      act('Add example', 'Adding', async () => { const marks = Object.fromEntries([...boxes.querySelectorAll('input')].map(x => [x.dataset.code, num(x)])); const r = await api('example/add', { criteria: val('excriteria'), task: val('extask'), student: val('exstudent'), comment: val('excomment'), text: val('extext'), marks }); for (const x of card.querySelectorAll('.form input, .form textarea')) x.value = ''; return r; }, 'main')] : h('p', {}, 'Add your marking criteria under Settings first.'),
+    h('label.check', {}, h('input', { type: 'checkbox', checked: M.twice, async onchange(e) { toast((await api('mark-twice', { on: e.target.checked })).message); refresh(true); } }), 'Mark each piece twice and compare (uses more of your ChatGPT allowance)'));
+  pick(); return card;
+}
 const GROUPS = [['Every day', ['resources', 'inbox', 'marking', 'reteach', 'cover']], ['Students', ['progress', 'reports', 'moderation', 'exams']], ['Planning', ['curriculum', 'results', 'enrichment', 'briefing']], ['Running the department', ['quality', 'budget']]];
 const agentCard = a => { const n = queue(i => i.agent === a.id).length; return h('a.agent', { href: `#agents/${a.id}` }, h('div.row', {}, h('h3.grow', {}, a.name), n > 0 && h('span.tag', {}, `${n} waiting`), !a.enabled && h('span.tag.gold', {}, 'Off')), h('p', {}, a.does)); };
 
@@ -237,7 +251,7 @@ function area(k, arg, sub) {
   const tab = (id, t, n) => h('a' + (id === on ? '.on' : ''), { href: id === 'new' ? '#' + k : `#${k}/${id}`, 'aria-current': id === on && 'true' }, t, n > 0 && h('b', {}, String(n)));
   const tabs = (a.make || a.agents.length > 1) && h('div.tabs', { role: 'group', 'aria-label': a.name }, a.make && tab('new', a.ask), a.agents.map((x, n) => tab(x, a.tabs[n], count(x))));
   if (on === 'new') return VIEWS.agents(a.make, { title: a.name, intro: a.intro, tabs });
-  return inbox(i => i.agent === on, arg, sub, { title: a.name, extra: k === 'cover' && whosAway(), back: `#${k}/${on}`, tabs, intro: [agent.does, ' ', h('a', { href: '#agents/' + on }, 'Change how this works')], empty: agent.blocked || 'Nothing waiting for you here.',
+  return inbox(i => i.agent === on, arg, sub, { title: a.name, extra: k === 'cover' ? whosAway() : on === 'marking' && marker(), back: `#${k}/${on}`, tabs, intro: [agent.does, ' ', h('a', { href: '#agents/' + on }, 'Change how this works')], empty: agent.blocked || 'Nothing waiting for you here.',
     button: on !== a.make && act('Run now', 'Working on it', () => api('run', { agent: on })) });
 }
 
@@ -278,6 +292,7 @@ const VIEWS = {
       !simple && mine.length > 0 && [h('h2', {}, 'Waiting for you'), h('div.list', {}, mine.map(i => listItem(i)))],
       simple ? h('p.block.small', {}, h('a', { href: `#agents/${id}` }, 'Change how this works')) : [h('h2', {}, 'How it works'), h('div.card', {}, h('p', {}, `${often(a)}. Last worked ${when(a.last_run)}${a.last_result && a.last_result !== '0 new' ? ` (${a.last_result})` : ''}.`),
         h('label.check', {}, h('input', { type: 'checkbox', checked: !!a.enabled, onchange: async e => { await api('agent', { agent: id, enabled: e.target.checked }); refresh(true); } }), 'Work automatically'),
+        ins.id === id && ins.learned?.length > 0 && h('details', {}, h('summary', {}, 'What it has learned from your changes'), h('ul', {}, ins.learned.map(x => h('li', {}, x))), act('Forget these', 'Forgetting', async () => { const r = await api('forget', { agent: id }); await loadIns(id); return r; })),
         h('details', { open: ins.draft != null }, h('summary', {}, 'Change its instructions'), editor(id)))]];
   },
   history(tab, name) {

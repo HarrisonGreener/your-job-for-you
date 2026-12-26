@@ -2,7 +2,7 @@ import { config, device } from './config.js';
 import * as store from './store.js';
 
 // One school's work. The sample and the real school are stored apart, so a made-up item can never reach a real parent.
-const blank = () => ({ seq: 0, inputs: [], items: [], log: [], agents: {}, marks: [], rubrics: [], todos: [], settings: {}, files: null });
+const blank = () => ({ seq: 0, inputs: [], items: [], log: [], agents: {}, marks: [], rubrics: [], examples: [], todos: [], settings: {}, files: null });
 export let D = blank();
 let keep = false, timer, onError = () => {};
 const copy = x => x && structuredClone(x), now = () => new Date().toISOString();
@@ -70,6 +70,7 @@ export const listInputs = kind => copy(D.inputs.filter(x => x.input === kind));
 /** Rubrics written for one piece of work and approved. The id is the approved item's id. */
 export const taskRubrics = () => copy(D.rubrics.toSorted((a, b) => b.id - a.id));
 export function saveRubric(x) { D.rubrics = [...D.rubrics.filter(r => r.id !== x.id), copy(x)]; save(); }
+export function saveExamples(list) { D.examples = copy(list); save(); }
 export function saveMark(x) { D.marks = [...D.marks.filter(m => m.item !== x.item), { ...x, at: now() }]; save(); }
 /** The last approved feedback for a student, so that the next piece can be checked against its targets. */
 export const lastFeedback = (student, c) => { const m = D.marks.findLast(x => x.student === student && x.class === c); return m && { task: m.piece, feedback: m.feedback }; };

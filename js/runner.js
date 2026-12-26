@@ -5,6 +5,7 @@ import { markAway } from './absence.js';
 import { school } from './school.js';
 import { instructions } from './instructions.js';
 import { buildSources, CHECK_SCHEMA, undash, verify, withCitations } from './check.js';
+import { habits } from './learn.js';
 import { knownNames, pseudonymiser, welfareMatch } from './privacy.js';
 import { ask, QuotaError } from './ai.js';
 import { alreadyAnswered, createDoc, googleLinked, sendMail, sync } from './google.js';
@@ -24,8 +25,10 @@ async function think(agent, job, s, revision) {
   }
   const p = pseudonymiser(knownNames(s, job.names));
   const notes = pastRequests(agent.id);
-  const system = [instructions('shared'), instructions(agent.id), s.voice && `House style:\n${p.hide(s.voice)}`,
+  let system = [instructions('shared'), instructions(agent.id), s.voice && `House style:\n${p.hide(s.voice)}`,
     notes.length && `The Head of English has asked for these changes before; follow the same preferences:\n${p.hide(notes).map(n => `- ${n}`).join('\n')}`].filter(Boolean).join('\n\n');
+  const seen = habits(agent.id, knownNames(s, job.names));
+  if (seen.length) system += `\n\nWhat the Head of English changes when editing your drafts. Follow the same habits, but never copy a fact from here:\n${p.hide(seen).map(n => `- ${n}`).join('\n')}`;
   const safe = v => JSON.stringify(p.hide(v), null, 1).replaceAll('<', '\\u003c');
   const sources = buildSources(job, s);
   const data = `Today is ${schoolNow().date}.\n<data>\n${safe(sources)}\n</data>`;
@@ -44,12 +47,19 @@ async function think(agent, job, s, revision) {
   } catch (e) {
     if (e instanceof QuotaError) throw e; // better to draft this again later than to skip the check
     log('Self-check did not run', e.message, { agent: agent.id }); }
+  if (agent.id === 'marking' && setting('mark_twice', true)) raw.second = revision ? revision.second : await secondMark(system, data);
   return { out: p.restore(raw), review: p.restore(review), sources, by: config.account?.model?.name ?? 'ChatGPT' };
+}
+const SECOND = { type: 'object', required: ['marks'], properties: { marks: { type: 'array', items: { type: 'object', required: ['code', 'reason', 'mark'], properties: { code: { type: 'string' }, reason: { type: 'string' }, mark: { type: 'integer' } } } } } };
+/** Marks the same piece again without seeing the first marks. If it can't, the first marks are still worth having. */
+async function secondMark(system, data) {
+  try { return (await ask({ system: `${system}\n\nYou are the second marker. Someone else has marked this piece, and you have not seen their marks. Decide your reason for each criterion first, then the mark. Give only the marks and reasons.`, input: data, schema: SECOND })).marks ?? null; }
+  catch (e) { log('Second mark did not run', e.message, { agent: 'marking' }); return null; }
 }
 function finish(agent, job, { out, by, review, sources }) {
   const item = agent.toItem(out, job);
   const example = !sources;
-  const v = verify({ agent, out, review, sources: sources ?? buildSources(job, school()), draft: item.draft, example });
+  const v = verify({ agent, out, review, sources: sources ?? buildSources(job, school()), draft: item.draft, example, names: knownNames(school()), own: setting('my_name', ''), extra: [job.facts, ...(job.names ?? [])].join('\n') });
   item.draft = signed(item, undash(item.draft)); item.summary = undash(item.summary);
   for (const k of ['teacher_notes', 'actions', 'rubric']) if (item.meta[k]) item.meta[k] = undash(item.meta[k]);
   item.meta.warnings = [...(item.meta.warnings ?? []), ...v.warnings];
@@ -129,6 +139,7 @@ export async function approve(id, { draft, marks, readWhole, teacherNotes, rubri
   if (item.action === 'send_email' && gapIn(draft)) throw new UserError(`Fill in ${gapIn(draft)[0]} before you send this.`);
   if (item.action === 'record_mark') {
     if (meta.coursework && !readWhole) throw new UserError('Confirm that you have read the whole piece and the mark is your own.');
+    meta.first_marks ??= Object.fromEntries(meta.marks.map(m => [m.code, m.mark]));
     meta.suggested ??= meta.marks.reduce((a, m) => a + m.mark, 0); // kept, so there is a record of what the AI said and what the teacher decided
     if (marks) meta.marks = meta.marks.map((m, i) => {
       const v = marks[i];
@@ -147,6 +158,7 @@ export async function approve(id, { draft, marks, readWhole, teacherNotes, rubri
   }
   if (meta.teacher_notes && typeof teacherNotes === 'string') meta.teacher_notes = teacherNotes;
   if (!claim(id, 'pending', 'executing') && !claim(id, 'failed', 'executing')) throw new UserError('This has already been dealt with.');
+  if (draft !== item.draft && item.action !== 'acknowledge') meta.drafted ??= item.draft; // so that later drafts can learn from the change
   if (draft !== item.draft) log('Edited before approval', item.title, { item: id, agent: item.agent });
   updateItem(id, { draft, meta });
   try {
@@ -204,7 +216,7 @@ export async function revise(id, note, draft) {
   const agent = agentById(item.agent), s = school();
   const job = jobFor(agent, item, s) ?? (agent.kind === 'document' && { key: item.key, title: item.title, facts: item.source, priority: item.priority });
   if (!job) throw new UserError('The original is no longer available.');
-  const next = finish(agent, job, await think(agent, job, s, { note, draft: draft ?? item.draft }));
+  const next = finish(agent, job, await think(agent, job, s, { note, draft: draft ?? item.draft, second: item.meta.twice ? item.meta.marks.map(m => ({ code: m.code, mark: m.second })) : undefined }));
   if (getItem(id).status !== 'pending') throw new UserError('This was dealt with while it was being rewritten.');
   updateItem(id, { summary: next.summary, draft: next.draft, meta: { ...next.meta, ...(item.meta.folder && { folder: item.meta.folder }) }, written_by: next.written_by });
   if (next.meta.actions) replaceTodos(id, next.meta.actions);

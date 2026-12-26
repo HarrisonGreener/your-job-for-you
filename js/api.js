@@ -1,6 +1,8 @@
 import { checkSignIn } from './ai.js';
 import { config, daysUntil, device, useDevice, VERSION } from './config.js';
 import { addInput, addTodo, agentRow, D, flush, getItem, listInputs, listItems, listLog, log, openDb, openTodos, removeInputs, saveDevice, setAgent, setFiles, setSetting, setting, taskRubrics, tickTodo, updateItem } from './db.js';
+import { addExample, canBeExample, closeness, corrections, forget, habits, listExamples, removeExample } from './learn.js';
+import { knownNames } from './privacy.js';
 import { away, readAbsence, removeAway } from './absence.js';
 import { endings, isPublic, WHO, whoIs } from './people.js';
 import { FOLDERS } from './folders.js';
@@ -45,6 +47,7 @@ export const routes = {
     pending: listItems(i => i.status === 'pending' || i.status === 'failed').sort((a, b) => (b.action === 'acknowledge') - (a.action === 'acknowledge') || (b.priority === 'urgent') - (a.priority === 'urgent') || a.id - b.id),
     done: listItems(kept).sort(newest),
     endings: setting('endings', {}), away: away(school()), teachers: school().staff.map(x => x.name), myName: setting('my_name', ''), todos: openTodos(), humanOnly,
+    marker: { twice: setting('mark_twice', true), close: closeness(), examples: listExamples(), criteria: school().rubrics.map(r => ({ name: r.name, course: r.match[0], criteria: r.criteria.map(({ code, name, max }) => ({ code, name, max })) })) },
     agents: agents.map(a => ({ id: a.id, name: a.name, does: a.does, every: a.every, at: a.at, input: a.input, blocked: blocked(), ...agentRow(a.id) })),
   }),
   history: () => ({ items: listItems(i => i.status === 'rejected' || i.status === 'done' && !kept(i)).sort(newest).slice(0, 1000), log: listLog() }),
@@ -88,6 +91,22 @@ export const routes = {
     updateItem(b.id, { meta: { ...i.meta, maybe_away: undefined, absence: a } }); recordAway(a); await writeCover(); return { message: `${a.teacher} is marked as away. Their lessons are in Cover.` };
   },
   'away/remove': b => { removeAway(Number(b.id), school()); return { message: 'Removed.' }; },
+  'mark-twice': b => { setSetting('mark_twice', !!b.on); return { message: b.on ? 'Each piece will be marked twice.' : 'Each piece will be marked once.' }; },
+  /** Essays marked by a teacher, which show the marker the school's standard. */
+  'example/add': b => {
+    const r = school().rubrics.find(x => x.name === b.criteria); if (!r) throw new UserError('Choose which criteria it was marked with.');
+    const marks = r.criteria.map(c => { const v = b.marks?.[c.code]; if (!Number.isInteger(v) || v < 0 || v > c.max) throw new UserError(`${c.code} must be a whole number from 0 to ${c.max}.`); return { code: c.code, name: c.name, max: c.max, mark: v }; });
+    addExample({ criteria: r.name, task: need(b.task, 'The task', 500), student: String(b.student ?? '').trim().slice(0, 200), comment: String(b.comment ?? '').trim().slice(0, 2000), text: need(b.text, 'The work'), marks });
+    return { message: 'Added. The marker will follow it from now on.' };
+  },
+  'example/use': b => {
+    const i = getItem(b.id), work = i && listInputs('work').find(w => `work:${w.id}` === i.key);
+    if (!work || i.status !== 'done' || !canBeExample(i.meta)) throw new UserError('Only approved marks that used exam criteria can be an example.');
+    addExample({ criteria: i.meta.criteria, task: i.meta.piece, student: i.meta.student, comment: '', text: work.text, marks: i.meta.marks.map(({ code, name, max, mark }) => ({ code, name, max, mark })), from: i.id });
+    return { message: 'The marker will use this as an example.' };
+  },
+  'example/remove': b => { removeExample(b.id); return { message: 'Removed.' }; },
+  forget: b => { known(b.agent); forget(b.agent); return { message: 'Forgotten. It starts learning again from here.' }; },
   /** Moves approved work out of its tab. */
   file: b => { const ids = listItems(i => kept(i) && b.ids.includes(i.id)).map(i => i.id); for (const id of ids) updateItem(id, { filed: true }); return { message: ids.length === 1 ? 'Moved to History.' : `${ids.length} moved to History.` }; },
   folder: b => { const i = getItem(b.id); if (!i || !FOLDERS.includes(b.folder)) throw new UserError('Choose a folder from the list.'); updateItem(b.id, { meta: { ...i.meta, folder: b.folder } }); return { message: `Moved to ${b.folder}.` }; },
@@ -115,7 +134,7 @@ export const routes = {
     return { message: r.made ? 'Added. The draft is ready to check.' : ['Added, but not drafted yet.', ...r.errors].join(' ') };
   },
   courses: () => [...taskRubrics().map(x => ({ value: `r${x.id}`, label: `${x.title} (its own rubric)` })), ...school().rubrics.map(x => ({ value: x.match[0], label: `${x.match[0]} (exam criteria)` }))],
-  instructions: b => { known(b.agent); return { text: instructions(b.agent), custom: isCustom(b.agent) }; },
+  instructions: b => { known(b.agent); return { text: instructions(b.agent), custom: isCustom(b.agent), learned: b.agent === 'shared' ? [] : [...(b.agent === 'marking' ? [...new Set(listItems(i => i.agent === 'marking' && i.meta.first_marks).map(i => i.meta.criteria))].flatMap(c => corrections(c)?.notes.map(n => `${c}. ${n}`) ?? []) : []), ...habits(b.agent, knownNames(school()))] }; },
   'instructions/save': async b => {
     known(b.agent);
     await saveInstructions(b.agent, b.text == null ? null : need(b.text, 'The instructions', 20_000));

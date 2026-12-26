@@ -2,6 +2,7 @@ import { lastFeedback, listInputs, listItems, taskRubrics } from './db.js';
 import { config, daysUntil, schoolNow } from './config.js';
 import { matchRubric, matchTaskRubric } from './school.js';
 import { whoIs } from './people.js';
+import { corrections, examplesFor } from './learn.js';
 import { awayNow, lessonKey, lessons, readAbsence } from './absence.js';
 
 const S = { type: 'string' };
@@ -95,11 +96,12 @@ export const agents = [
     }),
     collect: (s, made = taskRubrics()) => listInputs('work').map(w => {
       const own = matchTaskRubric(made, w), rubric = own ?? matchRubric(s.rubrics, `${w.course} ${w.piece}`), before = lastFeedback(w.student, w.class);
+      const shown = rubric ? examplesFor(rubric, w.text) : { names: [], given: [] }, learned = rubric && corrections(rubric.name);
       return {
-        key: `work:${w.id}`, title: `${w.student}: ${w.piece}`, names: [w.student], text: w.text,
+        key: `work:${w.id}`, title: `${w.student}: ${w.piece}`, names: [w.student, ...shown.names], text: w.text,
         facts: `${w.student}, ${w.class}\n${w.course}\nTask: ${w.piece}\n\n${w.text}`, rubric, work: w, sample: w.sample,
         problem: !rubric && `No marking criteria match "${w.course}". Add them to your rubrics file in Settings.`,
-        payload: { course: w.course, task: w.piece, criteria: rubric?.criteria, guidance: rubric?.guidance, student_work: w.text, ...(own && { task_as_set: own.task, teacher_notes: own.notes }), ...(before && { last_feedback: before }) },
+        payload: { course: w.course, task: w.piece, criteria: rubric?.criteria, guidance: rubric?.guidance, student_work: w.text, ...(own && { task_as_set: own.task, teacher_notes: own.notes }), ...(before && { last_feedback: before }), ...(shown.given.length && { marked_examples: shown.given }), ...(learned?.notes.length && { past_corrections: learned.notes }) },
       };
     }),
     toItem(out, job) {
@@ -113,13 +115,25 @@ export const agents = [
         if (!found) warnings.push(`The quotation given for ${c.code} is not in the student's work, so check that mark closely.`);
         return { code: c.code, name: c.name, max: c.max, mark, evidence: o.evidence, reason: o.reason, found: !!found };
       });
+      // A second, separate mark. A wide gap means the piece is hard to place, so the teacher should look closely.
+      let twice;
+      if (out.second === null) warnings.push('The second mark could not run, so this was marked only once.');
+      else if (out.second) {
+        for (const m of marks) { const o = out.second.find(x => x.code === m.code); if (Number.isFinite(o?.mark)) m.second = Math.max(0, Math.min(m.max, Math.round(o.mark))); }
+        if (marks.every(m => m.second != null)) {
+          const add = k => marks.reduce((a, m) => a + m[k], 0), first = add('mark'), second = add('second'), max = add('max'), apart = marks.filter(m => Math.abs(m.mark - m.second) >= Math.max(2, Math.ceil(m.max / 4)));
+          twice = { first, second, max };
+          if (Math.abs(first - second) >= Math.max(2, Math.ceil(max / 10))) warnings.unshift(`Marked twice, and the totals were far apart: ${first} and ${second} out of ${max}. Read this one closely.`);
+          else if (apart.length) warnings.unshift(`Marked twice. The marks for ${apart.map(m => `${m.code} (${m.mark} and ${m.second})`).join(' and ')} were far apart, so check those.`);
+        } else warnings.push('The second mark was incomplete, so treat this as marked once.');
+      }
       if (out.confidence === 'low') warnings.push('The agent was not confident in these marks.');
       if (out.authenticity_note) warnings.push(`Worth a conversation: ${out.authenticity_note}`);
       if (out.welfare_concern) warnings.unshift(`Possible welfare concern: ${out.welfare_concern} Follow the school's safeguarding procedure.`);
       return {
         action: 'record_mark', priority: out.welfare_concern ? 'urgent' : 'normal', title: job.title, summary: out.summary,
         draft: out.feedback, source: job.facts,
-        meta: { marks, confidence: out.confidence, coursework: !!job.work.coursework, criteria: job.rubric.name, course: job.work.course, student: job.work.student, class: job.work.class, piece: job.work.piece, warnings },
+        meta: { marks, ...(twice && { twice }), confidence: out.confidence, coursework: !!job.work.coursework, criteria: job.rubric.name, course: job.work.course, student: job.work.student, class: job.work.class, piece: job.work.piece, warnings },
       };
     },
     demo: job => job.sample,
