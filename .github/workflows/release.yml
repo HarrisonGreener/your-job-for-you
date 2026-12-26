@@ -1,5 +1,6 @@
 name: Build the app
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths-ignore: ['**.md', 'docs/**']
