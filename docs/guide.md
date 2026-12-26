@@ -154,7 +154,7 @@ To go back to the page you were on, use the arrow at the top. It works on a comp
 | **Home** | What needs you today, your to-do list and what's coming up |
 | **Schedule** | Your meetings, events and lessons |
 | **Emails** | Replies ready to check, sorted into parents, students, staff and others |
-| **Create work** | Worksheets, homework, quizzes and practice papers |
+| **Create work** | Worksheets, homework, quizzes and practice papers. The **Rubrics** tab at the top has every marking rubric, by year group |
 | **Mark work** | Suggested marks and feedback, what to teach a class again, and notes on consistent marking |
 | **Cover** | Teachers who are away, and lessons for whoever covers them |
 | **Students** | Who needs support, reports, and exam entries |
@@ -179,7 +179,7 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 ![An essay with suggested marks and feedback](marking.jpg)
 
 - Each mark has a reason and usually a quotation. Change any mark before you approve it.
-- Each essay is marked twice. If the two marks are far apart, you'll see a warning.
+- Each essay is marked twice, and the mark you see is between the two. If the two marks are far apart, it is marked a third time, the middle mark is used, and you'll see a note.
 - **Show it how you mark** lets you add essays your teachers have already marked. A low, a middle and a high one work best.
 
 ## Part 4: How do I...?
@@ -191,7 +191,9 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 | Give every expert the same instructions | **Create work > Experts > Instructions every expert follows** |
 | Mark an essay | **Mark work > New**. Paste the essay or add the document, then click **Mark this** |
 | Download work or marking as a PDF | Open it under **Approved** and click **Download PDF** |
+| Download a marking rubric as a PDF | **Create work > Rubrics**, then **Download PDF** next to the one you want. They are sorted by year group |
 | Change the font, size, spacing or colours of a PDF | **Settings > How PDFs look** |
+| Deal with a scam email | Don't reply or open its links. The app says **This looks like a scam** and writes no reply. Tell your IT team, then click **I have dealt with this** |
 | Have a reply rewritten | Open it, click **Ask for a rewrite** and say what to change |
 | Offer someone a time to meet | Open their email and click **Add these times to the reply** |
 | Discuss something from an email at the next meeting | Open a staff email and click **Add to next meeting** |

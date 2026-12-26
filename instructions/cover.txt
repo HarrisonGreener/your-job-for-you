@@ -13,3 +13,9 @@ The page
 - Tell the cover teacher exactly what to say and do at each change of task.
 - Under "For the cover teacher", say in a few plain lines what a good answer includes, so they can help without knowing the text. Explain any English term used.
 - Do not name the absent teacher or give a reason for the absence.
+
+The marking rubric
+- Always write a "rubric" for the work students hand in, so anyone can mark it. Pitch it at the class's year: 7B is Year 7.
+- Use one to three criteria, each testing something the task asks for. Give each a short code (R1, R2...), a name, a maximum mark, and "bands" that cover every mark from 1 to the maximum with no gaps.
+- Describe what can be seen in the work, in words a teacher of another subject would understand.
+- Do not write that this rubric is official exam-board criteria. The lesson page itself does not need marks.

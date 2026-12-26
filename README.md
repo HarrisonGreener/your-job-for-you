@@ -29,11 +29,15 @@ Shows what needs you today, most important first, with your to-do list and what'
 - **Writes a calm reply to every email.** You edit it, then send it.
 - **Sorts them** into parents, students, staff and others, with urgent and worrying ones first.
 - **Lists what you need to do** from each one.
+- **Warns you about scams.** If an email looks like a trick to get a password or money, it tells you and doesn't write a reply.
 - **Adds your own ending,** with your name, job title, school and phone number.
 - **Stops you sending a reply with a gap** that still needs filling in.
 
 ### Create work
-- **Makes** worksheets, homework, essay questions, reading tasks, quizzes, practice papers and revision guides, each with teacher notes and a marking rubric.
+- **Makes** worksheets, homework, essay questions, reading tasks, quizzes, practice papers and revision guides, each with teacher notes.
+- **Always comes with a marking rubric.** Every piece of work for students gets one, including cover lessons and follow-up tasks. The app won't let you approve work without it.
+- **Keeps rubrics in their own tab.** Open **Create work > Rubrics** to find them by year group and download each one as its own PDF. Each rubric is written for the year the work is for, so a Year 7 rubric uses Year 7 skills and words.
+- **Checks the rubric too.** It tells you if any mark has no description.
 - **Experts for each year group.** Add one for any year from Year 1 to Year 13 and give it that year's curriculum PDFs. It reads them before it makes anything, and never reads another expert's documents.
 - **Keeps the level right.** It refuses requests such as GCSE work for Year 7, and warns you if finished work mentions another year or level.
 - **Picks the expert for you** when an email asks for work and makes the year, student or topic clear.
@@ -42,12 +46,12 @@ Shows what needs you today, most important first, with your to-do list and what'
 
 ### Mark work
 - **Marks essays against your criteria,** with a reason for each mark and feedback for the student.
-- **Marks each essay twice** and tells you if the two marks are far apart.
+- **Marks each essay twice** and suggests a mark between the two. If the two marks are far apart, it marks a third time, uses the middle mark and tells you.
 - **Learns how you mark** from essays your teachers have marked and marks you change.
 - **Plans the next lesson** from what a class found hard, and checks that teachers mark in the same way.
 
 ### Cover
-Marks a teacher as away when they email to say so, writes the cover lesson, and shows who is free.
+Marks a teacher as away when they email to say so, writes the cover lesson with its own marking rubric, and shows who is free.
 
 ### Students, Planning and Department
 - **Students:** support plans, reports, and exam entries and deadlines
@@ -202,7 +206,7 @@ To make a worksheet or quiz, open **Create work**. You can drop in Word, PowerPo
 
 **Your schedule.** Open **Schedule** to see what's coming up. Answer anything under **Is this right?**, and use **Find a time** to fit something in. If you have a two-week timetable, check that it says the right week after a holiday.
 
-**Download a PDF.** Open approved work or marking and choose **Download PDF**. To change how it looks, open **Settings > How PDFs look**.
+**Download a PDF.** Open approved work or marking and choose **Download PDF**. The work, teacher notes and rubric are separate files, so you can give students only the work. All your rubrics are also in **Create work > Rubrics**, sorted by year. To change how it looks, open **Settings > How PDFs look**.
 
 ## What happens in the background
 
@@ -215,7 +219,7 @@ While your computer is on, the app does all of this by itself. It only writes dr
 3. Looks for worrying words and puts those emails at the top at once, even before a reply is written.
 4. Writes a reply, lists what you need to do, and adds anything you're invited to to your schedule. Nobody is told you're coming until you send the reply.
 5. If a teacher writes to say they'll be away, marks them as away, finds their lessons in your timetable and writes the cover work. A student's email never does this. You can also mark a teacher as away yourself in **Cover**, which shows who has no lesson at that time.
-6. Marks new work against your criteria, or the rubric that was made with the task. It marks each piece twice, separately, and tells you if the two marks are far apart.
+6. Marks new work against your criteria, or the rubric that was made with the task. It marks each piece twice, separately. If the two marks are far apart, it marks a third time and uses the middle one.
 
 **Every day and week**
 

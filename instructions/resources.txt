@@ -29,7 +29,7 @@ The marking rubric
 - Use two to five criteria, each testing something the task actually asks for. For quizzes and short questions, use one criterion per question or group of questions.
 - Give each criterion a short code (R1, R2...), a name, a maximum mark, and "bands" that cover every mark from 1 to the maximum with no gaps or overlaps.
 - Describe what can be seen in the work ("explains the effect of a chosen word"), not vague praise ("good analysis"). Each band should differ from the next in quality, not just in how many points are made.
-- The top band must be reachable by a strong student of that age in the time given.
+- Write it for the year group the work is for. The top band must be reachable by a strong student of that age in the time given, and the wording must suit what that year is taught.
 - Any marks shown on the student version must add up to the rubric total.
 - If marking criteria are supplied, use their skills and wording as the model, but never call yours official exam-board criteria.
 

@@ -10,22 +10,27 @@ export function knownNames(s, extra = []) {
 /** Swaps names, emails and phone numbers for placeholders. `restore` puts them back. */
 export function pseudonymiser(names) {
   const tokens = new Map(), back = new Map();
+  const fulls = [...new Set(names.filter(n => /\s/.test(n)))], parts = new Map();
+  /** "Arjun" gets [[NAME3B]] when only one person, [[NAME3]], has that name, so the AI can tell they are the same. */
+  const partOf = v => { const whose = fulls.filter(n => n !== v && n.split(/\s+/).includes(v)); if (whose.length !== 1) return null; const base = token(whose[0], 'NAME').slice(2, -2), n = (parts.get(base) ?? 0) + 1; parts.set(base, n); return n < 26 ? `[[${base}${String.fromCharCode(65 + n)}]]` : null; };
   const token = (v, p) => {
-    if (!tokens.has(v)) { const t = `[[${p}${tokens.size + 1}]]`; tokens.set(v, t); back.set(t, v); }
+    if (!tokens.has(v)) { const t = p === 'NAME' && partOf(v) || `[[${p}${tokens.size + 1}]]`; tokens.set(v, t); back.set(t, v); }
     return tokens.get(v);
   };
   const sorted = [...names].sort((a, b) => b.length - a.length);
   const nameRe = sorted.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${sorted.map(esc).join('|')})(?![\\p{L}\\p{N}])`, 'gu') : null;
   const hideText = t => {
     t = t.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, v => token(v, 'EMAIL'))
-      .replace(/(?<![\w[])\+?\d[\d\s-]{6,}\d(?!\w)/g, v => /^\d{4}-\d\d-\d\d$/.test(v) ? v : token(v, 'PHONE'));
+      .replace(/(?<![\w[])\+?\d(?:[ -]?\d){7,}(?!\w)/g, v => /^\d{4}-\d\d-\d\d$/.test(v) ? v : token(v, 'PHONE'));
     return nameRe ? t.replace(nameRe, v => token(v, 'NAME')) : t;
   };
   const walk = (x, f) => typeof x === 'string' ? f(x) : Array.isArray(x) ? x.map(y => walk(y, f))
     : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v, f)])) : x;
+  // The AI sometimes makes up a short code for a person's first name. That's clear when the name has two parts. If not, the full name is used.
+  const short = m => { const full = /[A-Z]\]\]$/.test(m) && back.get(m.replace(/[A-Z]\]\]$/, ']]')), w = full ? full.split(/\s+/) : []; return w.length === 2 ? w[0] : full || undefined; };
   return {
     hide: x => walk(x, hideText),
-    restore: x => walk(x, t => t.replace(/\[\[[A-Z]+\d+\]\]/g, m => back.get(m) ?? m)),
+    restore: x => walk(x, t => t.replace(/\[\[[A-Z]+\d+[A-Z]?\]\]/g, m => back.get(m) ?? short(m) ?? m).replace(/(?<![\w[])(?:NAME|EMAIL|PHONE)\d+[A-Z]?(?![\w\]])/g, m => back.get(`[[${m}]]`) ?? m)),
   };
 }
 

@@ -12,22 +12,25 @@ const obj = p => ({ type: 'object', properties: p, required: Object.keys(p) });
 const list = items => ({ type: 'array', items });
 
 const DOC = obj({ summary: S, document: S, checks: list(S) });
+export const RUBRIC = obj({ rubric: list(obj({ code: S, name: S, max: { type: 'integer' }, bands: S })) });
+/** Anything students will do must come with a rubric. An agent with `makes` can't be approved without one. */
+const WORK = obj({ ...DOC.properties, ...RUBRIC.properties });
 const lines = a => a.map(x => `- ${x}`).join('\n');
 const weekOf = d => { const x = new Date(d + 'T00:00Z'); x.setUTCDate(x.getUTCDate() - (x.getUTCDay() + 6) % 7); return x.toISOString().slice(0, 10); };
 const num = v => v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v);
 
 /** Builds an agent that writes a document from the department's files. `gather` does the facts in code. */
 const documentAgent = a => ({
-  kind: 'document', schema: DOC, draftField: 'document', factual: true, ...a,
+  kind: 'document', schema: a.makes ? WORK : DOC, draftField: 'document', factual: true, ...a,
   collect(s) {
     const today = schoolNow().date;
     return a.gather(s, today).map(j => ({ priority: 'normal', key: `${j.slug}:${a.every === 'day' ? today : weekOf(today)}`, ...j }));
   },
   toItem: (out, job) => ({
     action: a.action ?? 'save_doc', priority: job.priority, title: job.title, summary: out.summary,
-    draft: out.document, source: job.facts, meta: { warnings: out.checks, ...job.meta },
+    draft: out.document, source: job.facts, meta: { warnings: out.checks, ...(a.makes && { rubric: tidyRubric(out.rubric) }), ...job.meta },
   }),
-  demo: job => ({ summary: job.demo.summary, document: job.demo.document, checks: job.demo.checks ?? [] }),
+  demo: job => ({ summary: job.demo.summary, document: job.demo.document, checks: job.demo.checks ?? [], ...(job.demo.rubric && { rubric: job.demo.rubric }) }),
 });
 
 const gapStudents = s => s.students.map(x => ({ ...x, l: num(x.latest), p: num(x.previous), t: num(x.target) }))
@@ -59,11 +62,24 @@ function exampleWork(q, year, x, read) {
     checks: [], rubric: [{ code: 'R1', name: 'Finding and choosing', max: 4, bands: '3-4: chooses well and says why. 1-2: makes a simple choice.' }, { code: 'R2', name: 'Explaining and writing', max: 6, bands: '5-6: clear and developed. 3-4: clear in places. 1-2: a simple attempt.' }],
   };
 }
+const total = (list, k) => list.reduce((a, m) => a + m[k], 0);
+/** The gap at which two markers' totals are too different to choose between: a tenth of the marks. */
+const WIDE = max => Math.max(2, Math.ceil(max / 10));
+export const farApart = (one, two, criteria) => {
+  const pairs = criteria.map(c => ({ max: c.max, a: one?.find(x => x.code === c.code)?.mark, b: two?.find(x => x.code === c.code)?.mark }));
+  return pairs.every(p => Number.isFinite(p.a) && Number.isFinite(p.b)) && Math.abs(total(pairs, 'a') - total(pairs, 'b')) >= WIDE(total(pairs, 'max'));
+};
+/** What to call someone: the name they signed with, or their first name if their address shows which part is the surname, as in p.nair. Null if neither is clear. */
+export const signedAs = (name, body, email = '') => {
+  const words = String(name).trim().split(/\s+/), parts = words.flatMap((_, a) => words.slice(a).map((_, b) => words.slice(a, a + b + 1).join(' '))).filter(p => p.length > 1 && p !== words.join(' ') && p !== words.at(-1));
+  const ends = String(body).split(/^(?:from:|-{2,}|on .* wrote:)/im)[0].split(/[\n.,!?]+/).map(x => x.trim().toLowerCase()).filter(Boolean).slice(-4);
+  return parts.sort((a, b) => b.length - a.length).find(p => ends.includes(p.toLowerCase())) ?? (words.length > 1 && email.split('@')[0].toLowerCase().split(/[._-]/).slice(1).at(-1) === words.at(-1).toLowerCase() ? words.slice(0, -1).join(' ') : null);
+};
 export const agents = [
   {
     id: 'inbox', name: 'Emails', kind: 'input', input: 'email', every: 'poll', personal: true, draftField: 'reply', factual: true,
     does: 'Reads and sorts every email from parents, students, staff and others, drafts a calm reply, and lists what you need to do.',
-    schema: obj({ category: S, urgent: { type: 'boolean' }, summary: S, reply: S, welfare_concern: S,
+    schema: obj({ category: S, urgent: { type: 'boolean' }, summary: S, scam: { type: 'boolean' }, reply: S, welfare_concern: S,
       actions: list(obj({ text: S, button: { type: 'string', enum: ['none', 'create_work'] }, topic: S })),
       absence: obj({ away: { type: 'boolean' }, from: S, to: S, lessons: list(obj({ date: S, period: S, class: S, topic: S, text: S })) }),
       events: list(obj({ title: S, date: S, start: S, end: S, place: S, change: { type: 'string', enum: ['new', 'moved', 'cancelled'] } })), next_meeting: S, wants_to_meet: { type: 'boolean' } }),
@@ -83,21 +99,26 @@ export const agents = [
           upcoming_deadlines: s.deadlines.filter(d => daysUntil(d.date) >= 0).slice(0, 8),
         },
         email: { to: m.from_email, subject: /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`, threadId: m.threadId, messageId: m.messageId, received: m.received },
-        person, known: sure, how, sample: m.sample, sent: schoolNow(m.received ? new Date(m.received) : undefined).date,
+        person, known: sure, how, body: m.body, sample: m.sample, sent: schoolNow(m.received ? new Date(m.received) : undefined).date,
       };
     }),
     toItem(out, job) {
       // Only a known teacher is marked as away. If the app is only guessing that it's a teacher, the user is asked first.
       const { absence, problem } = out.absence?.away && job.person ? readAbsence(out.absence, job.person, job.key) : {};
       // Nothing about a worry over someone's safety goes on a schedule or an agenda.
-      const events = out.welfare_concern ? [] : readEvents(out.events, job), raise = !out.welfare_concern && job.person && job.known && out.next_meeting?.trim();
+      // Answering a scam only tells the sender that someone reads the address, so there is nothing to send. A known sender may have been copied or hacked, so that one stays with the user.
+      const scam = out.scam && !out.welfare_concern, stop = scam && !job.known;
+      const events = out.welfare_concern || scam ? [] : readEvents(out.events, job), raise = !out.welfare_concern && job.person && job.known && out.next_meeting?.trim();
+      const first = ['staff', 'student'].includes(job.from) && signedAs(job.names[0], job.body, job.email.to), reply = first ? ['Dear', 'Hi', 'Hello'].reduce((t, hi) => t.startsWith(`${hi} ${job.names[0]},`) ? `${hi} ${first}${t.slice(hi.length + 1 + job.names[0].length)}` : t, out.reply) : out.reply;
+      const top = reply.split(/\n(?=kind regards|best wishes|many thanks)/i)[0], odd = /\b(?:the|my|these) (?:sources|supplied (?:files|documents))\b|\bthe Head of English\b/i.exec(top);
       return {
-      action: 'send_email', priority: out.urgent || out.welfare_concern ? 'urgent' : 'normal', title: job.title, summary: out.summary,
-      draft: out.reply, source: job.facts,
+      action: stop ? 'acknowledge' : 'send_email', priority: out.urgent || out.welfare_concern || scam ? 'urgent' : 'normal', title: job.title, summary: out.summary,
+      draft: stop ? '' : reply, source: job.facts,
       meta: {
         ...job.email, category: out.category, from: job.from, ...(absence && (job.known ? { absence } : { maybe_away: absence })), actions: out.actions.filter(a => a.text.trim()), ...(events.length && { events }), ...(raise && { raise }), ...(out.wants_to_meet && !out.welfare_concern && { meet: true }),
         warnings: [
-          problem, !absence && job.known && job.person && awayNow(job.person.name) && `${job.person.name} is marked as away. If that has changed, choose Not away in Cover.`, out.welfare_concern && `Possible welfare concern: ${out.welfare_concern} Follow the school's safeguarding procedure first. A reply does not replace it.`,
+          scam && `This looks like a scam. Don\u2019t reply, open its links, pay anything or give a password. ${stop ? 'No reply was written. If you know it\u2019s genuine, answer it from your own email.' : 'It seems to come from someone you know, so check with them in person or by phone first.'}`,
+          !stop && odd && `The reply says \u201c${odd[0]}\u201d, which sounds odd coming from you. Reword that sentence before you send it.`, problem, !absence && job.known && job.person && awayNow(job.person.name) && `${job.person.name} is marked as away. If that has changed, choose Not away in Cover.`, out.welfare_concern && `Possible welfare concern: ${out.welfare_concern} Follow the school's safeguarding procedure first. A reply does not replace it.`,
           !job.known && `This address is not in your school files (${job.how.replace(/^./, x => x.toLowerCase())}). Check who they are before sharing anything.`,
         ].filter(Boolean),
       },
@@ -142,8 +163,19 @@ export const agents = [
         if (marks.every(m => m.second != null)) {
           const add = k => marks.reduce((a, m) => a + m[k], 0), first = add('mark'), second = add('second'), max = add('max'), apart = marks.filter(m => Math.abs(m.mark - m.second) >= Math.max(2, Math.ceil(m.max / 4)));
           twice = { first, second, max };
-          if (Math.abs(first - second) >= Math.max(2, Math.ceil(max / 10))) warnings.unshift(`Marked twice, and the totals were far apart: ${first} and ${second} out of ${max}. Read this one closely.`);
+          const third = Array.isArray(out.third) && marks.every(m => Number.isFinite(out.third.find(x => x.code === m.code)?.mark)) ? out.third : null;
+          if (third) {
+            for (const m of marks) {
+              const o = third.find(x => x.code === m.code), last = Math.max(0, Math.min(m.max, Math.round(o.mark))), middle = [m.mark, m.second, last].sort((a, b) => a - b)[1];
+              if (middle !== m.mark) m.reason = (middle === m.second ? out.second.find(x => x.code === m.code) : o).reason || m.reason;
+              m.mark = middle;
+            }
+            twice.third = third.reduce((a, x) => a + (marks.some(m => m.code === x.code) ? Math.round(x.mark) : 0), 0);
+            warnings.unshift(`The first two marks were far apart (${first} and ${second} out of ${max}), so it was marked a third time (${twice.third}). The middle mark for each skill is shown. Read this one closely.`);
+          } else if (Math.abs(first - second) >= WIDE(max)) warnings.unshift(`Marked twice, and the totals were far apart: ${first} and ${second} out of ${max}. Read this one closely.`);
           else if (apart.length) warnings.unshift(`Marked twice. The marks for ${apart.map(m => `${m.code} (${m.mark} and ${m.second})`).join(' and ')} were far apart, so check those.`);
+          // Neither marker is more right than the other, so meet in the middle. A half goes to the first, whose reason is shown.
+          if (!third) { for (const m of marks) m.mark = m.mark > m.second ? Math.ceil((m.mark + m.second) / 2) : Math.floor((m.mark + m.second) / 2); if (add('mark') !== first) twice.between = true; }
         } else warnings.push('The second mark was incomplete, so treat this as marked once.');
       }
       if (out.confidence === 'low') warnings.push('The agent was not confident in these marks.');
@@ -158,10 +190,9 @@ export const agents = [
     demo: job => job.sample,
   },
   {
-    id: 'resources', name: 'Student work writer', kind: 'input', input: 'request', every: 'poll', personal: false, draftField: 'document',
+    id: 'resources', name: 'Student work writer', kind: 'input', input: 'request', makes: true, every: 'poll', personal: false, draftField: 'document',
     does: 'Writes worksheets, essay questions, homework, quizzes and mock papers from your curriculum.',
-    schema: obj({ summary: S, document: S, teacher_notes: S, checks: list(S),
-      rubric: list(obj({ code: S, name: S, max: { type: 'integer' }, bands: S })) }),
+    schema: obj({ summary: S, document: S, teacher_notes: S, checks: list(S), ...RUBRIC.properties }),
     collect: s => listInputs('request').map(q => {
       const words = `${q.topic} ${q.course}`.toLowerCase(), x = getExpert(q.expert), year = q.year ?? yearIn(q.course), read = x?.docs.length ? reading(x, q.topic) : null;
       const units = s.curriculum.filter(u => (!year || !yearIn(u.year) || yearIn(u.year) === year) && (words.includes(u.unit.toLowerCase()) || words.includes(u.text.toLowerCase()) || q.course.includes(u.year)));
@@ -182,14 +213,14 @@ export const agents = [
     toItem: (out, job) => ({
       action: 'save_doc', priority: 'normal', title: job.title, summary: out.summary, draft: out.document, source: job.facts,
       meta: {
-        teacher_notes: out.teacher_notes, course: job.payload.request.course, ...(job.expert && { expert: job.expert }), rubric: tidyRubric(out.rubric),
-        warnings: [...job.gaps, ...levelWarnings(job.year, [out.document, out.teacher_notes, ...(out.rubric ?? []).map(c => `${c.code} ${c.name} ${c.bands}`)].join('\n')), ...out.checks, ...(out.rubric?.length ? [] : ['No rubric was written. Ask for a rewrite before using this for marking.'])],
+        teacher_notes: out.teacher_notes, course: job.payload.request.course, year: job.year, ...(job.expert && { expert: job.expert }), rubric: tidyRubric(out.rubric),
+        warnings: [...job.gaps, ...levelWarnings(job.year, [out.document, out.teacher_notes, ...(out.rubric ?? []).map(c => `${c.code} ${c.name} ${c.bands}`)].join('\n')), ...out.checks],
       },
     }),
     demo: job => job.sample,
   },
   documentAgent({
-    id: 'reteach', factual: false, name: 'Whole-class feedback', every: 'day', at: '16:00', personal: true,
+    id: 'reteach', makes: true, factual: false, name: 'Whole-class feedback', every: 'day', at: '16:00', personal: true,
     does: 'Turns a class\u2019s approved marks into a one-page plan for what to teach again.',
     gather() {
       const done = listItems(i => i.agent === 'marking' && i.status === 'done' && i.meta.marks), recent = i => Date.now() - new Date(i.decided) < 864e5;
@@ -198,7 +229,8 @@ export const agents = [
         for (const m of g.flatMap(i => i.meta.marks)) { const x = sums[m.code] ??= { name: m.name, got: 0, max: 0 }; x.got += m.mark; x.max += m.max; }
         const skills = Object.entries(sums).map(([code, x]) => ({ code, name: x.name, pc: Math.round(x.got / x.max * 100) })).sort((a, b) => a.pc - b.pc), low = skills[0], top = skills.at(-1);
         const facts = `${c}: ${piece}\nPieces marked: ${g.length}\n\nAverage by skill\n${lines(skills.map(x => `${x.name} (${x.code}): ${x.pc}%`))}\n\nFeedback given\n${g.map(i => i.draft).join('\n\n')}`;
-        return { slug: `reteach-${c}-${piece}`, title: `Next lesson for ${c}: ${piece}`, facts, names: g.map(i => i.meta.student), demo: {
+        return { slug: `reteach-${c}-${piece}`, title: `Next lesson for ${c}: ${piece}`, facts, names: g.map(i => i.meta.student), meta: { course: c || piece, year: yearIn(c) }, demo: {
+          rubric: [{ code: 'R1', name: 'Improving the sentence', max: 4, bands: '3-4: the new sentence explains one exact detail. 1-2: the sentence has changed, but the detail is only named.' }],
           summary: `Based on ${g.length} pieces, ${low.name.toLowerCase()} needs teaching again first.`,
           document: `Next lesson: ${c}\n${piece}\n\nWhat went well\n${top.name} was the strongest skill, at ${top.pc}% on average.\n\nWhat to teach again\n${low.name}, at ${low.pc}% on average. Students may be naming a point without explaining it. Show how a single detail can carry a whole sentence of explanation.\n\nShow this example\n"The house is described as holding its breath. A house can't breathe, so the writer makes the silence feel alive, as if something is waiting."\n\nDo it now (12 minutes)\nFind the weakest sentence in your second paragraph. Rewrite it so that it explains one detail in the way the example does.\n\nCheck\nWhich word did you choose, and what does it make the reader feel?\n\nStretch\nOffer a second reading of the same detail.`,
           checks: g.length < 8 ? [`This is based on only ${g.length} pieces of work, so treat it as a first impression.`] : [] } };
@@ -229,7 +261,7 @@ export const agents = [
     does: 'Finds students below target or dropping, and drafts a support plan.',
     gather(s) {
       const g = gapStudents(s); if (!g.length) return [];
-      const facts = lines(g.map(x => `${x.name}, ${x.class} (${x.teacher}): latest ${x.l}%, previous ${x.p ?? '?'}%, target ${x.t}%${skillsShown(x)}`));
+      const facts = lines(g.map(x => `${x.name}, ${x.class}, taught by ${x.teacher}: latest ${x.l}%, previous ${x.p ?? '?'}%, target ${x.t}%${skillsShown(x)}`));
       return [{ slug: 'progress', title: `${g.length} students to support`, facts, demo: {
         summary: `${g.length} students are 10 or more points below target, or have dropped by 8 or more.`,
         document: `Support plan\n\nStudents\n${facts}\n\nNext four weeks\n- Class teacher holds a ten-minute conversation with each student and agrees one target.\n- Weekly small-group session on analytical paragraphs, using work from the student's own book.\n- Re-assess with one timed response in week four.\n\nReview\nBring the results to the first department meeting after week four.`,
@@ -260,7 +292,7 @@ export const agents = [
     }),
   }),
   documentAgent({
-    id: 'cover', factual: false, name: 'Cover work', every: 'day', at: '06:30', personal: false,
+    id: 'cover', makes: true, factual: false, name: 'Cover work', every: 'day', at: '06:30', personal: false,
     does: 'Writes a ready-to-use lesson when a teacher is away.',
     once: true, // one lesson, one draft: it is not written again each day
     gather: s => lessons(s).filter(c => { const d = daysUntil(c.date); return d >= 0 && d <= 14; }).filter(c => !listItems(i => i.agent === 'cover' && i.key.startsWith(`cover-${c.date}-${c.class}-${c.period}:`)).length).map(c => { // that was the key before version 0.5
@@ -268,7 +300,8 @@ export const agents = [
       const year = c.class.match(/\d+/)?.[0], unit = s.curriculum.find(u => c.text && u.text.toLowerCase() === c.text.toLowerCase() && year && u.year.match(/\d+/)?.[0] === year);
       // The absent teacher's name stays out: the lesson does not need it.
       const facts = `${c.date}, period ${c.period}\nClass: ${c.class}\nTopic: ${c.topic}\nText: ${c.text}${unit ? `\nUnit they are studying: ${unit.unit} (${unit.year}, ${unit.term})` : ''}`;
-      return { key: lessonKey({ ...c, period: c.period === 'to confirm' ? '' : c.period }), title: `Cover: ${c.class}, period ${c.period}`, priority: daysUntil(c.date) <= 1 ? 'urgent' : 'normal', facts, demo: {
+      return { key: lessonKey({ ...c, period: c.period === 'to confirm' ? '' : c.period }), title: `Cover: ${c.class}, period ${c.period}`, priority: daysUntil(c.date) <= 1 ? 'urgent' : 'normal', facts, meta: { course: c.class, year: yearIn(c.class) }, demo: {
+        rubric: [{ code: 'R1', name: 'Choosing details', max: 4, bands: '3-4: both details fit the topic well. 1-2: one detail fits, or both are general.' }, { code: 'R2', name: 'Explaining them', max: 6, bands: '5-6: explains clearly why both details matter. 3-4: explains one well. 1-2: mostly retells what happens.' }],
         summary: `A 60-minute lesson on ${c.topic} for ${c.date}.`,
         document: `Cover lesson: ${c.class}\n${c.date}, period ${c.period}\n\n0 to 5 minutes\nIn silence, write down three things you remember about ${c.text}.\n\n5 to 25 minutes\nRe-read the section you studied last lesson. Choose three details that matter to ${c.topic} and note why each matters.\n\n25 to 50 minutes\nWrite two paragraphs that use your best two details.\n\n50 to 60 minutes\nSwap with a partner. Underline the clearest sentence and suggest one improvement.\n\nCollect in\nThe two paragraphs, with names on.`,
         checks: [] } };

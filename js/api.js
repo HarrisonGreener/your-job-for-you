@@ -49,6 +49,7 @@ const UNTOLD = 'You are signed out here, but ChatGPT could not be told. To be su
 
 export const routes = {
   state: () => ({
+    rubrics: taskRubrics().map(({ id, title, course, year, criteria }) => ({ id, title, course, year, criteria })),
     title: device.title || 'Your Job For You', mode: config.mode, ai: config.ai, limit: config.limit, account: config.account, tz: config.tz, paused: setting('paused', false),
     students: own() ? school().students.length : null, google: { ready: !!config.google?.ready, linked: googleLinked() }, phone: config.account?.phone ?? {}, startup: config.account?.startup ?? {},
     pending: listItems(i => i.status === 'pending' || i.status === 'failed').sort((a, b) => (b.action === 'acknowledge') - (a.action === 'acknowledge') || (b.priority === 'urgent') - (a.priority === 'urgent') || a.id - b.id),

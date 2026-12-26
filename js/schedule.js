@@ -24,7 +24,7 @@ export function readEvents(list, { person, known, text, sent }) {
   return (list ?? []).slice(0, 5).map(x => {
     const change = ['moved', 'cancelled'].includes(x.change) ? x.change : 'new', date = dateOf(x.date ?? ''), start = clock(x.start), end = clock(x.end), title = tidy(x.title, 120);
     if (!title || change !== 'cancelled' && (!real(date) || daysUntil(date) < 0 || daysUntil(date) > 400)) return null;
-    const e = { title, date: real(date) ? date : '', start, end: start && end > start ? end : '', place: tidy(x.place, 120), change };
+    const e = { title, date: real(date) ? date : '', start, end: start && end > start ? end : '', place: tidy(String(x.place ?? '').replace(/\s*\[[^\]]*\]/g, ''), 120), change };
     return { ...e, sure: change === 'new' && !!person && !!known && stated(e, text, sent) };
   }).filter(Boolean);
 }

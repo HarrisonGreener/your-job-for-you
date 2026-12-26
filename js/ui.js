@@ -9,7 +9,7 @@ import { CHOICES, fontCss, makePdf, markSheet } from './pdf.js';
 import { hold, local, LocalError, onPhone, UNREACHABLE } from './local.js';
 import { qr } from './qr.js';
 import { FOLDERS, folderOf } from './folders.js';
-import { gapIn, putBack, tick, UserError } from './runner.js';
+import { gapIn, putBack, rubricText, tick, UserError } from './runner.js';
 
 const $ = s => document.querySelector(s);
 /** Builds elements. Text always goes in as text, so nothing in an email can run as code. */
@@ -139,13 +139,13 @@ function detail(i) {
     h('div.row.tags', {}, i.priority === 'urgent' && h('span.tag.red', {}, 'Urgent'), m.coursework && h('span.tag.gold', {}, 'Coursework'), h('span.tag', {}, m.expert ? `Made by ${m.expert.name}` : m.category || agentName(i.agent))),
     h('h2', {}, i.title), h('p.soft', {}, dates(i.summary)), mover(i),
     i.status === 'failed' && h('ul.warn.red', {}, h('li', {}, i.result)),
-    m.warnings?.length > 0 && h('ul.warn' + (i.priority === 'urgent' && ack ? '.red' : ''), {}, m.warnings.map(w => h('li', {}, w))),
+    m.warnings?.length > 0 && h('ul.warn' + (i.priority === 'urgent' && ack ? '.red' : ''), {}, m.warnings.slice(0, 4).map(w => h('li', {}, w)), m.warnings.length > 4 && h('details', {}, h('summary', {}, `${m.warnings.length - 4} more to check`), h('ul', {}, m.warnings.slice(4).map(w => h('li', {}, w))))),
     m.maybe_away && h('div.todos', {}, h('p', {}, `${m.maybe_away.teacher} says they will be away, but isn\u2019t in your staff list. Are they a teacher here?`), act('Yes, mark as away', 'Saving', () => api('away/add', { id: i.id }))),
     m.absence && S.away.some(a => a.teacher === m.absence.teacher && a.from === m.absence.from) && h('p.block', {}, `${m.absence.teacher} is marked as away. `, h('a', { href: '#cover' }, 'See the cover lessons')),
     todosFor(i).length > 0 && h('div.todos', {}, h('h4', {}, 'What you need to do'), todosFor(i).map(t => todo(t))), fromEmail(i),
     ack && original,
     !ack && [
-      m.marks && [h('h4', {}, 'Marks: ', total), h('p.small.soft', {}, m.criteria, m.twice && `. Marked twice: ${m.twice.first} and ${m.twice.second} out of ${m.twice.max}.`), m.marks.map((x, n) => h('div.mark', {}, h('div', {}, boxes[n], ` / ${x.max}`), h('div', {}, h('strong', {}, `${x.code} ${x.name}`), x.second != null && h('span.small.soft', {}, ` Second mark: ${x.second}`), h('p', {}, x.reason), x.evidence && h('p.small.soft', {}, `\u201c${x.evidence}\u201d`))))],
+      m.marks && [h('h4', {}, 'Marks: ', total), h('p.small.soft', {}, m.criteria, m.twice && `. ${m.twice.third != null ? `Marked three times: ${m.twice.first}, ${m.twice.second} and ${m.twice.third}` : `Marked twice: ${m.twice.first} and ${m.twice.second}`} out of ${m.twice.max}.${m.twice.between ? ' The marks shown are in between.' : ''}`), m.marks.map((x, n) => h('div.mark', {}, h('div', {}, boxes[n], ` / ${x.max}`), h('div', {}, h('strong', {}, `${x.code} ${x.name}`), x.second != null && h('span.small.soft', {}, ` Second mark: ${x.second}`), h('p', {}, x.reason), x.evidence && h('p.small.soft', {}, `\u201c${x.evidence}\u201d`))))],
       h('div.block', {}, h('label', { for: `d${i.id}` }, email ? 'Your reply' : marking ? 'Feedback to the student' : 'What it wrote'), email && h('p.small.soft', {}, `To ${m.to}`), draft, email && !S.ending.name && h('p.small', {}, h('a', { href: '#settings/ending' }, 'Add your name to the end of your emails'))),
       (email || marking) && original,
       rubric && h('details', { open: true }, h('summary', {}, h('span', {}, 'Marking rubric, ', worth)), h('p.small.soft', {}, 'The marking agent follows this when the work is handed in.'),
@@ -292,6 +292,14 @@ const pdfButton = (name, doc, label = 'Download PDF') => h('button', { type: 'bu
 const papers = i => i.status === 'done' && (i.meta.docs?.length > 0 || i.action === 'record_mark') && [sheets(i), h('p.small', {}, h('a', { href: '#settings/pdf' }, 'Change how PDFs look'))];
 const sheets = i => i.status === 'done' && (i.meta.docs?.length > 0 ? h('div.lines.papers', {}, i.meta.docs.map(d => h('div.row', {}, h('p.grow', {}, d.title), pdfButton(d.title, () => ({ title: d.title, parts: [{ text: d.text }] })), d.link ? link(d.link, 'Google Doc') : h('button.plain', { type: 'button', onclick: () => download(`${fileName(d.title)}.txt`, d.text) }, 'Text only'))))
   : i.action === 'record_mark' && i.meta.marks && h('div.row.papers', {}, h('p.grow', {}, 'Marks and feedback'), pdfButton(`${i.meta.student ?? ''} ${i.meta.piece ?? i.title}`, () => markSheet(i, new Date(i.decided).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: S.tz })))));
+/** The rubric for everything approved so far, by year group. They stay here when the work moves to History. */
+function rubricList() {
+  const all = S.rubrics.map(r => ({ ...r, year: r.year ?? yearIn(`${r.course} ${r.title}`) })), years = [...new Set(all.map(r => r.year))].sort((a, b) => (a ?? 99) - (b ?? 99));
+  const wait = queue(i => i.meta.rubric?.length > 0);
+  return [!all.length && !wait.length && h('div.card.block', {}, 'No rubrics yet. When you approve a piece of work, its rubric appears here.'),
+    wait.length > 0 && h('div.card.block', {}, h('h3', {}, 'Waiting for you'), h('p.small.soft', {}, 'Approve the work to download its rubric.'), h('div.lines', {}, wait.map(i => h('div.row', {}, h('p.grow', {}, i.title), h('a', { href: `#${areaOf(i)}/${i.id}` }, 'Check it'))))),
+    ...years.map(y => h('div.card', {}, h('h3', {}, y ? `Year ${y}` : 'Other'), h('div.lines.papers', {}, all.filter(r => r.year === y).reverse().map(r => h('div.row', {}, h('div.grow', {}, h('strong', {}, r.title), h('p.small.soft', {}, `${r.criteria.reduce((a, c) => a + c.max, 0)} marks: ${r.criteria.map(c => c.name).join(', ')}`)), pdfButton(`${r.title} (rubric)`, () => ({ title: `Marking rubric: ${r.title}`, parts: [{ text: rubricText(r) }] })))))))];
+}
 /** Lets the user put work in a different folder from the one it was sorted into. */
 const whoPicker = (id, email, kind, extra = []) => h('select', { id, 'aria-label': `Who ${email} is`, async onchange(e) { try { toast((await api('person', { email, kind: e.target.value === 'auto' ? null : e.target.value })).message); } catch (x) { toast(x.message); } e.target.blur(); await refresh(true); } }, [['parent', 'Parent'], ['student', 'Student'], ['staff', 'Teacher or staff'], ['other', 'Someone else'], ...extra].map(([v, t]) => h('option', { value: v, selected: v === kind }, t)));
 const mover = i => isMail(i) ? i.meta.to?.includes('@') && h('div.row.mover', {}, h('label', { for: 'who' + i.id }, 'From a'), whoPicker('who' + i.id, i.meta.to.toLowerCase(), kindOf(i))) : h('div.row.mover', {}, h('label', { for: 'move' + i.id }, 'Folder'), h('select', { id: 'move' + i.id, async onchange(e) { try { toast((await api('folder', { id: i.id, folder: e.target.value })).message); } catch (x) { toast(x.message); } e.target.blur(); await refresh(true); } }, FOLDERS.map(f => h('option', { value: f, selected: f === folder(i) }, f))));
@@ -398,8 +406,9 @@ function part(k, arg) {
 }
 function area(k, arg, sub) {
   const a = AREAS[k], on = part(k, arg), agent = S.agents.find(x => x.id === on), count = x => queue(i => i.agent === x).length;
-  const tab = (id, t, n) => h('a' + (id === on && arg !== 'experts' ? '.on' : ''), { href: id === 'new' ? '#' + k : `#${k}/${id}`, 'aria-current': id === on && arg !== 'experts' && 'true' }, t, n > 0 && h('b', {}, String(n)));
-  const tabs = (a.make || a.agents.length > 1) && h('div.tabs', { role: 'group', 'aria-label': a.name }, a.make && tab('new', a.ask), a.agents.map((x, n) => tab(x, a.tabs[n], count(x))), k === 'create' && h('a' + (arg === 'experts' ? '.on' : ''), { href: '#create/experts', 'aria-current': arg === 'experts' && 'true' }, 'Experts'));
+  const tab = (id, t, n, here = id === on && !['experts', 'rubrics'].includes(arg)) => h('a' + (here ? '.on' : ''), { href: id === 'new' ? '#' + k : `#${k}/${id}`, 'aria-current': here && 'true' }, t, n > 0 && h('b', {}, String(n)));
+  const tabs = (a.make || a.agents.length > 1) && h('div.tabs', { role: 'group', 'aria-label': a.name }, a.make && tab('new', a.ask), a.agents.map((x, n) => tab(x, a.tabs[n], count(x))), k === 'create' && h('a' + (arg === 'experts' ? '.on' : ''), { href: '#create/experts', 'aria-current': arg === 'experts' && 'true' }, 'Experts'), k === 'create' && h('a' + (arg === 'rubrics' ? '.on' : ''), { href: '#create/rubrics', 'aria-current': arg === 'rubrics' && 'true' }, 'Rubrics'));
+  if (k === 'create' && arg === 'rubrics') return [h('h1', {}, a.name), h('p.soft', {}, 'Every piece of work comes with a marking rubric, written for the year it\u2019s for. Download them here to print or share.'), tabs, ...rubricList()];
   if (k === 'create' && arg === 'experts') return [h('h1', {}, a.name), h('p.soft', {}, 'Each year group has its own expert, so nobody gets work meant for another year.'), tabs, ...workAgents(sub)];
   if (on === 'new') return VIEWS.agents(a.make, { title: a.name, intro: a.intro, tabs });
   return inbox(i => i.agent === on, arg, sub, { title: a.name, extra: k === 'cover' ? whosAway() : on === 'marking' ? marker() : on === 'briefing' && nextMeeting(), back: `#${k}/${on}`, tabs, intro: [agent.does, ' ', h('a', { href: '#agents/' + on }, 'Change how this works')], empty: agent.blocked || 'Nothing waiting for you here.',

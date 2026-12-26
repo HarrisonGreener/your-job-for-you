@@ -1,10 +1,10 @@
 import { config, schoolNow } from './config.js';
 import { addItem, agentRow, claim, findItem, flush, getItem, listItems, log, pastRequests, removeItems, replaceTodos, saveMark, saveRubric, setAgent, setting, updateItem } from './db.js';
-import { agents, agentById } from './agents.js';
+import { agents, agentById, farApart, RUBRIC } from './agents.js';
 import { markAway } from './absence.js';
 import { school } from './school.js';
 import { instructions } from './instructions.js';
-import { buildSources, CHECK_SCHEMA, undash, verify, withCitations } from './check.js';
+import { bandGaps, buildSources, checkSchema, noFalseTitles, sameText, undash, verify, withCitations } from './check.js';
 import { habits } from './learn.js';
 import { sign, unsign } from './signature.js';
 import { closeAgenda, recordEvents } from './schedule.js';
@@ -37,39 +37,58 @@ async function think(agent, job, s, revision) {
   let input = data;
   if (revision) input += `\n\nYour previous draft:\n<data>\n${safe(revision.draft)}\n</data>\n\nThe Head of English asks for this change: ${p.hide(revision.note)}`;
   const raw = await ask({ system, input, schema: withCitations(agent.schema) });
+  if (agent.makes && !raw.rubric?.length) raw.rubric = await justRubric(system, data, raw);
   // Second pass: a separate call that only sees the sources and the draft, and looks for mistakes.
   let review = null;
   try {
     const { sources: _, ...draft } = raw;
     review = await ask({
       system: [instructions('checker'), `The writer's instructions were:\n${instructions(agent.id)}`].join('\n\n'),
-      input: `${data}\n\nThe draft to check:\n<data>\n${JSON.stringify(draft).replaceAll('<', '\\u003c')}\n</data>`, schema: CHECK_SCHEMA,
+      input: `${data}\n\nThe draft to check:\n<data>\n${JSON.stringify(draft).replaceAll('<', '\\u003c')}\n</data>${revision ? `\n\nThe Head of English asked the writer for this change, so keep it: ${p.hide(revision.note)}` : ''}`, schema: checkSchema(agent),
     });
-    if (review.corrected_text?.trim()) raw[agent.draftField] = review.corrected_text;
+    const better = (was, now) => now?.trim() && sameText(was ?? '', now) ? now : was;
+    if (review.corrected_text?.trim() && !sameText(raw[agent.draftField] ?? '', review.corrected_text)) review.problems = review.problems.map(x => ({ ...x, fixed: false }));
+    raw[agent.draftField] = better(raw[agent.draftField], review.corrected_text);
+    if (agent.makes && raw.teacher_notes) raw.teacher_notes = better(raw.teacher_notes, review.corrected_teacher_notes);
+    if (agent.makes && review.corrected_rubric?.length && review.corrected_rubric.every(c => c.name?.trim() && c.bands?.trim())) raw.rubric = review.corrected_rubric;
   } catch (e) {
     if (e instanceof QuotaError) throw e; // better to draft this again later than to skip the check
     log('Self-check did not run', e.message, { agent: agent.id }); }
-  if (agent.id === 'marking' && setting('mark_twice', true)) raw.second = revision ? revision.second : await secondMark(system, data);
-  return { out: p.restore(raw), review: p.restore(review), sources, by: config.account?.model?.name ?? 'ChatGPT' };
+  if (agent.id === 'marking' && setting('mark_twice', true)) {
+    raw.second = revision ? revision.second : await otherMark(system, data, 'second marker. Someone else has');
+    if (!revision && raw.second && farApart(raw.objectives, raw.second, job.rubric.criteria)) raw.third = await otherMark(system, data, 'third marker. Two other people have');
+  }
+  return { out: p.restore(raw), review: p.restore(review), sources, asked: revision?.note, by: config.account?.model?.name ?? 'ChatGPT' };
+}
+/** Work for students always comes with a rubric. If the writer left it out, ask for that part again. */
+async function justRubric(system, data, { document }) {
+  try { return (await ask({ system: `${system}\n\nThe work below is finished, but it has no marking rubric. Write only the rubric for it.`, input: `${data}\n\nThe finished work:\n<data>\n${JSON.stringify(document).replaceAll('<', '\\u003c')}\n</data>`, schema: RUBRIC })).rubric ?? []; }
+  catch (e) { if (e instanceof QuotaError) throw e; log('The rubric was not written', e.message, {}); return []; }
 }
 const SECOND = { type: 'object', required: ['marks'], properties: { marks: { type: 'array', items: { type: 'object', required: ['code', 'reason', 'mark'], properties: { code: { type: 'string' }, reason: { type: 'string' }, mark: { type: 'integer' } } } } } };
-/** Marks the same piece again without seeing the first marks. If it can't, the first marks are still worth having. */
-async function secondMark(system, data) {
-  try { return (await ask({ system: `${system}\n\nYou are the second marker. Someone else has marked this piece, and you have not seen their marks. Decide your reason for each criterion first, then the mark. Give only the marks and reasons.`, input: data, schema: SECOND })).marks ?? null; }
-  catch (e) { log('Second mark did not run', e.message, { agent: 'marking' }); return null; }
+/** Marks the same piece again without seeing the other marks. If it can't, the first marks are still worth having. */
+async function otherMark(system, data, who) {
+  try { return (await ask({ system: `${system}\n\nYou are the ${who} marked this piece, and you have not seen their marks. Decide your reason for each criterion first, then the mark. Give only the marks and reasons.`, input: data, schema: SECOND })).marks ?? null; }
+  catch (e) { log('Another mark did not run', e.message, { agent: 'marking' }); return null; }
 }
-function finish(agent, job, { out, by, review, sources }) {
+function finish(agent, job, { out, by, review, sources, asked = '' }) {
   const item = agent.toItem(out, job);
+  if (sources) item.draft = noFalseTitles(item.draft, knownNames(school(), job.names), [job.facts, job.body, JSON.stringify(sources)].join('\n'));
   const example = !sources;
-  const v = verify({ agent, out, review, sources: sources ?? buildSources(job, school()), draft: item.draft, example, names: knownNames(school()), own: setting('my_name', ''), extra: [job.facts, ...(job.names ?? [])].join('\n') });
-  item.draft = signed(item, undash(item.draft)); item.summary = undash(item.summary);
+  const v = verify({ agent, out, review, sources: sources ?? buildSources(job, school()), draft: item.draft, example, names: knownNames(school()), own: setting('my_name', ''), extra: [job.facts, asked, ...(job.names ?? [])].join('\n') });
+  const plain = named(sources); item.meta.warnings = (item.meta.warnings ?? []).map(plain); v.warnings = v.warnings.map(plain);
+  item.draft = signed(item, undash(item.draft)); item.summary = plain(undash(item.summary));
   for (const k of ['teacher_notes', 'actions', 'rubric', 'events', 'raise']) if (item.meta[k]) item.meta[k] = undash(item.meta[k]);
   item.meta.warnings = [...(item.meta.warnings ?? []), ...v.warnings];
+  if (agent.makes && !item.meta.rubric?.length) item.meta.warnings.unshift('This has no marking rubric yet, so it can\u2019t be approved. Ask for a rewrite to add one.');
+  if (agent.makes) item.meta.warnings.push(...bandGaps(item.meta.rubric));
   item.meta.sources = v.sources;
   item.meta.checked = v.checked;
-  if (/\[\[[A-Z]+\d+\]\]/.test(item.draft)) item.meta.warnings.push('A name could not be put back. Look for double square brackets in the draft.');
+  if (/\[\[[A-Z]+\d+[A-Z]?\]\]/.test(item.draft)) item.meta.warnings.push('A name could not be put back. Look for double square brackets in the draft.');
   return { ...item, agent: agent.id, key: job.key, written_by: by };
 }
+/** The AI calls its sources S1, S2 and so on. The user sees what each one is. */
+const named = sources => t => { const label = id => sources?.find(x => x.id === id)?.label; return String(t).replace(/ ?\((S\d+)((?:, ?S\d+)*)\)/g, '').replace(/\bS\d+\b/g, id => label(id) ? `\u201c${label(id)}\u201d` : id); };
 const signed = (item, text) => item.action === 'send_email' && text.trim() ? sign(text) : text;
 const SAFEGUARD = 'Follow the school\u2019s safeguarding procedure first. A reply does not replace it.';
 /** Shown at once, until the draft is ready. */
@@ -138,7 +157,7 @@ export async function approve(id, { draft, marks, readWhole, teacherNotes, rubri
   const meta = item.meta;
   draft = typeof draft === 'string' ? draft : item.draft;
   if (item.action !== 'acknowledge' && !draft.trim()) throw new UserError('The draft is empty.');
-  if (item.action === 'send_email' && /\[\[[A-Z]+\d+\]\]/.test(draft)) throw new UserError('Replace the double square brackets with the right name first.');
+  if (item.action === 'send_email' && /\[\[[A-Z]+\d+[A-Z]?\]\]/.test(draft)) throw new UserError('Replace the double square brackets with the right name first.');
   if (item.action === 'send_email' && gapIn(draft)) throw new UserError(`Fill in ${gapIn(draft)[0]} before you send this.`);
   if (item.action === 'record_mark') {
     if (meta.coursework && !readWhole) throw new UserError('Confirm that you have read the whole piece and the mark is your own.');
@@ -150,6 +169,7 @@ export async function approve(id, { draft, marks, readWhole, teacherNotes, rubri
       return { ...m, mark: v };
     });
   }
+  if (item.action === 'save_doc' && agentById(item.agent)?.makes && !meta.rubric?.length) throw new UserError('Work for students needs a marking rubric. Choose \u201cAsk for a rewrite\u201d to add one first.');
   if (meta.rubric && rubric) {
     if (!Array.isArray(rubric) || rubric.length !== meta.rubric.length) throw new UserError('The rubric is incomplete.');
     meta.rubric = meta.rubric.map((c, i) => {
@@ -176,6 +196,7 @@ export async function approve(id, { draft, marks, readWhole, teacherNotes, rubri
     throw new UserError(`Approved, but it did not go through: ${e.message}`);
   }
 }
+export const rubricText = r => `Marking rubric: ${r.title}\n${r.year ? `For Year ${r.year}\n` : ''}Total: ${r.criteria.reduce((a, c) => a + c.max, 0)} marks\n\n${r.criteria.map(c => `${c.code} ${c.name} (${c.max} marks)\n${c.bands}`).join('\n\n')}`;
 async function execute(item) {
   const m = item.meta, sample = config.mode === 'sample';
   if (item.action === 'acknowledge') return 'Marked as dealt with by you.';
@@ -195,9 +216,8 @@ async function execute(item) {
   m.docs = [{ title: item.title, text: item.draft }];
   if (m.teacher_notes?.trim()) m.docs.push({ title: `${item.title} (teacher notes)`, text: m.teacher_notes });
   if (m.rubric?.length) {
-    const total = m.rubric.reduce((a, c) => a + c.max, 0);
-    m.docs.push({ title: `${item.title} (rubric)`, text: `Marking rubric: ${item.title}\nTotal: ${total} marks\n\n${m.rubric.map(c => `${c.code} ${c.name} (${c.max} marks)\n${c.bands}`).join('\n\n')}` });
-    saveRubric({ id: item.id, title: item.title, course: m.course ?? '', criteria: m.rubric, task: item.draft, notes: m.teacher_notes ?? '' });
+    m.docs.push({ title: `${item.title} (rubric)`, text: rubricText({ title: item.title, year: m.year, criteria: m.rubric }) });
+    saveRubric({ id: item.id, title: item.title, year: m.year ?? null, course: m.course ?? '', criteria: m.rubric, task: item.draft, notes: m.teacher_notes ?? '' });
   }
   if (googleLinked()) for (const d of m.docs) d.link = (await createDoc(d.title, d.text)).webViewLink;
   return `Saved${googleLinked() ? ' and Google Docs' : ''}.${m.rubric?.length ? ' The marking agent will use this rubric.' : ''}`;
