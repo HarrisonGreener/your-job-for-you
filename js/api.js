@@ -1,8 +1,12 @@
 import { checkSignIn } from './ai.js';
-import { config, daysUntil, device, useDevice, VERSION } from './config.js';
+import { config, daysUntil, device, schoolNow, useDevice, VERSION } from './config.js';
 import { addInput, addTodo, agentRow, D, flush, getItem, listInputs, listItems, listLog, log, openDb, openTodos, removeInputs, saveDevice, setAgent, setFiles, setSetting, setting, taskRubrics, tickTodo, updateItem } from './db.js';
 import { addExample, canBeExample, closeness, corrections, forget, habits, listExamples, removeExample } from './learn.js';
 import { knownNames } from './privacy.js';
+import { ending, saveEnding } from './signature.js';
+import { CHOICES, contrast, PLAIN } from './pdf.js';
+import { freeTimes, offer, readTimetable, repeats, saveTimetable, setRepeats, timetable } from './timetable.js';
+import { addAgenda, agenda, answer, asks, calendarFile, removeAgenda, schedule, typeEvent, unschedule } from './schedule.js';
 import { away, readAbsence, removeAway } from './absence.js';
 import { endings, isPublic, WHO, whoIs } from './people.js';
 import { FOLDERS } from './folders.js';
@@ -46,7 +50,7 @@ export const routes = {
     students: own() ? school().students.length : null, google: { ready: !!config.google?.ready, linked: googleLinked() }, phone: config.account?.phone ?? {}, startup: config.account?.startup ?? {},
     pending: listItems(i => i.status === 'pending' || i.status === 'failed').sort((a, b) => (b.action === 'acknowledge') - (a.action === 'acknowledge') || (b.priority === 'urgent') - (a.priority === 'urgent') || a.id - b.id),
     done: listItems(kept).sort(newest),
-    endings: setting('endings', {}), away: away(school()), teachers: school().staff.map(x => x.name), myName: setting('my_name', ''), todos: openTodos(), humanOnly,
+    endings: setting('endings', {}), away: away(school()), teachers: school().staff.map(x => x.name), ending: ending(), todos: openTodos(), humanOnly, today: schoolNow().date, schedule: schedule(school()), asks: asks(school()), agenda: agenda(), pdf: { ...PLAIN, ...setting('pdf_style', {}) }, timetable: timetable(), repeats: repeats(), calendar: schedule(school(), 60), free: Object.fromEntries([15, 30, 60].map(n => [n, freeTimes(n, schedule(school()))])),
     marker: { twice: setting('mark_twice', true), close: closeness(), examples: listExamples(), criteria: school().rubrics.map(r => ({ name: r.name, course: r.match[0], criteria: r.criteria.map(({ code, name, max }) => ({ code, name, max })) })) },
     agents: agents.map(a => ({ id: a.id, name: a.name, does: a.does, every: a.every, at: a.at, input: a.input, blocked: blocked(), ...agentRow(a.id) })),
   }),
@@ -61,7 +65,7 @@ export const routes = {
     if (problem || !absence) throw new UserError('Check the dates. They must be today or later.');
     removeInputs(i => i.key === absence.key); recordAway(absence); await writeCover(); return { message: `${person.name} is marked as away.` };
   },
-  'my-name': b => { setSetting('my_name', String(b.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)); return { message: 'Saved. New replies will end with this name.' }; },
+  ending: b => { saveEnding(b); return { message: 'Saved. Your waiting replies now end like this too.' }; },
   /** Everyone who has written, and any address or ending the user has marked. */
   people: () => {
     const s = school(), marks = setting('people', {}), seen = new Map();
@@ -91,6 +95,33 @@ export const routes = {
     updateItem(b.id, { meta: { ...i.meta, maybe_away: undefined, absence: a } }); recordAway(a); await writeCover(); return { message: `${a.teacher} is marked as away. Their lessons are in Cover.` };
   },
   'away/remove': b => { removeAway(Number(b.id), school()); return { message: 'Removed.' }; },
+  'schedule/add': b => { const problem = typeEvent(b); if (problem) throw new UserError(problem); return { message: 'Added to your schedule.' }; },
+  'schedule/answer': b => { const message = answer(Number(b.id), Number(b.n), !!b.yes, school()); if (!message) throw new UserError('That has already been dealt with.'); return { message }; },
+  'schedule/remove': b => { unschedule(String(b.key)); return { message: 'Taken off your schedule.' }; },
+  'schedule/file': () => calendarFile(schedule(school())),
+  /** Reads the school's timetable. Nothing is saved until the user has checked it. */
+  'timetable/read': async b => {
+    const rows = await readTimetable(need(b.text, 'Your timetable'), knownNames(school()), config.ai && !setting('paused', false));
+    if (!rows) throw new UserError('Sign in with ChatGPT in Settings to read this kind of document. You can also add your lessons one by one below.');
+    if (!rows.length) throw new UserError('No lessons were found. Try copying the text of your timetable into the box, or add your lessons one by one.');
+    return { rows, message: 'Check each line, then save.' };
+  },
+  'timetable/save': b => { const problem = saveTimetable(b.rows, b.repeat); if (problem) throw new UserError(problem); return { message: timetable().length ? 'Timetable saved.' : 'Timetable cleared.' }; },
+  'pdf/style': b => {
+    const look = b.reset ? {} : { ...PLAIN, ...setting('pdf_style', {}), ...b.style };
+    for (const [k, all] of Object.entries(CHOICES)) if (k in look && !all.some(x => x[0] === look[k])) throw new UserError('Choose from the list.');
+    if (look.colour && !/^#[0-9a-f]{6}$/i.test(look.colour)) throw new UserError('Choose a colour.');
+    setSetting('pdf_style', look);
+    return { message: look.colour && contrast(look.colour, look.paper) < 4.5 ? 'Saved, but that colour may be hard to read. Try a darker one.' : 'Saved.' };
+  },
+  'timetable/week': b => { setRepeats({ kind: 'two', week: b.week === 'B' ? 'B' : 'A' }); return { message: `This is week ${b.week}.` }; },
+  /** Remembers which times were offered, so the same ones aren't offered to somebody else. */
+  'schedule/offer': b => { offer(Number(b.id), (b.slots ?? []).slice(0, 5).map(({ date, start, end }) => ({ date, start, end }))); return { message: 'Added to your reply. Read it before you send.' }; },
+  'agenda/add': b => {
+    addAgenda(need(b.text, 'What to discuss', 300), b.id ? Number(b.id) : undefined);
+    return { message: listItems(i => i.agent === 'briefing' && i.status === 'pending').length ? 'Added. This week\u2019s agenda is already written, so ask for a rewrite in Department to include it.' : 'Added. It will be on the next agenda.' };
+  },
+  'agenda/remove': b => { removeAgenda(Number(b.id)); return { message: 'Removed.' }; },
   'mark-twice': b => { setSetting('mark_twice', !!b.on); return { message: b.on ? 'Each piece will be marked twice.' : 'Each piece will be marked once.' }; },
   /** Essays marked by a teacher, which show the marker the school's standard. */
   'example/add': b => {

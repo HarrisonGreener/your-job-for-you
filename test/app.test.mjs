@@ -48,14 +48,14 @@ test('a worrying email is read, sorted and drafted like any other, and flagged',
   assert.equal(example.priority, 'urgent'); assert.match(example.draft, /995/); assert.match(example.meta.warnings[0], /safeguarding/); assert.equal(example.status, 'pending');
   const sent = chatgpt(t, answer({ category: 'Worry', reply: 'Thank you for telling me.' })); email('w1', 'He told me he wants to kill himself');
   await R.runAgent('inbox'); const i = newest();
-  assert.equal(sent.length, 2); assert.equal(i.draft, 'Thank you for telling me.'); assert.equal(i.meta.category, 'Worry'); assert.equal(i.priority, 'urgent'); assert.match(i.meta.warnings[0], /welfare concern/);
+  assert.equal(sent.length, 2); assert.equal(i.draft.split('\n')[0], 'Thank you for telling me.'); assert.equal(i.meta.category, 'Worry'); assert.equal(i.priority, 'urgent'); assert.match(i.meta.warnings[0], /welfare concern/);
   assert.equal(i.status, 'pending');
 });
 test('a worrying email is shown at once when the plan is used up, and drafted later', async t => {
   const sent = chatgpt(t, refuse('Used up', { quota: true, limit: true }), answer({ reply: 'Later' })); email('w2', 'She is not eating and I am worried');
   assert.ok((await R.runAgent('inbox')).quota); assert.ok(config.limit);
   const alert = newest(); assert.ok(alert.meta.welfare); assert.equal(alert.priority, 'urgent');
-  await R.runAgent('inbox'); assert.equal(sent.length, 3); assert.equal(getItem(alert.id), undefined); assert.equal(newest().draft, 'Later'); assert.ok(!config.limit);
+  await R.runAgent('inbox'); assert.equal(sent.length, 3); assert.equal(getItem(alert.id), undefined); assert.equal(newest().draft.split('\n')[0], 'Later'); assert.ok(!config.limit);
 });
 test('set texts do not trigger the welfare check, but a disclosure does', () => {
   assert.equal(P.welfareMatch('Lady Macbeth dies by suicide after years of violence.', 'work'), null);
@@ -82,7 +82,7 @@ test('made-up numbers, bad citations and self-check problems are flagged', async
 });
 test('the self-check can correct a draft, and its failure is shown', async t => {
   chatgpt(t, answer({ reply: 'bad' }), { problems: [{ text: 'bad', problem: 'unclear', fixed: true }], corrected_text: 'Clear reply.' }, answer({}), refuse('no'));
-  email('c1', 'Hello'); await R.runAgent('inbox'); assert.equal(newest().draft, 'Clear reply.');
+  email('c1', 'Hello'); await R.runAgent('inbox'); assert.equal(newest().draft.split('\n')[0], 'Clear reply.');
   email('c2', 'Hello again'); await R.runAgent('inbox'); assert.match(newest().meta.warnings.join(), /could not run/);
 });
 test('marks are capped, and evidence must be in the work', async t => {
@@ -311,11 +311,11 @@ test('the fixes from the Head of English review hold', async t => {
   const day = new Date(Date.parse(schoolNow().date) + 864e5).toISOString().slice(0, 10); chatgpt(t, ...Array(6).fill(answer({ document: 'd', checks: [] })));
   await assert.rejects(routes['away/new']({ teacher: 'Someone Else', from: day }), /list/); await assert.rejects(routes['away/new']({ teacher: 'Rae Lim', from: '2020-01-01' }), /dates/);
   await routes['away/new']({ teacher: 'Rae Lim', from: day }); const [w] = away(school()); assert.deepEqual(w.free.map(l => l.who), [['Cy Ho']], 'only someone with no lesson then');
-  routes['my-name']({ name: ' Ms  Tan ' }); t.after(() => routes['my-name']({})); addInput('email', 'nm1', { from_name: 'X', from_email: 'x@gmail.com', subject: 'Name', body: 'Hi' }); const sent = chatgpt(t, answer({ reply: 'Hi.\n\nKind regards,\nHead of English' })); await R.runAgent('inbox');
+  routes.ending({ name: ' Ms  Tan ', role: 'Head of English' }); t.after(() => routes.ending({ role: 'Head of English' })); addInput('email', 'nm1', { from_name: 'X', from_email: 'x@gmail.com', subject: 'Name', body: 'Hi' }); const sent = chatgpt(t, answer({ reply: 'Hi.\n\nKind regards,\nHead of English' })); await R.runAgent('inbox');
   assert.match(listItems(i => i.title === 'Name')[0].draft, /Kind regards,\nMs Tan\nHead of English$/); assert.doesNotMatch(JSON.stringify(sent), /Ms Tan/);
 });
 test('essays are marked twice, follow teacher-marked examples and learn from corrections', async t => {
-  removeItems(i => i.agent === 'marking'); removeInputs(i => i.input === 'work'); t.after(() => { D.examples = []; });
+  removeItems(i => i.agent === 'marking'); removeInputs(i => i.input === 'work'); t.after(() => { D.examples = []; }); D.examples = [];
   const course = 'GCSE English Literature', criteria = `Criteria for ${course}`, essay = n => `Macbeth is brave at first, essay ${n}.`, add = n => addInput('work', 'lx' + n, { student: 'Mei Lin Tan', class: '11A', course, piece: 'Learn ' + n, text: essay(n) });
   const three = (a, b, c) => ['AO1', 'AO2', 'AO3'].map((code, i) => ({ code, mark: [a, b, c][i], evidence: 'Macbeth is brave', reason: 'r' })), first = (...m) => ({ summary: 's', objectives: three(...m), feedback: 'f', confidence: 'high', authenticity_note: '', welfare_concern: '', sources: [], unsupported: [] }), ok = { problems: [], corrected_text: '' };
   for (const [n, mark] of [2, 11, 6, 9].entries()) routes['example/add']({ criteria, task: 'Ex ' + mark, student: 'Hidden Person', text: `Hidden Person wrote example ${mark}`, marks: { AO1: mark, AO2: mark, AO3: 3 } });
@@ -342,4 +342,100 @@ test('people, dates, times and classes that are not in the sources are pointed o
   const bad = go('Dear Mrs Lim,\n\nMei Lin Tan in 10C is due on 2 February at 5.30pm. See you Friday 14 January.');
   for (const x of [/Mei Lin Tan, Lim|Lim/, /10C/, /2 February/, /5\.30pm/, /14 January is a Thursday/]) assert.match(bad, x); assert.doesNotMatch(bad, /, Mei,|, Tan/);
   assert.equal(go('Mr Birling speaks on 2 February.', false), ''); assert.equal(go('He scored 5 Marks and may 10 more follow.'), '');
+});
+
+const day = n => new Date(Date.parse(schoolNow().date) + n * 864e5).toISOString().slice(0, 10), dayWord = n => new Date(day(n)).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+const fresh = t => { Object.assign(D, { schedule: [], unscheduled: [], agenda: [] }); removeItems(of('inbox')); removeInputs(i => i.input === 'email'); D.settings.timetable = []; D.settings.endings = {}; t.after(() => { Object.assign(D, { schedule: [], unscheduled: [], agenda: [] }); removeItems(of('inbox')); }); };
+const STAFF = { 'staff.csv': 'name,role,email\nRae Lim,Teacher,r@x.sg', 'students.csv': 'name,class,parent_email\nMei Lin Tan,11A,k@home.sg' };
+const ev = o => ({ title: 'Moderation meeting', date: day(1), start: '16:00', end: '17:00', place: 'E4', change: 'new', ...o });
+let en = 0; const mail = (from_email, subject, body) => addInput('email', 'ev' + ++en, { from_name: from_email === 'r@x.sg' ? 'Rae Lim' : 'Someone Else', from_email, subject, body });
+test('clear events from known staff go on the schedule, and everything else is asked about', async t => {
+  real(t); fresh(t); setFiles({ ...STAFF, 'events.csv': `title,date,detail\nPoetry evening,${day(9)},Hall`, 'deadlines.csv': `title,date,owner\nExam entries,${day(4)},Head of English\nRae marks,${day(4)},Rae Lim` });
+  const go = async (o, ...m) => { chatgpt(t, answer(o)); mail(...m); await R.runAgent('inbox'); mock.restoreAll(); return routes.state(); };
+  let s = await go({ events: [ev()] }, 'r@x.sg', 'Mod', 'Moderation tomorrow at 4pm in E4?'); assert.deepEqual(s.schedule.map(x => x.title), ['Moderation meeting', 'Exam entries', 'Poetry evening']); assert.equal(s.asks.length, 0);
+  s = await go({ events: [ev({ title: 'moderation meeting' })] }, 'r@x.sg', 'Re: Mod', 'See you tomorrow at 4pm'); assert.equal(s.schedule.length, 3, 'the same thing twice'); assert.equal(s.asks.length, 0);
+  s = await go({ events: [ev({ title: 'Wrong day', date: day(3) })] }, 'r@x.sg', 'x', 'Tomorrow at 4pm'); assert.equal(s.asks.length, 1, 'the day is not what the email says'); routes['schedule/answer']({ id: s.asks[0].id, n: 0, yes: false }); assert.equal(routes.state().asks.length, 0);
+  s = await go({ events: [ev({ title: 'Wrong time', start: '15:00' })] }, 'r@x.sg', 'x', 'Tomorrow at 4pm'); assert.equal(s.asks.length, 1); routes['schedule/answer']({ id: s.asks[0].id, n: 0, yes: false });
+  s = await go({ events: [ev({ title: 'Book fair', start: '16:30', end: '' })] }, 'sales@shop.com', 'Fair', 'Come tomorrow at 4:30pm'); assert.equal(s.schedule.length, 3, 'an outsider can only ask'); assert.equal(s.asks[0].clash, 'Moderation meeting');
+  routes['schedule/answer']({ id: s.asks[0].id, n: 0, yes: true }); s = routes.state(); assert.equal(s.schedule.length, 4); assert.equal(s.schedule[0].clash, 'Book fair'); assert.throws(() => routes['schedule/answer']({ id: s.schedule[1].item, n: 0, yes: true }), /already/);
+  s = await go({ events: [ev({ title: 'Moderation', change: 'moved', date: day(2) })] }, 'r@x.sg', 'x', 'moved to ' + dayWord(2)); assert.equal(s.asks[0].old.title, 'Moderation meeting'); assert.equal(s.schedule[0].date, day(1), 'nothing moves by itself');
+  assert.equal(routes['schedule/answer']({ id: s.asks[0].id, n: 0, yes: true }).message, 'Moved.'); assert.deepEqual(routes.state().schedule.filter(x => /oderation/.test(x.title)).map(x => x.date), [day(2)]);
+  s = await go({ events: [ev({ title: 'Moderation', change: 'cancelled', date: '' }), ev({ title: 'Unknown thing', change: 'cancelled' })] }, 'r@x.sg', 'x', 'cancelled'); assert.equal(s.asks.length, 1); routes['schedule/answer']({ id: s.asks[0].id, n: 0, yes: true }); assert.ok(!routes.state().schedule.some(x => /oderation/.test(x.title)));
+  s = await go({ welfare_concern: 'Rae sounds at risk', events: [ev({ title: 'Private' })], next_meeting: 'Private', wants_to_meet: true }, 'r@x.sg', 'x', 'tomorrow at 4pm'); assert.equal(s.asks.length, 0); assert.ok(!s.schedule.some(x => x.title === 'Private')); assert.equal(newest().meta.raise, undefined); assert.equal(newest().meta.meet, undefined);
+  s = await go({ events: [ev({ date: day(-2) }), ev({ date: 'soon' }), ev({ title: '' })] }, 'r@x.sg', 'x', 'y'); assert.equal(newest().meta.events, undefined);
+  for (const x of routes.state().schedule) routes['schedule/remove']({ key: x.key }); assert.equal(routes.state().schedule.length, 0); assert.equal(routes.state().asks.length, 0, 'taking something off does not bring the question back');
+});
+test('the schedule can be typed in and opened in a calendar', async t => {
+  real(t); fresh(t); setFiles({}); const add = o => routes['schedule/add']({ title: 'Open day; hall, stage', date: day(1), start: '15:30', end: '16:15', place: 'E4', ...o });
+  for (const o of [{ title: '' }, { date: day(-1) }, { date: '' }, { end: '15:00' }, { start: '', end: '16:00' }]) assert.throws(() => add(o)); add(); add({ title: 'A very long title '.repeat(6), start: '', end: '' });
+  const ics = routes['schedule/file'](), utc = day(1).replaceAll('-', '');
+  assert.match(ics, new RegExp(`DTSTART:${utc}T073000Z\r\nDTEND:${utc}T081500Z`)); assert.match(ics, /SUMMARY:Open day\\; hall\\, stage/); assert.match(ics, new RegExp(`DTSTART;VALUE=DATE:${utc}\r\nDTEND;VALUE=DATE:${day(2).replaceAll('-', '')}`)); assert.ok(ics.split('\r\n').every(l => Buffer.byteLength(l) <= 75));
+});
+test('staff points reach the next agenda once', async t => {
+  real(t); fresh(t); removeItems(of('briefing')); setFiles(STAFF); let sent = chatgpt(t, answer({ next_meeting: 'Agree Year 9 texts' })); mail('r@x.sg', 'Texts', 'Can we all discuss Year 9 texts?'); await R.runAgent('inbox');
+  const i = newest(); assert.equal(i.meta.raise, 'Agree Year 9 texts'); assert.equal(routes.state().agenda.length, 0, 'only when the user says so'); routes['agenda/add']({ id: i.id, text: i.meta.raise }); routes['agenda/add']({ text: 'agree year 9 texts' }); routes['agenda/add']({ text: 'Typed' }); assert.equal(routes.state().agenda.length, 2);
+  mock.restoreAll(); sent = chatgpt(t, answer({ next_meeting: 'Raise fees' })); mail('k@home.sg', 'Fees', 'x'); await R.runAgent('inbox'); assert.equal(newest().meta.raise, undefined, 'never from a parent');
+  mock.restoreAll(); sent = chatgpt(t, { summary: 's', document: 'Agenda', checks: [], sources: [], unsupported: [] }); await R.runAgent('briefing', { manual: true }); assert.match(sent[0].input, /Agree Year 9 texts \(raised by \[\[NAME/); assert.doesNotMatch(JSON.stringify(sent), /Rae Lim/);
+  routes['agenda/add']({ text: 'Late point' }); await R.approve(newest().id); assert.deepEqual(routes.state().agenda.map(x => x.text), ['Late point']);
+});
+test('a school timetable is read, checked and used to find free times', async t => {
+  real(t); fresh(t); setFiles(STAFF); const T = await import('../js/timetable.js'), all = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  await assert.rejects(routes['timetable/read']({ text: 'Mon 11A' }), /Sign in/); assert.deepEqual(routes.state().free[30], [], 'nothing to go by yet');
+  const plain = await routes['timetable/read']({ text: 'day,start,end,class,room\nTuesday,9:00,9:55,11A,E4\nmon,08:30,09:25,12L,E1' }); assert.deepEqual(plain.rows.map(x => [x.day, x.start, x.title, x.check]), [['Mon', '08:30', '12L', false], ['Tue', '09:00', '11A', false]]);
+  const r = (day, start, end, title, week = '') => ({ day, start, end, title, room: '', week }), sent = chatgpt(t, { rows: [r('Tue', '14:00', '14:55', 'Meet Rae Lim'), r('Mon', '09:00', '09:55', '11A', 'A'), r('Wed', '', '', '9C'), r('Thu', '10:00', '10:55', '8B')] });
+  const read = await routes['timetable/read']({ text: 'Rae Lim <b>\nMon 9.00 to 9.55 11A week A. Tue 2:00 to 2:55 Meet Rae Lim. Wed 9C. Thu 8B' }); assert.doesNotMatch(JSON.stringify(sent), /Rae Lim|<b>/); assert.deepEqual(read.rows.map(x => [x.title, !!x.check]), [['11A', false], ['Meet Rae Lim', false], ['9C', true], ['8B', true]]); assert.equal(routes.state().timetable.length, 0, 'not saved until checked');
+  assert.throws(() => routes['timetable/save']({ rows: read.rows }), /9C on Wed/);
+  routes['timetable/save']({ rows: all.flatMap(d => [r(d, '08:30', '09:25', '11A', 'A'), r(d, '08:30', '09:25', '12L', 'B'), r(d, '09:40', '12:30', '13L'), r(d, '13:00', '15:10', '9C')]) });
+  assert.deepEqual((await routes['timetable/read']({ text: 'day,start,end,class\nMon,09:00,09:55,11A\nTue,10:00,,12L' })).rows.map(y => y.check), [false, true], 'a missing time is shown, not dropped');
+  let free = routes.state().free; assert.deepEqual(free[15].map(x => [x.date, x.start]), [1, 2, 3].map(n => [day(n), '09:25'])); assert.deepEqual(free[30][0], { date: day(1), start: '12:30', end: '13:00' }); assert.equal(free[60].length, 0);
+  routes['schedule/add']({ title: 'Lunch duty', date: day(1), start: '12:40', end: '13:00' }); assert.deepEqual(routes.state().free[30][0], { date: day(1), start: '15:10', end: '15:40' });
+  routes['schedule/add']({ title: 'Visit', date: day(1), start: '10:00' }); assert.equal(routes.state().schedule[0].clash, '13L');
+  mock.restoreAll(); chatgpt(t, answer({ wants_to_meet: true })); mail('k@home.sg', 'Meet', 'Could we talk?'); await R.runAgent('inbox'); const i = newest(); assert.equal(i.meta.meet, true); const slots = routes.state().free[30]; routes['schedule/offer']({ id: i.id, slots }); assert.ok(!routes.state().free[30].some(x => slots.some(y => y.date === x.date && y.start === x.start)), 'not offered twice');
+  R.reject(i.id, ''); assert.deepEqual(routes.state().free[30], slots, 'free again');
+  mock.restoreAll(); chatgpt(t, answer({ events: [ev({ title: 'Union', start: '10:00', end: '' })] })); mail('r@x.sg', 'x', 'tomorrow at 10am'); await R.runAgent('inbox'); assert.equal(routes.state().schedule.find(x => x.title === 'Union').clash.length > 0, true);
+  routes['timetable/save']({ rows: [] }); assert.equal(routes.state().timetable.length, 0);
+});
+test('PDF tables keep their columns', async () => {
+  const { layout } = await import('../js/documents.js'), at = (str, x, y) => ({ str, transform: [1, 0, 0, 1, x, y] }), out = layout([at('Tue', 200, 100), at('Mon', 100, 100), at('11A', 200, 80), at('09:00', 10, 81), at(' ', 5, 5)]).split('\n');
+  assert.equal(out.length, 2); assert.equal(out[0].indexOf('Tue'), out[1].indexOf('11A')); assert.ok(out[0].indexOf('Mon') < out[0].indexOf('Tue'));
+});
+test('approved work and marks become a real PDF', async () => {
+  const { blocks, makePdf, markSheet } = await import('../js/pdf.js'), text = b => Buffer.from(b).toString('latin1');
+  const long = Array.from({ length: 90 }, (_, n) => `${n + 1}. How does Shakespeare (the writer) show Macbeth\u2019s fear here? ${'Explain it fully. '.repeat(n % 4)}`).join('\n'), f = text(makePdf({ title: 'Caf\u00e9 quiz', parts: [{ text: `Caf\u00e9 quiz\n\nPart one\n${long}\n${'_'.repeat(200)}` }] }));
+  assert.match(f, /^%PDF-1\.4/); assert.match(f, /%%EOF$/); assert.ok(Number(f.match(/Count (\d+)/)[1]) > 2); assert.match(f, /\(the writer\\\) show Macbeth\\222s fear/); assert.equal(f.match(/Caf\\351 quiz/g).length, 1, 'the title is not repeated');
+  const start = Number(f.match(/startxref\n(\d+)/)[1]); assert.equal(f.slice(start, start + 4), 'xref'); [...f.slice(start).matchAll(/^(\d{10}) 00000 n/gm)].forEach((m, n) => assert.ok(f.slice(Number(m[1])).startsWith(`${n + 1} 0 obj`)));
+  for (const m of f.matchAll(/Length (\d+)>>stream\n/g)) assert.equal(f.slice(m.index + m[0].length + Number(m[1])).slice(0, 10), '\nendstream');
+  assert.deepEqual(blocks('Part one\nRead it.\n\n1 mark\nx\n\nName: ____\nx').map(x => x.bold), [true, false, false, false, false, false, false, false]);
+  const m = (code, mark, was) => ({ code, name: 'Skill', max: 10, mark, reason: 'Because ' + was, evidence: 'a line', found: true }), sheet = markSheet({ draft: 'Well done.', meta: { student: 'Mei', piece: 'Essay', marks: [m('AO1', 7, 7), m('AO2', 4, 6)], first_marks: { AO1: 7, AO2: 6 } } });
+  assert.equal(sheet.parts[0].heading, 'Mark: 11 out of 20'); assert.match(sheet.parts[2].text, /Because 7/); assert.doesNotMatch(sheet.parts[3].text, /Because/, 'the AI reason no longer fits a changed mark');
+});
+test('a timetable can repeat weekly, alternate, or be for one week', async t => {
+  real(t); fresh(t); setFiles({}); t.after(() => { delete D.settings.timetable_repeat; }); const T = await import('../js/timetable.js'), all = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], r = (day, title, week = '') => ({ day, start: '09:00', end: '10:00', title, room: '', week }), rows = all.flatMap(d => [r(d, 'A ' + d, 'A'), r(d, 'B ' + d, 'B'), r(d, 'Every')]), on = n => T.lessonsOn(day(n)).map(x => x.title[0]).sort().join('');
+  assert.throws(() => routes['timetable/save']({ rows: [r('Mon', 'x')], repeat: { kind: 'two', week: 'A' } }), /week A/);
+  routes['timetable/save']({ rows, repeat: { kind: 'two', week: 'A' } }); assert.equal(on(0), 'AE'); assert.equal(on(7), 'BE'); assert.equal(on(14), 'AE'); assert.equal(on(-7), 'BE'); routes['timetable/week']({ week: 'B' }); assert.equal(on(0), 'BE'); assert.equal(on(7), 'AE'); assert.equal(routes.state().repeats.week, 'B');
+  routes['timetable/save']({ rows, repeat: { kind: 'once', next: true } }); assert.equal(on(0), ''); assert.equal(on(7), 'ABE'); assert.equal(on(14), ''); assert.ok(routes.state().free[30].every(s => T.lessonsOn(s.date).length), 'nothing is suggested for a week it does not know'); assert.equal(routes.state().repeats.ended, false);
+  D.settings.timetable_repeat.monday = new Date(Date.parse(D.settings.timetable_repeat.monday) - 14 * 864e5).toISOString().slice(0, 10); assert.equal(routes.state().repeats.ended, true); assert.deepEqual(routes.state().free[30], []);
+  routes['timetable/save']({ rows, repeat: { kind: 'weekly' } }); assert.equal(on(0), on(7)); assert.equal(routes.state().repeats.ended, false);
+});
+test('PDF settings change the file, and only sensible ones are kept', async t => {
+  t.after(() => { delete D.settings.pdf_style; }); const { makePdf, CHOICES } = await import('../js/pdf.js'), doc = { title: 'T', parts: [{ text: ('A fairly ordinary sentence that fills the line. '.repeat(6) + '\n').repeat(12) }] }, make = () => Buffer.from(makePdf(doc, routes.state().pdf)).toString('latin1'), count = f => Number(f.match(/Count (\d+)/)[1]);
+  assert.match(make(), /BaseFont\/Helvetica\/[\s\S]*1\.000 1\.000 1\.000 rg/); assert.equal(count(make()), 1);
+  assert.equal(routes['pdf/style']({ style: { font: 'serif', size: 18, spacing: 2.2, margin: 80, paper: '#fdf6e3', colour: '#1f3a8a' } }).message, 'Saved.'); const f = make(); assert.match(f, /BaseFont\/Times-Roman/); assert.match(f, /\/F0 18 Tf/); assert.match(f, /0\.992 0\.965 0\.890 rg/); assert.match(f, /0\.122 0\.227 0\.541 rg 80\.0/); assert.equal(count(f), 4);
+  assert.match(routes['pdf/style']({ style: { colour: '#ffee00' } }).message, /hard to read/); for (const style of [{ font: 'comic' }, { size: 400 }, { colour: 'red' }, { paper: '#000000' }]) assert.throws(() => routes['pdf/style']({ style })); assert.equal(routes.state().pdf.font, 'serif');
+  for (const [k, all] of Object.entries(CHOICES)) for (const [v] of all) { routes['pdf/style']({ style: { [k]: v } }); assert.match(make(), /%%EOF$/); } routes['pdf/style']({ reset: true }); assert.equal(routes.state().pdf.size, 11);
+});
+test('every reply ends the way the user chose, and none of it goes to ChatGPT', async t => {
+  real(t); fresh(t); setFiles(STAFF); t.after(() => { delete D.settings.ending; delete D.settings.my_name; }); delete D.settings.ending; delete D.settings.my_name; const reply = 'Hi Rae.\n\nKind regards,\nHead of English';
+  chatgpt(t, answer({ reply }), undefined, answer({ reply })); mail('r@x.sg', 'a', 'b'); mail('r@x.sg', 'c', 'd'); await R.runAgent('inbox'); const [a, b] = listItems(of('inbox')); assert.match(a.draft, /regards,\nHead of English$/);
+  D.items.find(i => i.id === b.id).draft = 'Hi.\n\nCheers,\nMe';
+  const save = o => routes.ending({ name: 'Ms Tan', role: 'Head of English and Drama', school: 'X School', phone: '+65 6000 0000', extra: 'Room 4\n\nMon to Fri', off: '', ...o }); save(); const end = '\nMs Tan\nHead of English and Drama\nX School\n+65 6000 0000\nRoom 4\nMon to Fri';
+  assert.equal(getItem(a.id).draft, 'Hi Rae.\n\nKind regards,' + end, 'waiting replies are updated'); assert.equal(getItem(b.id).draft, 'Hi.\n\nCheers,\nMe', 'unless the ending was changed by hand');
+  save({ off: 'Best wishes' }); assert.equal(getItem(a.id).draft, 'Hi Rae.\n\nBest wishes,' + end); save({ off: 'Rude' }); assert.doesNotMatch(getItem(a.id).draft, /Rude/);
+  mock.restoreAll(); const sent = chatgpt(t, answer({ reply })); await R.revise(a.id, 'Shorter'); assert.doesNotMatch(JSON.stringify(sent), /Ms Tan|6000|Room 4|X School|Drama/); assert.ok(getItem(a.id).draft.endsWith(end)); assert.equal(getItem(a.id).draft.match(/Ms Tan/g).length, 1);
+  const { sign } = await import('../js/signature.js'); for (const x of ['Hi.', 'Hi.\n\nKind regards', 'Hi.\n\nBest wishes,', 'Hi.\n\nThanks,\nHead of English']) { const y = sign(x); assert.ok(y.endsWith(end), x); assert.equal(y.match(/Ms Tan/g).length, 1); } assert.equal(sign('Hi.\n\nKind regards,\nThe office'), 'Hi.\n\nKind regards,\nThe office');
+  routes.ending({}); assert.match(getItem(a.id).draft, /regards,\nHead of English$/);
+});
+test('the calendar puts things at the same time side by side', async () => {
+  const { isDay, lanes, shift } = await import('../js/calendar.js'), e = (title, start, end) => ({ title, start, end }), out = lanes([e('c', '10:00', '11:00'), e('a', '09:00', '10:30'), e('b', '09:15', '09:45'), e('d', '12:00', ''), e('f', '10:45', '11:30')]).map(x => [x.e.title, x.lane, x.of]);
+  assert.deepEqual(out, [['a', 0, 2], ['b', 1, 2], ['c', 1, 2], ['f', 0, 2], ['d', 0, 1]]); assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.ok(isDay('2028-02-29')); assert.ok(!isDay('2027-02-29')); assert.ok(!isDay('week'));
 });

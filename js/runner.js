@@ -6,6 +6,8 @@ import { school } from './school.js';
 import { instructions } from './instructions.js';
 import { buildSources, CHECK_SCHEMA, undash, verify, withCitations } from './check.js';
 import { habits } from './learn.js';
+import { sign, unsign } from './signature.js';
+import { closeAgenda, recordEvents } from './schedule.js';
 import { knownNames, pseudonymiser, welfareMatch } from './privacy.js';
 import { ask, QuotaError } from './ai.js';
 import { alreadyAnswered, createDoc, googleLinked, sendMail, sync } from './google.js';
@@ -61,15 +63,14 @@ function finish(agent, job, { out, by, review, sources }) {
   const example = !sources;
   const v = verify({ agent, out, review, sources: sources ?? buildSources(job, school()), draft: item.draft, example, names: knownNames(school()), own: setting('my_name', ''), extra: [job.facts, ...(job.names ?? [])].join('\n') });
   item.draft = signed(item, undash(item.draft)); item.summary = undash(item.summary);
-  for (const k of ['teacher_notes', 'actions', 'rubric']) if (item.meta[k]) item.meta[k] = undash(item.meta[k]);
+  for (const k of ['teacher_notes', 'actions', 'rubric', 'events', 'raise']) if (item.meta[k]) item.meta[k] = undash(item.meta[k]);
   item.meta.warnings = [...(item.meta.warnings ?? []), ...v.warnings];
   item.meta.sources = v.sources;
   item.meta.checked = v.checked;
   if (/\[\[[A-Z]+\d+\]\]/.test(item.draft)) item.meta.warnings.push('A name could not be put back. Look for double square brackets in the draft.');
   return { ...item, agent: agent.id, key: job.key, written_by: by };
 }
-/** Adds the user's own name to replies here, so it never has to be sent to ChatGPT. */
-const signed = (item, text) => item.action === 'send_email' && setting('my_name') ? text.replace(/\n+Head of English\s*$/, () => `\n${setting('my_name')}\nHead of English`) : text;
+const signed = (item, text) => item.action === 'send_email' && text.trim() ? sign(text) : text;
 const SAFEGUARD = 'Follow the school\u2019s safeguarding procedure first. A reply does not replace it.';
 /** Shown at once, until the draft is ready. */
 const welfareItem = (agent, job, phrase) => ({
@@ -112,7 +113,9 @@ export async function runAgent(id, { manual = false } = {}) {
           if (getItem(alert)?.status !== 'pending') continue; // dealt with while the draft was being written
           removeItems(i => i.id === alert);
         } else made++;
-        addItem(phrase ? flagWelfare(item, phrase) : item);
+        if (phrase) { delete item.meta.events; delete item.meta.raise; delete item.meta.meet; }
+        const added = addItem(phrase ? flagWelfare(item, phrase) : item);
+        if (item.meta.events) recordEvents(added, s);
         if (item.meta.absence && recordAway(item.meta.absence)) cover = true;
       } catch (e) {
         errors.push(e.message);
@@ -188,6 +191,7 @@ async function execute(item) {
     saveMark({ item: item.id, student: m.student, class: m.class, piece: m.piece, mark: total, max, suggested: m.suggested, feedback: item.draft });
     return `Recorded ${total}/${max} in the markbook.${total === m.suggested ? '' : ` The AI suggested ${m.suggested}.`}`;
   }
+  if (m.agenda?.length) closeAgenda(m.agenda);
   m.docs = [{ title: item.title, text: item.draft }];
   if (m.teacher_notes?.trim()) m.docs.push({ title: `${item.title} (teacher notes)`, text: m.teacher_notes });
   if (m.rubric?.length) {
@@ -216,9 +220,9 @@ export async function revise(id, note, draft) {
   const agent = agentById(item.agent), s = school();
   const job = jobFor(agent, item, s) ?? (agent.kind === 'document' && { key: item.key, title: item.title, facts: item.source, priority: item.priority });
   if (!job) throw new UserError('The original is no longer available.');
-  const next = finish(agent, job, await think(agent, job, s, { note, draft: draft ?? item.draft, second: item.meta.twice ? item.meta.marks.map(m => ({ code: m.code, mark: m.second })) : undefined }));
+  const next = finish(agent, job, await think(agent, job, s, { note, draft: item.action === 'send_email' ? unsign(draft ?? item.draft) : draft ?? item.draft, second: item.meta.twice ? item.meta.marks.map(m => ({ code: m.code, mark: m.second })) : undefined }));
   if (getItem(id).status !== 'pending') throw new UserError('This was dealt with while it was being rewritten.');
-  updateItem(id, { summary: next.summary, draft: next.draft, meta: { ...next.meta, ...(item.meta.folder && { folder: item.meta.folder }) }, written_by: next.written_by });
+  updateItem(id, { summary: next.summary, draft: next.draft, meta: { ...next.meta, ...(item.meta.folder && { folder: item.meta.folder }), events: item.meta.events, offered: item.meta.offered }, written_by: next.written_by });
   if (next.meta.actions) replaceTodos(id, next.meta.actions);
   log('Changes requested', note.trim(), { item: id, agent: item.agent });
   if (next.meta.absence && recordAway(next.meta.absence)) await writeCover();

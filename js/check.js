@@ -47,7 +47,7 @@ export function datesIn(t) {
   for (const x of t.matchAll(new RegExp(`\\b${DAY}(${MONTH}) +(\\d{1,2})(?:st|nd|rd|th)?\\b(?!:)(?:,? +(\\d{4}))?`, 'g'))) add(x[0], x[4], monthOf(x[2]), +x[3], x[1]);
   return out;
 }
-const timesIn = t => [...t.matchAll(/\b(\d{1,2})(?:[:.](\d\d))? ?([ap])\.?m\b|\b(\d{1,2}):(\d\d)\b/gi)].map(x => ({ text: x[0], key: x[3] ? `${+x[1] % 12 + (x[3].toLowerCase() === 'p' ? 12 : 0)}:${x[2] ?? '00'}` : `${+x[4]}:${x[5]}` }));
+export const timesIn = t => [...t.matchAll(/\b(\d{1,2})(?:[:.](\d\d))? ?([ap])\.?m\b|\b(\d{1,2}):(\d\d)\b/gi)].map(x => ({ text: x[0], key: x[3] ? `${+x[1] % 12 + (x[3].toLowerCase() === 'p' ? 12 : 0)}:${x[2] ?? '00'}` : `${+x[4]}:${x[5]}` }));
 const classesIn = t => [...new Set(t.match(/\b(?:[7-9]|1[0-3])[A-Z]\b/g) ?? [])];
 const holds = (text, name) => new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(text);
 /** First names that are also ordinary words, which would raise false alarms on their own. */

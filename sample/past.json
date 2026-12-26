@@ -1,10 +1,316 @@
 [
-  {"agent":"inbox","days":1,"from":"parent","title":"Reading at home","summary":"Asked how to help with reading at home.","source":"Hello,\n\nHow can we help Mei Lin with her reading at home?\n\nKind regards,\nMrs Tan","draft":"Dear Mrs Tan,\n\nThank you for asking. Twenty minutes a night with a book she has chosen herself makes a real difference. Asking her what has just happened, and what she thinks will happen next, helps too.\n\nPlease let me know how she gets on.\n\nKind regards,\nHead of English","to":"mrs.tan@example.com"},
-  {"agent":"inbox","days":1,"from":"student","title":"Which poem should I revise?","summary":"Asked which poem to revise first.","source":"Hi,\n\nWhich poem should I start with?\n\nArjun","draft":"Hi Arjun,\n\nStart with the one you find hardest to remember. Learn three short quotations from it and write one paragraph about each.\n\nBring it to me and I will look at it with you.\n\nHead of English","to":"arjun@example.com"},
-  {"agent":"inbox","days":9,"filed":true,"from":"staff","title":"Swap for Thursday period 4","summary":"Asked to swap a lesson.","source":"Hi,\n\nCould someone swap Thursday period 4 with me?\n\nRachel","draft":"Hi Rachel,\n\nYes, that is fine. I will take 10C on Thursday and you can have my Friday period 2.\n\nThanks,\nHead of English","to":"rachel.ong@example.com"},
-  {"agent":"inbox","days":12,"filed":true,"from":"parent","title":"Thank you","summary":"Said thank you after parents' evening.","source":"Thank you for your time at parents' evening.\n\nMr Lim","draft":"Dear Mr Lim,\n\nThank you for coming. It was good to talk about how well Chloe is doing.\n\nKind regards,\nHead of English","to":"wei.lim@example.com"},
-  {"agent":"resources","days":2,"course":"Year 10 GCSE English Literature","title":"Homework: Lady Macbeth's language","summary":"One page on persuasion in Act 1, Scene 7.","source":"Homework for Year 10 GCSE English Literature\nTopic: Lady Macbeth's language","draft":"Lady Macbeth's language\n\n1. Read Act 1, Scene 7 again.\n2. Find three ways Lady Macbeth persuades Macbeth.\n3. Write a paragraph about the one you think works best."},
-  {"agent":"resources","days":8,"filed":true,"course":"Year 9 History","title":"Source sheet: Trench life","summary":"A reading task shared with the History department.","source":"Reading task for Year 9 History\nTopic: Trench life","draft":"Trench life\n\n1. Read the letter your teacher gives you.\n2. Underline what the writer could see, hear and smell.\n3. What does the writer choose not to say? Explain why."},
-  {"agent":"resources","days":10,"filed":true,"course":"Year 8 Geography","title":"Report writing: Our local coast","summary":"A writing frame for a geography report.","source":"Worksheet for Year 8 Geography\nTopic: Our local coast","draft":"Our local coast\n\n1. Describe what you saw on the visit.\n2. Explain one change that people have made.\n3. Say whether you think it was worth it, and why."},
-  {"agent":"resources","days":14,"filed":true,"course":"Year 11 GCSE English Language","title":"Quiz: Persuasive writing","summary":"Ten quick questions on persuasive techniques.","source":"Quiz for Year 11 GCSE English Language\nTopic: Persuasive writing","draft":"Persuasive writing\n\n1. What is a rhetorical question?\n2. Write one of your own about school lunches.\n3. Name two other ways to persuade a reader."}
+ {
+  "agent": "inbox",
+  "days": 1,
+  "from": "parent",
+  "title": "Reading at home",
+  "summary": "Asked how to help with reading at home.",
+  "source": "Hello,\n\nHow can we help Mei Lin with her reading at home?\n\nKind regards,\nMrs Tan",
+  "draft": "Dear Mrs Tan,\n\nThank you for asking. Twenty minutes a night with a book she has chosen herself makes a real difference. Asking her what has just happened, and what she thinks will happen next, helps too.\n\nPlease let me know how she gets on.\n\nKind regards,\nHead of English",
+  "to": "mrs.tan@example.com"
+ },
+ {
+  "agent": "inbox",
+  "days": 1,
+  "from": "student",
+  "title": "Which poem should I revise?",
+  "summary": "Asked which poem to revise first.",
+  "source": "Hi,\n\nWhich poem should I start with?\n\nArjun",
+  "draft": "Hi Arjun,\n\nStart with the one you find hardest to remember. Learn three short quotations from it and write one paragraph about each.\n\nBring it to me and I will look at it with you.\n\nHead of English",
+  "to": "arjun@example.com"
+ },
+ {
+  "agent": "inbox",
+  "days": 9,
+  "filed": true,
+  "from": "staff",
+  "title": "Swap for Thursday period 4",
+  "summary": "Asked to swap a lesson.",
+  "source": "Hi,\n\nCould someone swap Thursday period 4 with me?\n\nRachel",
+  "draft": "Hi Rachel,\n\nYes, that is fine. I will take 10C on Thursday and you can have my Friday period 2.\n\nThanks,\nHead of English",
+  "to": "rachel.ong@example.com"
+ },
+ {
+  "agent": "inbox",
+  "days": 12,
+  "filed": true,
+  "from": "parent",
+  "title": "Thank you",
+  "summary": "Said thank you after parents' evening.",
+  "source": "Thank you for your time at parents' evening.\n\nMr Lim",
+  "draft": "Dear Mr Lim,\n\nThank you for coming. It was good to talk about how well Chloe is doing.\n\nKind regards,\nHead of English",
+  "to": "wei.lim@example.com"
+ },
+ {
+  "agent": "resources",
+  "days": 2,
+  "course": "Year 10 GCSE English Literature",
+  "title": "Homework: Lady Macbeth's language",
+  "summary": "One page on persuasion in Act 1, Scene 7.",
+  "source": "Homework for Year 10 GCSE English Literature\nTopic: Lady Macbeth's language",
+  "draft": "Lady Macbeth's language\n\n1. Read Act 1, Scene 7 again.\n2. Find three ways Lady Macbeth persuades Macbeth.\n3. Write a paragraph about the one you think works best."
+ },
+ {
+  "agent": "resources",
+  "days": 8,
+  "filed": true,
+  "course": "Year 9 History",
+  "title": "Source sheet: Trench life",
+  "summary": "A reading task shared with the History department.",
+  "source": "Reading task for Year 9 History\nTopic: Trench life",
+  "draft": "Trench life\n\n1. Read the letter your teacher gives you.\n2. Underline what the writer could see, hear and smell.\n3. What does the writer choose not to say? Explain why."
+ },
+ {
+  "agent": "resources",
+  "days": 10,
+  "filed": true,
+  "course": "Year 8 Geography",
+  "title": "Report writing: Our local coast",
+  "summary": "A writing frame for a geography report.",
+  "source": "Worksheet for Year 8 Geography\nTopic: Our local coast",
+  "draft": "Our local coast\n\n1. Describe what you saw on the visit.\n2. Explain one change that people have made.\n3. Say whether you think it was worth it, and why."
+ },
+ {
+  "agent": "resources",
+  "days": 14,
+  "filed": true,
+  "course": "Year 11 GCSE English Language",
+  "title": "Quiz: Persuasive writing",
+  "summary": "Ten quick questions on persuasive techniques.",
+  "source": "Quiz for Year 11 GCSE English Language\nTopic: Persuasive writing",
+  "draft": "Persuasive writing\n\n1. What is a rhetorical question?\n2. Write one of your own about school lunches.\n3. Name two other ways to persuade a reader."
+ },
+ {
+  "agent": "marking",
+  "days": 3,
+  "course": "GCSE English Literature",
+  "title": "Aaron Goh: How does Priestley present Mr Birling?",
+  "summary": "Marked against your criteria.",
+  "source": "Course: GCSE English Literature\nTask: How does Priestley present Mr Birling?\n\nA made-up essay for the example.",
+  "draft": "You explain why Birling cannot be trusted, and the Titanic is a good choice of evidence.\n\nTwo targets:\n1. Pick one word from the quotation and say what it suggests.\n2. Say what the audience in 1945 already knew.\n\nNow redo: rewrite your second paragraph around the word \"unsinkable\".",
+  "marking": {
+   "student": "Aaron Goh",
+   "class": "10C",
+   "piece": "How does Priestley present Mr Birling?",
+   "criteria": "Criteria for GCSE English Literature",
+   "marks": [
+    {
+     "code": "AO1",
+     "name": "Response and evidence",
+     "max": 12,
+     "mark": 8,
+     "reason": "A clear response that stays on the question.",
+     "evidence": ""
+    },
+    {
+     "code": "AO2",
+     "name": "Language, form and structure",
+     "max": 12,
+     "mark": 7,
+     "reason": "Explains one or two words, but could say more about their effect.",
+     "evidence": ""
+    },
+    {
+     "code": "AO3",
+     "name": "Context",
+     "max": 6,
+     "mark": 4,
+     "reason": "Mentions when the play was written and why that matters.",
+     "evidence": ""
+    }
+   ],
+   "first_marks": {
+    "AO1": 8,
+    "AO2": 8,
+    "AO3": 4
+   }
+  }
+ },
+ {
+  "agent": "marking",
+  "days": 3,
+  "course": "GCSE English Literature",
+  "title": "Sofia Lee: How does Priestley present Mr Birling?",
+  "summary": "Marked against your criteria.",
+  "source": "Course: GCSE English Literature\nTask: How does Priestley present Mr Birling?\n\nA made-up essay for the example.",
+  "draft": "A confident argument that Birling is a warning to the audience.\n\nTwo targets:\n1. Look at how he speaks as well as what he says.\n2. Keep your quotations short.\n\nNow redo: write three sentences about his longest speech.",
+  "marking": {
+   "student": "Sofia Lee",
+   "class": "10C",
+   "piece": "How does Priestley present Mr Birling?",
+   "criteria": "Criteria for GCSE English Literature",
+   "marks": [
+    {
+     "code": "AO1",
+     "name": "Response and evidence",
+     "max": 12,
+     "mark": 10,
+     "reason": "A clear response that stays on the question.",
+     "evidence": ""
+    },
+    {
+     "code": "AO2",
+     "name": "Language, form and structure",
+     "max": 12,
+     "mark": 8,
+     "reason": "Explains one or two words, but could say more about their effect.",
+     "evidence": ""
+    },
+    {
+     "code": "AO3",
+     "name": "Context",
+     "max": 6,
+     "mark": 5,
+     "reason": "Mentions when the play was written and why that matters.",
+     "evidence": ""
+    }
+   ],
+   "first_marks": {
+    "AO1": 10,
+    "AO2": 9,
+    "AO3": 5
+   }
+  }
+ },
+ {
+  "agent": "marking",
+  "days": 20,
+  "filed": true,
+  "course": "GCSE English Literature",
+  "title": "Ryan Teo: How does Priestley present Mr Birling?",
+  "summary": "Marked against your criteria.",
+  "source": "Course: GCSE English Literature\nTask: How does Priestley present Mr Birling?\n\nA made-up essay for the example.",
+  "draft": "You know the play well.\n\nTwo targets:\n1. Add a quotation to each point.\n2. Explain one word from it.",
+  "marking": {
+   "student": "Ryan Teo",
+   "class": "10C",
+   "piece": "How does Priestley present Mr Birling?",
+   "criteria": "Criteria for GCSE English Literature",
+   "marks": [
+    {
+     "code": "AO1",
+     "name": "Response and evidence",
+     "max": 12,
+     "mark": 6,
+     "reason": "A clear response that stays on the question.",
+     "evidence": ""
+    },
+    {
+     "code": "AO2",
+     "name": "Language, form and structure",
+     "max": 12,
+     "mark": 5,
+     "reason": "Explains one or two words, but could say more about their effect.",
+     "evidence": ""
+    },
+    {
+     "code": "AO3",
+     "name": "Context",
+     "max": 6,
+     "mark": 3,
+     "reason": "Mentions when the play was written and why that matters.",
+     "evidence": ""
+    }
+   ],
+   "first_marks": {
+    "AO1": 6,
+    "AO2": 6,
+    "AO3": 3
+   }
+  }
+ },
+ {
+  "agent": "marking",
+  "days": 21,
+  "filed": true,
+  "course": "GCSE English Literature",
+  "title": "Hannah Ng: How does Priestley present Mr Birling?",
+  "summary": "Marked against your criteria.",
+  "source": "Course: GCSE English Literature\nTask: How does Priestley present Mr Birling?\n\nA made-up essay for the example.",
+  "draft": "A clear answer that keeps to the question.\n\nTwo targets:\n1. Link Birling to the Inspector.\n2. Say more about language.",
+  "marking": {
+   "student": "Hannah Ng",
+   "class": "10C",
+   "piece": "How does Priestley present Mr Birling?",
+   "criteria": "Criteria for GCSE English Literature",
+   "marks": [
+    {
+     "code": "AO1",
+     "name": "Response and evidence",
+     "max": 12,
+     "mark": 7,
+     "reason": "A clear response that stays on the question.",
+     "evidence": ""
+    },
+    {
+     "code": "AO2",
+     "name": "Language, form and structure",
+     "max": 12,
+     "mark": 6,
+     "reason": "Explains one or two words, but could say more about their effect.",
+     "evidence": ""
+    },
+    {
+     "code": "AO3",
+     "name": "Context",
+     "max": 6,
+     "mark": 4,
+     "reason": "Mentions when the play was written and why that matters.",
+     "evidence": ""
+    }
+   ],
+   "first_marks": {
+    "AO1": 7,
+    "AO2": 7,
+    "AO3": 4
+   }
+  }
+ },
+ {
+  "agent": "marking",
+  "days": 22,
+  "filed": true,
+  "course": "GCSE English Literature",
+  "title": "Lucas Tay: How does Priestley present Mr Birling?",
+  "summary": "Marked against your criteria.",
+  "source": "Course: GCSE English Literature\nTask: How does Priestley present Mr Birling?\n\nA made-up essay for the example.",
+  "draft": "You explain what Birling does and give an opinion.\n\nTwo targets:\n1. Use shorter quotations.\n2. Say when the play was written, and why it matters.",
+  "marking": {
+   "student": "Lucas Tay",
+   "class": "10C",
+   "piece": "How does Priestley present Mr Birling?",
+   "criteria": "Criteria for GCSE English Literature",
+   "marks": [
+    {
+     "code": "AO1",
+     "name": "Response and evidence",
+     "max": 12,
+     "mark": 5,
+     "reason": "A clear response that stays on the question.",
+     "evidence": ""
+    },
+    {
+     "code": "AO2",
+     "name": "Language, form and structure",
+     "max": 12,
+     "mark": 5,
+     "reason": "Explains one or two words, but could say more about their effect.",
+     "evidence": ""
+    },
+    {
+     "code": "AO3",
+     "name": "Context",
+     "max": 6,
+     "mark": 2,
+     "reason": "Mentions when the play was written and why that matters.",
+     "evidence": ""
+    }
+   ],
+   "first_marks": {
+    "AO1": 5,
+    "AO2": 5,
+    "AO3": 2
+   }
+  }
+ }
 ]

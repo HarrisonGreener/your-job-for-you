@@ -18,6 +18,6 @@ async function read(path) {
 }
 export async function loadFiles() {
   const paths = [...INSTRUCTIONS.map(x => `instructions/${x}.txt`), ...Object.keys(SHEETS).map(x => `sample/${x}.csv`),
-    ...['voice.txt', 'Assessment policy.txt', 'Department handbook.txt', 'email.json', 'work.json', 'request.json', 'past.json'].map(x => `sample/${x}`)];
+    ...['voice.txt', 'Assessment policy.txt', 'Department handbook.txt', 'email.json', 'work.json', 'request.json', 'past.json', 'my-week.json', 'extras.json'].map(x => `sample/${x}`)];
   await Promise.all(paths.map(async p => { originals[p] = (await read(p)).replace(/\r\n?/g, '\n'); }));
 }

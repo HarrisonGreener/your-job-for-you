@@ -11,6 +11,16 @@ AI helpers that do a Head of English's paperwork. They write it, you check it. *
 - Sorts emails into parents, students, staff and others
 - Puts urgent and worrying emails first, and lists what you need to do
 - Won't send a reply that still has a gap to fill in
+- Adds your own ending to every reply: name, job title, school, phone number and anything else you like
+
+**Schedule**
+- Finds meetings, training and events in your emails and school files, and adds them to your schedule
+- Adds clear dates from your own staff by itself, and asks you first about anything else
+- Spots meetings that have moved or been cancelled, and two things at the same time
+- Shows your schedule as a list, day, week or month, with your lessons
+- Reads the timetable your school made, from a PDF, Word or CSV file. It can repeat every week, alternate between weeks A and B, or be replaced each week
+- Suggests times when you're free, and adds them to a reply when someone asks to meet
+- Downloads your schedule for Google Calendar, Outlook or Apple Calendar
 
 **Creating and marking work**
 - Writes worksheets, homework, essay questions, reading tasks, quizzes, practice papers and revision guides
@@ -19,6 +29,8 @@ AI helpers that do a Head of English's paperwork. They write it, you check it. *
 - Marks each essay twice and tells you if the two marks are far apart
 - Follows essays your teachers have already marked, and learns from the marks you change
 - Turns a class's marks into a plan for what to teach again
+- Downloads approved work and marking as PDFs, with the student sheet, teacher notes and rubric kept separate
+- Lets you choose the PDF's font, text size, line spacing, margins, page colour and heading colour
 
 **Cover**
 - Marks a teacher as away when they email to say so, and writes the cover lesson
@@ -27,7 +39,7 @@ AI helpers that do a Head of English's paperwork. They write it, you check it. *
 **The rest of the job**
 - Students: support plans, reports, and exam entries and deadlines
 - Planning: units of work, results reviews and improvement plans, trips and competitions
-- Department: meeting agendas, updates for school leaders, checks that marking is consistent, staff visits and training, and the budget
+- Department: meeting agendas, with an **Add to next meeting** button on staff emails, updates for school leaders, checks that marking is consistent, staff visits and training, and the budget
 
 **Staying in control**
 - Home shows what needs you, most important first, with your to-do list
@@ -53,6 +65,10 @@ This opens the real app in your browser, on a computer or phone, with a made-up 
 **Marking an essay**
 
 ![An essay with a suggested mark and a reason for each skill](docs/marking.jpg)
+
+**Your week**
+
+![A week with lessons and meetings side by side](docs/schedule.jpg)
 
 **On a phone**
 
@@ -104,6 +120,8 @@ The sample school is deleted as soon as you sign in. From then on you only see y
 3. Choose **Add files** and pick it.
 4. Do the same with **Staff** and **Timetable**, so it can arrange cover when a teacher is away.
 5. Add your handbook, policies and syllabus as Word, PDF or text files. The more you add, the better the drafts.
+7. Open **Schedule > Add your timetable** and add the timetable your school made. Check each line, choose how it repeats, then save.
+8. In **Settings > How your emails end**, add your name, job title and anything else you want at the end of replies.
 
 **Tell it who's who.** In **Settings > Who's who**, type how teachers' and students' email addresses end, such as `school.edu` and `students.school.edu`. It then sorts every email by itself. Normal addresses, such as Gmail, count as parents, and other organisations go under Others. You can correct one person at any time.
 
@@ -163,6 +181,10 @@ To make a worksheet or quiz, open **Create work**. You can drop in Word, PowerPo
 
 **Show it how you mark.** In **Mark work > Marks**, open **Show it how you mark** and add essays your teachers have already marked. A low, a middle and a high one for each course works best. You can also use any marking you've approved.
 
+**Your schedule.** Open **Schedule** to see what's coming up. Answer anything under **Is this right?**, and use **Find a time** to fit something in. If you have a two-week timetable, check that it says the right week after a holiday.
+
+**Download a PDF.** Open approved work or marking and choose **Download PDF**. To change how it looks, open **Settings > How PDFs look**.
+
 ## What happens in the background
 
 While your computer is on, the app does all of this by itself. It only writes drafts. **Nothing is sent, saved to Google or recorded as a mark until you approve it.**
@@ -172,7 +194,7 @@ While your computer is on, the app does all of this by itself. It only writes dr
 1. Collects unread emails from Gmail and handed-in Google Docs from Classroom. Newsletters and automatic messages are left alone.
 2. Works out whether each email is from a parent, student, teacher or someone else.
 3. Looks for worrying words and puts those emails at the top at once, even before a reply is written.
-4. Writes a reply and lists what you need to do.
+4. Writes a reply, lists what you need to do, and adds anything you're invited to to your schedule. Nobody is told you're coming until you send the reply.
 5. If a teacher writes to say they'll be away, marks them as away, finds their lessons in your timetable and writes the cover work. A student's email never does this. You can also mark a teacher as away yourself in **Cover**, which shows who has no lesson at that time.
 6. Marks new work against your criteria, or the rubric that was made with the task. It marks each piece twice, separately, and tells you if the two marks are far apart.
 
@@ -198,16 +220,18 @@ From emails:
 - Replies, and your to-do list
 - Marking a teacher as away, and the cover lesson that follows
 - A **Create it** button when someone asks for a worksheet or other student work
+- Meetings and events on your schedule
+- Points for your next department meeting, when you choose **Add to next meeting**
 
-The **Department** tab is made from your files, not from emails:
+The **Department** tab is made from your files. Points you add from staff emails also go on the meeting agenda.
 
 | Tab | What it writes | Files it reads | When |
 |---|---|---|---|
-| Meetings | A 45-minute agenda and a one-page update for school leaders | Notes, Deadlines, Students | Thursday, 3pm |
+| Meetings | A 45-minute agenda and a one-page update for school leaders | Notes, Deadlines, Students, and points you've added | Thursday, 3pm |
 | Training | A plan for visiting lessons and training teachers | Staff | Monday, 7am |
 | Budget | A note on anything overspent or close to it | Budget | Wednesday, 7am |
 
-Keep those files up to date, because the drafts are only as good as what's in them. If a teacher emails something to discuss, add it to your Notes file so that it reaches the agenda. Choose **Run now** to get a draft straight away. Approved drafts are saved in the app, and in Google Docs if it's connected. They aren't emailed to anyone.
+Keep those files up to date, because the drafts are only as good as what's in them. Choose **Run now** to get a draft straight away. Approved drafts are saved in the app, and in Google Docs if it's connected. They aren't emailed to anyone.
 
 **Every time it writes something**
 

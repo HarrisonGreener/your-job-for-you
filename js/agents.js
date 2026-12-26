@@ -3,6 +3,7 @@ import { config, daysUntil, schoolNow } from './config.js';
 import { matchRubric, matchTaskRubric } from './school.js';
 import { whoIs } from './people.js';
 import { corrections, examplesFor } from './learn.js';
+import { agenda, readEvents } from './schedule.js';
 import { awayNow, lessonKey, lessons, readAbsence } from './absence.js';
 
 const S = { type: 'string' };
@@ -23,7 +24,7 @@ const documentAgent = a => ({
   },
   toItem: (out, job) => ({
     action: a.action ?? 'save_doc', priority: job.priority, title: job.title, summary: out.summary,
-    draft: out.document, source: job.facts, meta: { warnings: out.checks },
+    draft: out.document, source: job.facts, meta: { warnings: out.checks, ...job.meta },
   }),
   demo: job => ({ summary: job.demo.summary, document: job.demo.document, checks: job.demo.checks ?? [] }),
 });
@@ -49,7 +50,8 @@ export const agents = [
     does: 'Reads and sorts every email from parents, students, staff and others, drafts a calm reply, and lists what you need to do.',
     schema: obj({ category: S, urgent: { type: 'boolean' }, summary: S, reply: S, welfare_concern: S,
       actions: list(obj({ text: S, button: { type: 'string', enum: ['none', 'create_work'] }, topic: S })),
-      absence: obj({ away: { type: 'boolean' }, from: S, to: S, lessons: list(obj({ date: S, period: S, class: S, topic: S, text: S })) }) }),
+      absence: obj({ away: { type: 'boolean' }, from: S, to: S, lessons: list(obj({ date: S, period: S, class: S, topic: S, text: S })) }),
+      events: list(obj({ title: S, date: S, start: S, end: S, place: S, change: { type: 'string', enum: ['new', 'moved', 'cancelled'] } })), next_meeting: S, wants_to_meet: { type: 'boolean' } }),
     collect: s => listInputs('email').map(m => {
       const { kind: from, how, sure } = whoIs(s, m), at = m.from_email.toLowerCase();
       // Only a parent, a student or a known colleague gets any student's records, never a guess or an outsider.
@@ -66,17 +68,19 @@ export const agents = [
           upcoming_deadlines: s.deadlines.filter(d => daysUntil(d.date) >= 0).slice(0, 8),
         },
         email: { to: m.from_email, subject: /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`, threadId: m.threadId, messageId: m.messageId, received: m.received },
-        person, known: sure, how, sample: m.sample,
+        person, known: sure, how, sample: m.sample, sent: schoolNow(m.received ? new Date(m.received) : undefined).date,
       };
     }),
     toItem(out, job) {
       // Only a known teacher is marked as away. If the app is only guessing that it's a teacher, the user is asked first.
       const { absence, problem } = out.absence?.away && job.person ? readAbsence(out.absence, job.person, job.key) : {};
+      // Nothing about a worry over someone's safety goes on a schedule or an agenda.
+      const events = out.welfare_concern ? [] : readEvents(out.events, job), raise = !out.welfare_concern && job.person && job.known && out.next_meeting?.trim();
       return {
       action: 'send_email', priority: out.urgent || out.welfare_concern ? 'urgent' : 'normal', title: job.title, summary: out.summary,
       draft: out.reply, source: job.facts,
       meta: {
-        ...job.email, category: out.category, from: job.from, ...(absence && (job.known ? { absence } : { maybe_away: absence })), actions: out.actions.filter(a => a.text.trim()),
+        ...job.email, category: out.category, from: job.from, ...(absence && (job.known ? { absence } : { maybe_away: absence })), actions: out.actions.filter(a => a.text.trim()), ...(events.length && { events }), ...(raise && { raise }), ...(out.wants_to_meet && !out.welfare_concern && { meet: true }),
         warnings: [
           problem, !absence && job.known && job.person && awayNow(job.person.name) && `${job.person.name} is marked as away. If that has changed, choose Not away in Cover.`, out.welfare_concern && `Possible welfare concern: ${out.welfare_concern} Follow the school's safeguarding procedure first. A reply does not replace it.`,
           !job.known && `This address is not in your school files (${job.how.replace(/^./, x => x.toLowerCase())}). Check who they are before sharing anything.`,
@@ -298,11 +302,11 @@ export const agents = [
     id: 'briefing', name: 'Meetings and leadership briefing', every: 'Thu 15:00', personal: true,
     does: 'Prepares the department agenda and a one-page update for senior leaders.',
     gather(s, today) {
-      const g = gapStudents(s).length, due = s.deadlines.filter(d => { const n = daysUntil(d.date); return n >= 0 && n <= 30; });
-      const facts = `Students needing support: ${g} of ${s.students.length}\nDeadlines in 30 days:\n${lines(due.map(d => `${d.title}, ${d.date}, ${d.owner}`)) || '- None'}\nOpen notes:\n${lines(s.notes.map(n => `${n.title}: ${n.notes}`)) || '- None'}`;
-      return [{ slug: 'briefing', title: 'Meeting agenda and leadership update', facts, demo: {
+      const raised = agenda(), g = gapStudents(s).length, due = s.deadlines.filter(d => { const n = daysUntil(d.date); return n >= 0 && n <= 30; });
+      const facts = `Students needing support: ${g} of ${s.students.length}\nDeadlines in 30 days:\n${lines(due.map(d => `${d.title}, ${d.date}, ${d.owner}`)) || '- None'}\nOpen notes:\n${lines(s.notes.map(n => `${n.title}: ${n.notes}`)) || '- None'}\nRaised for this meeting:\n${lines(raised.map(x => x.by ? `${x.text} (raised by ${x.by})` : x.text)) || '- None'}`;
+      return [{ slug: 'briefing', title: 'Meeting agenda and leadership update', facts, meta: { agenda: raised.map(x => x.id) }, demo: {
         summary: `Agenda and leadership update for the week of ${weekOf(today)}.`,
-        document: `Department meeting (45 minutes)\n${[...s.notes.map(n => n.title), 'Deadlines and owners', 'Students to support'].map((x, i) => `${i * 10} min: ${x}`).join('\n')}\n\nUpdate for senior leaders\n\nProgress\n${g} of ${s.students.length} students need extra support. Plans are being agreed with class teachers.\n\nComing up\n${lines(due.map(d => `${d.title}, ${d.date}`)) || '- Nothing in the next 30 days'}\n\nSupport needed\n[Head of English to add]`,
+        document: `Department meeting (45 minutes)\n${[...raised.map(x => x.text), ...s.notes.map(n => n.title), 'Deadlines and owners', 'Students to support'].map((x, i) => `${i * 10} min: ${x}`).join('\n')}\n\nUpdate for senior leaders\n\nProgress\n${g} of ${s.students.length} students need extra support. Plans are being agreed with class teachers.\n\nComing up\n${lines(due.map(d => `${d.title}, ${d.date}`)) || '- Nothing in the next 30 days'}\n\nSupport needed\n[Head of English to add]`,
         checks: ['Add successes you want senior leaders to hear about.'] } }];
     },
   }),

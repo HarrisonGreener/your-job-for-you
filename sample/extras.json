@@ -1,0 +1,140 @@
+{
+ "examples": [
+  {
+   "criteria": "Criteria for GCSE English Literature",
+   "task": "How does Priestley present Mr Birling?",
+   "student": "",
+   "comment": "Knows the story. Needs to look at words, not just events.",
+   "marks": [
+    {
+     "code": "AO1",
+     "name": "Response and evidence",
+     "max": 12,
+     "mark": 4
+    },
+    {
+     "code": "AO2",
+     "name": "Language, form and structure",
+     "max": 12,
+     "mark": 3
+    },
+    {
+     "code": "AO3",
+     "name": "Context",
+     "max": 6,
+     "mark": 2
+    }
+   ],
+   "text": "Mr Birling is a rich man who thinks he is always right. He says the Titanic cannot sink but it did sink. He is mean to Eva because he sacked her for asking for more money. This shows he does not care about people."
+  },
+  {
+   "criteria": "Criteria for GCSE English Literature",
+   "task": "How does Priestley present Mr Birling?",
+   "student": "",
+   "comment": "Clear and well supported. The point about the audience is the best part.",
+   "marks": [
+    {
+     "code": "AO1",
+     "name": "Response and evidence",
+     "max": 12,
+     "mark": 8
+    },
+    {
+     "code": "AO2",
+     "name": "Language, form and structure",
+     "max": 12,
+     "mark": 7
+    },
+    {
+     "code": "AO3",
+     "name": "Context",
+     "max": 6,
+     "mark": 4
+    }
+   ],
+   "text": "Priestley presents Mr Birling as a man whose confidence is misplaced. When he calls the Titanic \"absolutely unsinkable\", the audience in 1945 knows he is wrong, so they stop trusting his other opinions too. He speaks in long speeches and does not let others finish, which suggests he expects to be listened to."
+  },
+  {
+   "criteria": "Criteria for GCSE English Literature",
+   "task": "How does Priestley present Mr Birling?",
+   "student": "",
+   "comment": "A thoughtful argument, held together from start to finish.",
+   "marks": [
+    {
+     "code": "AO1",
+     "name": "Response and evidence",
+     "max": 12,
+     "mark": 11
+    },
+    {
+     "code": "AO2",
+     "name": "Language, form and structure",
+     "max": 12,
+     "mark": 10
+    },
+    {
+     "code": "AO3",
+     "name": "Context",
+     "max": 6,
+     "mark": 5
+    }
+   ],
+   "text": "Birling is less a villain than a warning. Priestley lets him speak first and at length, so that the certainty of his class fills the stage before the Inspector cuts across it. The dramatic irony of \"unsinkable\" does more than make him foolish: it asks a post-war audience which of their own certainties might fail them next."
+  }
+ ],
+ "agenda": [
+  {
+   "text": "Choose a shared reading list for Year 9",
+   "by": "Rachel Ong"
+  },
+  {
+   "text": "Plan the mock exam marking",
+   "by": ""
+  }
+ ],
+ "schedule": [
+  {
+   "title": "Book look with Daniel",
+   "date": "+3",
+   "start": "14:45",
+   "end": "15:15",
+   "place": "E2"
+  },
+  {
+   "title": "Head of department meeting",
+   "date": "+2",
+   "start": "15:15",
+   "end": "16:15",
+   "place": "Meeting room 2"
+  },
+  {
+   "title": "Lesson visit: Rachel Ong",
+   "date": "+8",
+   "start": "10:50",
+   "end": "11:45",
+   "place": "E3"
+  },
+  {
+   "title": "Exam board online briefing",
+   "date": "+15",
+   "start": "16:00",
+   "end": "17:00",
+   "place": "Online"
+  },
+  {
+   "title": "Year 9 trip planning",
+   "date": "+22",
+   "start": "12:45",
+   "end": "13:15",
+   "place": "E4"
+  }
+ ],
+ "ending": {
+  "name": "Ms Carter",
+  "off": "",
+  "role": "Head of English",
+  "school": "Harbour School",
+  "phone": "",
+  "extra": "Office hours: Monday to Friday, 8am to 4pm"
+ }
+}

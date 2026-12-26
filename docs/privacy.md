@@ -34,4 +34,8 @@ Work handed in through Classroom is read only if it's a Google Doc. For Word or 
 - **Marks you change** are turned into averages, such as "about 1 mark lower for analysis". No essay or name is included.
 - **Replies you edit** are turned into habits, such as shorter replies or a different greeting. A sentence only counts if it comes up twice, and never if it has a known name or a figure in it.
 
+- **Your schedule and timetable** are kept on your computer. When you add a timetable as a document, its text goes to ChatGPT once so it can be read, with known names swapped out. A simple CSV with day, start and end columns is read without it.
+- **Your email ending** is added on your computer and isn't sent to ChatGPT.
+- **PDFs** are made on your computer.
+
 You can see what an agent has learned, and make it forget, under **Settings > Your agents**.

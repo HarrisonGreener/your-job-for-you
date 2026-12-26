@@ -1,5 +1,5 @@
 import { config, schoolNow } from './config.js';
-import { addInput, addPast, D, listItems, setFiles } from './db.js';
+import { addInput, addPast, D, listItems, saveAgenda, saveExamples, saveSchedule, setFiles, setSetting, setting } from './db.js';
 import { originals, SHEETS } from './files.js';
 
 export function parseCsv(text) {
@@ -68,8 +68,14 @@ export function loadSamples() {
   if (config.mode !== 'sample') return;
   for (const kind of ['email', 'work', 'request'])
     for (const x of JSON.parse(originals[`sample/${kind}.json`])) addInput(kind, `sample:${x.ref}`, x);
-  if (!listItems().length) JSON.parse(originals['sample/past.json']).forEach(({ days, filed, from, to, course, ...x }, n) => addPast({ ...x, key: `past:${n}`, filed, action: from ? 'send_email' : 'save_doc',
-    result: from ? `Sample mode: nothing was sent. This would go to ${to}.` : 'Approved.', meta: from ? { from, to } : { course, docs: [{ title: x.title, text: x.draft }] } }, days));
+  if (!setting('timetable')) setSetting('timetable', JSON.parse(originals['sample/my-week.json']));
+  if (!listItems().length) {
+    const x = JSON.parse(originals['sample/extras.json']); saveExamples(x.examples.map(e => ({ ...e, id: ++D.seq }))); saveAgenda(x.agenda.map(a => ({ ...a, id: ++D.seq, item: null, done: false })));
+    setSetting('my_name', x.ending.name); setSetting('ending', x.ending);
+    saveSchedule(x.schedule.map(e => ({ ...e, date: dateOf(e.date), key: `typed:${++D.seq}`, from: 'you' })));
+  }
+  if (!listItems().length) JSON.parse(originals['sample/past.json']).forEach(({ days, filed, from, to, course, marking, ...x }, n) => addPast({ ...x, key: `past:${n}`, filed, action: from ? 'send_email' : marking ? 'record_mark' : 'save_doc',
+    result: from ? `Sample mode: nothing was sent. This would go to ${to}.` : marking ? `Recorded ${marking.marks.reduce((a, m) => a + m.mark, 0)}/${marking.marks.reduce((a, m) => a + m.max, 0)} in the markbook.` : 'Approved.', meta: from ? { from, to } : marking ? { ...marking, course } : { course, docs: [{ title: x.title, text: x.draft }] } }, days));
 }
 /**
  * The approved rubric written for this exact task: either chosen in the app, or found because the
