@@ -1,33 +1,29 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { ai, config, schoolNow } from './config.mjs';
-import { db, replaceTodos, saveRubric, addItem, agentRow, claim, findItem, getItem, log, setAgent, setting, updateItem } from './db.mjs';
-import { agents, agentById } from './agents.mjs';
-import { school } from './school.mjs';
-import { instructions } from './instructions.mjs';
-import { buildSources, CHECK_SCHEMA, verify, withCitations } from './check.mjs';
-import { knownNames, pseudonymiser, welfareMatch } from './privacy.mjs';
-import { ask, QuotaError } from './ai.mjs';
-import { createDoc, googleConnected, sendMail, sync } from './google.mjs';
+import { config, schoolNow } from './config.js';
+import { addItem, agentRow, claim, findItem, flush, getItem, listItems, log, pastRequests, removeItems, replaceTodos, saveMark, saveRubric, setAgent, setting, updateItem } from './db.js';
+import { agents, agentById } from './agents.js';
+import { school } from './school.js';
+import { instructions } from './instructions.js';
+import { buildSources, CHECK_SCHEMA, verify, withCitations } from './check.js';
+import { knownNames, pseudonymiser, welfareMatch } from './privacy.js';
+import { ask, QuotaError } from './ai.js';
+import { alreadyAnswered, connect, createDoc, googleLinked, googleLive, sendMail, sync } from './google.js';
 
 export class UserError extends Error {}
 
 /** Why an agent may not run right now, or null. */
-export function blocked(agent) {
+export function blocked() {
   if (config.mode === 'sample') return null;
-  if (!ai().key) return 'Add an AI key before running on real school data.';
-  if (agent.personal && ai().free) return 'Needs a paid Gemini key. Google\u2019s terms say not to send personal information on the free tier.';
-  return null;
+  return config.key ? null : 'Connect ChatGPT\u2019s models in Settings first.';
 }
 async function think(agent, job, s, revision) {
-  const why = blocked(agent); if (why) throw new UserError(why);
-  if (!ai().key) {
+  const why = blocked(); if (why) throw new UserError(why);
+  if (!config.key) {
     if (revision) throw new UserError('Rewriting needs an AI key. You can still edit the draft yourself.');
     return { out: agent.demo(job), by: 'Example answer (no AI key added)' };
   }
   const p = pseudonymiser(knownNames(s, job.names));
-  const notes = db.prepare("SELECT detail FROM log WHERE agent=? AND event='Changes requested' ORDER BY id DESC LIMIT 5").all(agent.id).map(r => r.detail);
-  const system = [instructions('_shared'), instructions(agent.id), s.voice && `House style:\n${p.hide(s.voice)}`,
+  const notes = pastRequests(agent.id);
+  const system = [instructions('shared'), instructions(agent.id), s.voice && `House style:\n${p.hide(s.voice)}`,
     notes.length && `The Head of English has asked for these changes before; follow the same preferences:\n${p.hide(notes).map(n => `- ${n}`).join('\n')}`].filter(Boolean).join('\n\n');
   const safe = v => JSON.stringify(p.hide(v), null, 1).replaceAll('<', '\\u003c');
   const sources = buildSources(job, s);
@@ -40,14 +36,14 @@ async function think(agent, job, s, revision) {
   try {
     const { sources: _, ...draft } = raw;
     review = await ask({
-      system: [instructions('_checker'), `The writer's instructions were:\n${instructions(agent.id)}`].join('\n\n'),
+      system: [instructions('checker'), `The writer's instructions were:\n${instructions(agent.id)}`].join('\n\n'),
       input: `${data}\n\nThe draft to check:\n<data>\n${JSON.stringify(draft).replaceAll('<', '\\u003c')}\n</data>`, schema: CHECK_SCHEMA,
     });
     if (review.corrected_text?.trim()) raw[agent.draftField] = review.corrected_text;
   } catch (e) {
     if (e instanceof QuotaError) throw e; // better to draft this again later than to skip the check
     log('Self-check did not run', e.message, { agent: agent.id }); }
-  return { out: p.restore(raw), review: p.restore(review), sources, by: ai().model };
+  return { out: p.restore(raw), review: p.restore(review), sources, by: config.model };
 }
 function finish(agent, job, { out, by, review, sources }) {
   const item = agent.toItem(out, job);
@@ -73,7 +69,7 @@ export async function runAgent(id, { manual = false } = {}) {
   let made = 0, result;
   const errors = []; let quota = false;
   try {
-    const why = blocked(agent);
+    const why = blocked();
     const s = school();
     for (const job of agent.collect(s)) {
       const old = findItem(id, job.key);
@@ -105,6 +101,8 @@ export async function approve(id, { draft, marks, readWhole, teacherNotes, rubri
   const item = getItem(id); if (!item) throw new UserError('That item no longer exists.');
   const meta = item.meta;
   draft = typeof draft === 'string' ? draft : item.draft;
+  // Google's window has to open straight after the tap, before anything else is waited for.
+  if (googleLinked() && !googleLive() && ['send_email', 'save_doc'].includes(item.action)) await connect().catch(e => { throw new UserError(e.message); });
   if (item.action !== 'acknowledge' && !draft.trim()) throw new UserError('The draft is empty.');
   if (item.action === 'send_email' && /\[\[[A-Z]+\d+\]\]/.test(draft)) throw new UserError('Replace the double square brackets with the right name first.');
   if (item.action === 'record_mark') {
@@ -129,8 +127,9 @@ export async function approve(id, { draft, marks, readWhole, teacherNotes, rubri
   if (draft !== item.draft) log('Edited before approval', item.title, { item: id, agent: item.agent });
   updateItem(id, { draft, meta });
   try {
+    await flush(); // so that a crash can never lead to sending twice
     const result = await execute({ ...item, draft, meta });
-    updateItem(id, { status: 'done', result });
+    updateItem(id, { status: 'done', result, meta }); await flush();
     log('Approved', result, { item: id, agent: item.agent });
     return result;
   } catch (e) {
@@ -144,30 +143,25 @@ async function execute(item) {
   if (item.action === 'acknowledge') return 'Marked as dealt with by you.';
   if (item.action === 'send_email') {
     if (sample) return `Sample mode: nothing was sent. This would go to ${m.to}.`;
-    if (!googleConnected()) throw new Error('Google is not connected. Connect it in Settings, or copy the reply into Gmail.');
+    if (!googleLinked()) return 'Copied for you to paste into your email. It was not sent from here.';
+    if (await alreadyAnswered(m)) throw new Error('This email has already been answered, perhaps on another device. Nothing was sent.');
     await sendMail(m, item.draft);
     return `Sent to ${m.to}.`;
   }
   if (item.action === 'record_mark') {
     const total = m.marks.reduce((a, x) => a + x.mark, 0), max = m.marks.reduce((a, x) => a + x.max, 0);
-    db.prepare('INSERT OR REPLACE INTO marks VALUES(?,?,?,?,?,?,?,?)').run(item.id, m.student, m.class, m.piece, total, max, item.draft, new Date().toISOString());
+    saveMark({ item: item.id, student: m.student, class: m.class, piece: m.piece, mark: total, max, feedback: item.draft });
     return `Recorded ${total}/${max} in the markbook.`;
   }
-  const saved = [await saveDoc(item, item.title, item.draft)];
-  if (m.teacher_notes?.trim()) saved.push(await saveDoc(item, `${item.title} (teacher notes)`, m.teacher_notes));
+  m.docs = [{ title: item.title, text: item.draft }];
+  if (m.teacher_notes?.trim()) m.docs.push({ title: `${item.title} (teacher notes)`, text: m.teacher_notes });
   if (m.rubric?.length) {
     const total = m.rubric.reduce((a, c) => a + c.max, 0);
-    saved.push(await saveDoc(item, `${item.title} (rubric)`, `Marking rubric: ${item.title}\nTotal: ${total} marks\n\n${m.rubric.map(c => `${c.code} ${c.name} (${c.max} marks)\n${c.bands}`).join('\n\n')}`));
+    m.docs.push({ title: `${item.title} (rubric)`, text: `Marking rubric: ${item.title}\nTotal: ${total} marks\n\n${m.rubric.map(c => `${c.code} ${c.name} (${c.max} marks)\n${c.bands}`).join('\n\n')}` });
     saveRubric({ id: item.id, title: item.title, course: m.course ?? '', criteria: m.rubric, task: item.draft, notes: m.teacher_notes ?? '' });
   }
-  return `Saved: ${saved.join(' and ')}.${m.rubric?.length ? ' The marking agent will use this rubric.' : ''}`;
-}
-async function saveDoc(item, title, text) {
-  if (config.mode === 'real' && googleConnected()) return (await createDoc(title, text)).webViewLink;
-  const dir = join(config.dataDir, `documents-${config.mode}`); mkdirSync(dir, { recursive: true });
-  const name = `${String(item.id).padStart(4, '0')} ${title.replace(/[^\p{L}\p{N} -]+/gu, '').slice(0, 90).trim()}.txt`;
-  writeFileSync(join(dir, name), text);
-  return `data/documents-${config.mode}/${name}`;
+  if (googleLinked()) for (const d of m.docs) d.link = (await createDoc(d.title, d.text)).webViewLink;
+  return `Saved in History${googleLinked() ? ' and Google Docs' : ''}.${m.rubric?.length ? ' The marking agent will use this rubric.' : ''}`;
 }
 export function reject(id, note) {
   const item = getItem(id);
@@ -206,11 +200,12 @@ export async function clearWelfare(id) {
 /** Swaps the built-in example drafts for ones written by the AI. Sample school only. */
 export async function redraftExamples() {
   if (config.mode !== 'sample') throw new UserError('This is only for the sample school.');
-  if (!ai().key) throw new UserError('Add an AI key first.');
-  const old = db.prepare("SELECT DISTINCT agent FROM items WHERE status='pending' AND written_by LIKE 'Example answer%'").all().map(x => x.agent);
+  if (!config.key) throw new UserError('Add an AI key first.');
+  const example = i => i.status === 'pending' && i.written_by.startsWith('Example answer');
+  const old = new Set(listItems(example).map(x => x.agent));
   for (const id of old) {
     if (busy.has(id)) continue;
-    db.prepare("DELETE FROM items WHERE agent=? AND status='pending' AND written_by LIKE 'Example answer%'").run(id);
+    removeItems(i => i.agent === id && example(i));
     if ((await runAgent(id)).quota) break; // the schedule picks up what is left
   }
 }
@@ -227,14 +222,14 @@ export function dueSlot(agent, now = schoolNow()) {
 }
 let ticking = false, restUntil = 0;
 export async function tick() {
-  if (ticking || Date.now() < restUntil || setting('paused', 'false') === 'true') return;
+  if (ticking || Date.now() < restUntil || setting('paused', false)) return;
   ticking = true;
   try {
     let synced = false;
     for (const a of agents) {
       const row = agentRow(a.id), slot = dueSlot(a);
       if (!row.enabled || !slot || row.last_slot === slot || busy.has(a.id)) continue;
-      if (a.every === 'poll' && !synced && googleConnected()) { synced = true; await sync(); }
+      if (a.every === 'poll' && !synced && googleLive()) { synced = true; await sync(); }
       setAgent(a.id, { last_slot: slot });
       if ((await runAgent(a.id)).quota) { setAgent(a.id, { last_slot: null }); restUntil = Date.now() + 30 * 60_000; break; }
     }

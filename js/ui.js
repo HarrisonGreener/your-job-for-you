@@ -1,3 +1,6 @@
+import { flush, routes, start } from './api.js';
+import { tick, UserError } from './runner.js';
+
 const $ = s => document.querySelector(s);
 /** Builds elements. Text always goes in as text, so nothing in an email can run as code. */
 function h(tag, props = {}, ...kids) {
@@ -21,21 +24,30 @@ function icon(n) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICONS[n]); s.append(p); return s;
 }
-let S, H, last = '', timer, courses = [], ins = {};
+let S, H, F, last = '', timer, courses = [], ins = {};
 const phone = matchMedia('(max-width:860px)');
 const edits = new Map(); // unsaved changes, kept while the page refreshes
 const edit = id => edits.get(id) ?? edits.set(id, {}).get(id);
 const view = () => (location.hash.slice(1) || 'home').split('/');
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 function toast(t) { $('#toast').textContent = t; clearTimeout(timer); timer = setTimeout(() => $('#toast').textContent = '', Math.max(4000, t.length * 60)); }
-async function api(path, body) {
-  const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
-  const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
+async function api(path, body = {}) {
+  try { return await routes[path](body); }
+  catch (e) { if (!(e instanceof UserError)) console.error(e); throw e; }
 }
+/** Offers some text as a file to save. */
+function download(name, text, type = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+  h('a', { href: url, download: name.replace(/[\\/:*?"<>|]+/g, '-') }).click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+/** A button that opens the file chooser. */
+const choose = (label, { accept, multiple, use }) => { const i = h('input', { type: 'file', accept, multiple, hidden: true, async onchange() { try { await use([...i.files]); } catch (e) { toast(e.message); } i.value = ''; await refresh(true); } }); return [i, h('button', { type: 'button', onclick: () => i.click() }, label)]; };
+/** Excel often saves in an older text format, which would garble curly quotes and accents. */
+async function readText(file) { const b = await file.arrayBuffer(); try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1252').decode(b); } }
 /** Runs a button's action once, showing that it is working. */
 const act = (label, busy, fn, cls = '') => h('button' + (cls && '.' + cls), { type: 'button', async onclick(e) {
   const b = e.currentTarget; b.disabled = true; b.textContent = busy; let ok = true;
-  try { const r = await fn(); if (r?.message) toast(r.message); } catch (x) { ok = false; toast(x.message); }
+  try { const r = await fn(); if (r?.reload) return leave(r); if (r?.message) toast(r.message); } catch (x) { ok = false; toast(x.message); }
   b.disabled = false; b.textContent = label;
   // After a problem, keep a filled-in form exactly as it was.
   if (ok || !b.closest('.card')?.querySelector('.form')) await refresh(true);
@@ -64,7 +76,7 @@ function todo(t, showAbout) {
 const todosFor = i => S.todos.filter(t => t.item === i.id);
 
 function detail(i) {
-  const m = i.meta, e = edit(i.id), email = i.action === 'send_email', ack = i.action === 'acknowledge', marking = i.action === 'record_mark';
+  const m = i.meta, e = edit(i.id), email = i.action === 'send_email', ack = i.action === 'acknowledge', marking = i.action === 'record_mark', copies = S.mode === 'real' && !S.google.linked;
   const draft = h('textarea.draft', { id: `d${i.id}`, value: e.draft ?? i.draft, oninput: x => e.draft = x.target.value });
   const total = h('span'), boxes = (m.marks ?? []).map((x, n) => h('input', { type: 'number', inputmode: 'numeric', min: 0, max: x.max, 'aria-label': `${x.name} mark`, value: (e.marks ?? m.marks.map(y => y.mark))[n], oninput() { e.marks = boxes.map(num); sum(); } }));
   const sum = () => total.textContent = m.marks ? `${boxes.reduce((a, b) => a + Number(b.value), 0)} out of ${m.marks.reduce((a, x) => a + x.max, 0)}` : '';
@@ -72,7 +84,8 @@ function detail(i) {
   const rubric = m.rubric?.length && (e.rubric ??= m.rubric.map(c => ({ ...c })));
   const worth = h('span'), addUp = () => worth.textContent = `${rubric.reduce((a, c) => a + (c.max || 0), 0)} marks`;
   if (rubric) addUp();
-  const go = act(ack ? 'I have dealt with this' : email ? 'Send reply' : marking ? 'Approve marks' : 'Approve and save', email ? 'Sending' : 'Saving', async () => {
+  const go = act(ack ? 'I have dealt with this' : email ? copies ? 'Copy reply' : 'Send reply' : marking ? 'Approve marks' : 'Approve and save', email && !copies ? 'Sending' : 'Saving', async () => {
+    if (email && copies) await navigator.clipboard.writeText(draft.value);
     const r = await api('approve', { id: i.id, draft: ack ? undefined : draft.value, marks: m.marks && boxes.map(num), readWhole: e.read, teacherNotes: e.notes, rubric: rubric || undefined });
     next(i); return r;
   }, 'main');
@@ -119,6 +132,13 @@ const FORMS = {
 const GROUPS = [['Every day', ['resources', 'inbox', 'marking', 'cover']], ['Students', ['progress', 'reports', 'moderation', 'exams']], ['Planning', ['curriculum', 'enrichment', 'briefing']], ['Running the department', ['quality', 'budget']]];
 const agentCard = a => { const n = queue(i => i.agent === a.id).length; return h('a.agent', { href: `#agents/${a.id}` }, h('div.row', {}, h('h3.grow', {}, a.name), n > 0 && h('span.tag', {}, `${n} waiting`), !a.enabled && h('span.tag.gold', {}, 'Off')), h('p', {}, a.does)); };
 
+/** The box for reading and changing instructions. */
+function editor(id) {
+  const box = h('textarea', { id: 'ins', value: ins.draft ?? ins.text ?? '', oninput: e => ins.draft = e.target.value });
+  return [h('label', { for: 'ins' }, 'What this agent is told to do'), box,
+          h('div.row.block', {}, act('Save instructions', 'Saving', async () => { const r = await api('instructions/save', { agent: id, text: box.value }); await loadIns(id); return r; }, 'main'), ins.custom && act('Restore original', 'Restoring', async () => { const r = await api('instructions/save', { agent: id }); await loadIns(id); return r; }))];
+}
+
 const VIEWS = {
   home() {
     const urgent = queue(i => i.priority === 'urgent'), mail = queue(isMail).length, rest = S.pending.length - mail;
@@ -137,7 +157,7 @@ const VIEWS = {
     const mail = queue(isMail), open = mail.find(i => i.id === Number(arg));
     const kind = open ? kindOf(open) : KINDS.some(k => k[0] === arg) ? arg : KINDS.find(k => mail.some(i => kindOf(i) === k[0]))?.[0] ?? 'parent';
     return inbox(mail.filter(i => kindOf(i) === kind), arg, { title: 'Emails', back: '#emails/' + kind,
-      tabs: h('div.tabs', { role: 'group', 'aria-label': 'Who the email is from' }, KINDS.map(([k, t]) => { const n = mail.filter(i => kindOf(i) === k).length; return h('a' + (k === kind ? '.on' : ''), { href: '#emails/' + k, 'aria-current': k === kind && 'true' }, t, n > 0 && h('b', {}, String(n))); })), intro: ['Read the reply, change anything you like, then send. ', h('a', { href: '#agents/inbox' }, 'Paste an email')], empty: 'No emails waiting. New ones appear here with a reply already written.', button: act('Check now', 'Checking', async () => { if (S.google.connected) await api('google/sync', {}); return api('run', { agent: 'inbox' }); }) });
+      tabs: h('div.tabs', { role: 'group', 'aria-label': 'Who the email is from' }, KINDS.map(([k, t]) => { const n = mail.filter(i => kindOf(i) === k).length; return h('a' + (k === kind ? '.on' : ''), { href: '#emails/' + k, 'aria-current': k === kind && 'true' }, t, n > 0 && h('b', {}, String(n))); })), intro: ['Read the reply, change anything you like, then send. ', h('a', { href: '#agents/inbox' }, 'Paste an email')], empty: 'No emails waiting. New ones appear here with a reply already written.', button: act('Check now', 'Checking', () => api('check')) });
   },
   drafts: id => inbox(queue(i => !isMail(i)), id, { title: 'Drafts', intro: 'Nothing is saved until you approve it.', empty: 'Nothing waiting for you.' }),
   create: () => VIEWS.agents('resources', { title: 'Create work', intro: 'Say what you need. You get the work, a marking rubric and teacher notes to check.' }),
@@ -145,9 +165,9 @@ const VIEWS = {
   /** One agent, or all of them. `simple` is the everyday page, without the schedule and instructions. */
   agents(id, simple) {
     const a = S.agents.find(x => x.id === id);
-    if (!a) return [h('p', {}, h('a', { href: '#settings' }, 'Back to Settings')), h('h1', {}, 'Agents'), h('p.soft', {}, 'Each one does a different part of the job. Open one to use it or change how it works.'), GROUPS.map(([t, ids]) => [h('h2', {}, t), h('div.agents', {}, ids.map(x => agentCard(S.agents.find(y => y.id === x))))])];
+    if (id === 'shared') return [h('p', {}, h('a', { href: '#agents' }, 'All agents')), h('h1', {}, 'Rules they all follow'), h('p.soft', {}, 'Every agent gets these before its own instructions.'), h('div.card.block', {}, editor(id))];
+    if (!a) return [h('p', {}, h('a', { href: '#settings' }, 'Back to Settings')), h('h1', {}, 'Agents'), h('p.soft', {}, 'Each one does a different part of the job. Open one to use it or change how it works. ', h('a', { href: '#agents/shared' }, 'Rules they all follow')), GROUPS.map(([t, ids]) => [h('h2', {}, t), h('div.agents', {}, ids.map(x => agentCard(S.agents.find(y => y.id === x))))])];
     const F = a.input && FORMS[a.input](), mine = queue(i => i.agent === id);
-    const box = h('textarea', { id: 'ins', value: ins.draft ?? ins.text ?? '', oninput: e => ins.draft = e.target.value });
     return [!simple && h('p', {}, h('a', { href: '#agents' }, 'All agents')), h('h1', {}, simple?.title ?? a.name), h('p.soft', {}, simple?.intro ?? a.does),
       a.blocked && h('ul.warn', {}, h('li', {}, a.blocked)),
       h('div.card.block', {}, F ? [h('h3', {}, F.title), h('div.form', {}, F.fields)] : [h('h3', {}, 'Do it now'), h('p.soft', {}, 'It looks at your school files and writes a new draft.')],
@@ -155,41 +175,52 @@ const VIEWS = {
       mine.length > 0 && [h('h2', {}, 'Waiting for you'), h('div.list', {}, mine.map(i => listItem(i)))],
       simple ? h('p.block.small', {}, h('a', { href: `#agents/${id}` }, 'Change how this works')) : [h('h2', {}, 'How it works'), h('div.card', {}, h('p', {}, `${often(a)}. Last worked ${when(a.last_run)}${a.last_result && a.last_result !== '0 new' ? ` (${a.last_result})` : ''}.`),
         h('label.check', {}, h('input', { type: 'checkbox', checked: !!a.enabled, onchange: async e => { await api('agent', { agent: id, enabled: e.target.checked }); refresh(true); } }), 'Work automatically'),
-        h('details', { open: ins.draft != null }, h('summary', {}, 'Change its instructions'), h('label', { for: 'ins' }, 'What this agent is told to do'), box,
-          h('div.row.block', {}, act('Save instructions', 'Saving', async () => { const r = await api('instructions', { agent: id, text: box.value }); await loadIns(id); return r; }, 'main'), ins.custom && act('Restore original', 'Restoring', async () => { const r = await api('instructions', { agent: id }); await loadIns(id); return r; }))))]];
+        h('details', { open: ins.draft != null }, h('summary', {}, 'Change its instructions'), editor(id)))]];
   },
-  history: () => [h('div.row', {}, h('h1.grow', {}, 'History'), h('a.btn', { href: '/api/marks.csv' }, 'Download marks')), h('p.soft', {}, 'Everything you have approved or rejected.'),
-    h('div.card.lines.block', {}, H.items.length ? H.items.map(i => h('div', {}, h('div.row', {}, h('strong.grow', {}, i.title), h('span.tag' + (i.status === 'done' ? '' : '.gold'), {}, i.status === 'done' ? 'Approved' : 'Rejected')), h('p.small.soft', {}, `${agentName(i.agent)}, ${when(i.decided)}. ${i.result}`), i.draft && h('details', {}, h('summary', {}, 'Read it'), h('div.text', {}, i.draft)))) : 'Nothing yet.'),
+  history: () => [h('div.row', {}, h('h1.grow', {}, 'History'), h('button', { type: 'button', async onclick() { download('markbook.csv', await api('marks'), 'text/csv'); } }, 'Download marks')), h('p.soft', {}, 'Everything you have approved or rejected.'),
+    h('div.card.lines.block', {}, H.items.length ? H.items.map(i => h('div', {}, h('div.row', {}, h('strong.grow', {}, i.title), h('span.tag' + (i.status === 'done' ? '' : '.gold'), {}, i.status === 'done' ? 'Approved' : 'Rejected')), h('p.small.soft', {}, `${agentName(i.agent)}, ${when(i.decided)}. ${i.result}`), i.draft && h('details', {}, h('summary', {}, 'Read it'), h('div.text', {}, i.draft)), i.meta.docs?.length > 0 && h('div.row.links', {}, i.meta.docs.map(d => d.link ? link(d.link, d.title) : h('button.plain', { type: 'button', onclick: () => download(`${d.title}.txt`, d.text) }, `Download ${d.title}`))))) : 'Nothing yet.'),
     h('details', {}, h('summary', {}, 'Full activity log'), h('div.lines', {}, H.log.map(l => h('div.small', {}, h('strong', {}, l.event), ` ${agentName(l.agent)} ${when(l.at)}`, h('p.soft', {}, l.detail)))))],
   settings() {
     const g = S.google, now = document.documentElement.dataset.theme ?? 'auto';
     return [h('h1', {}, 'Settings'),
       h('h2', {}, 'Look'),
       h('div.card', {}, h('h3', { id: 'theme' }, 'Colours'), h('div.pick', { role: 'radiogroup', 'aria-labelledby': 'theme' }, [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'theme', value: v, checked: now === v, onchange() {
-        if (v === 'auto') { localStorage.removeItem('theme'); delete document.documentElement.dataset.theme; } else { localStorage.setItem('theme', v); document.documentElement.dataset.theme = v; }
+        if (v === 'auto') { localStorage.removeItem('your-job-theme'); delete document.documentElement.dataset.theme; } else { localStorage.setItem('your-job-theme', v); document.documentElement.dataset.theme = v; }
       } }), h('span', {}, t))))),
       h('div.card', {}, h('h3', {}, 'Name at the top'), h('div.form', {}, field('title', 'Shown on every page', { value: S.title, max: 40, hint: 'Your Job For You' })), act('Save name', 'Saving', () => api('title', { title: val('title') }))),
       h('h2', {}, 'Connections'),
-      h('div.card', {}, h('h3', {}, 'ChatGPT\u2019s models'), S.ai ? [h('p', {}, `Connected to ${S.aiName}, using ${S.ai}.`), S.free && h('p.soft', {}, 'On Gemini\u2019s free tier, agents that handle student, parent or staff information only work on the sample school. Google\u2019s terms say not to send personal information on free access.'), act('Remove key', 'Removing', () => api('ai/forget', {}))]
-        : [h('p', {}, 'Create a key at ', h('a', { href: 'https://platform.openai.com/api-keys', target: '_blank', rel: 'noopener' }, 'platform.openai.com'), ', add a little credit under Billing, then paste the key here. A ChatGPT subscription does not include this. The app uses GPT-6 Luna, OpenAI\u2019s low-cost model.'),
-          h('div.form', {}, field('key', 'Key', { type: 'password', wide: true }), field('provider', 'Service', { options: [{ value: 'openai', label: 'OpenAI (ChatGPT\u2019s models)' }, { value: 'gemini', label: 'Google Gemini' }] })),
-          act('Connect', 'Checking the key', () => api('ai', { provider: val('provider'), key: val('key').trim() }), 'main')]),
-      h('div.card', {}, h('h3', {}, 'Your school'),
-        S.restart ? h('p', {}, 'Close the app and start it again to finish changing school.') : S.mode === 'sample'
-          ? [h('p', {}, 'You are using a made-up school. When you are ready, the app creates blank files for you to fill in.'), act('Set up my school', 'Creating files', () => api('school', { mode: 'real' }))]
-          : [h('p', {}, `Using your own school, with ${plural(S.students, 'student')} in your files.`), act('Go back to the sample school', 'Changing', () => api('school', { mode: 'sample' }))],
-        (S.mode === 'real' || S.restart) && h('p.small.soft', {}, `Files: ${S.files}`)),
+      h('div.card', {}, h('h3', {}, 'ChatGPT\u2019s models'), S.ai ? [h('p', {}, 'Connected to OpenAI, using GPT-6 Luna, its low-cost model.'), h('div.row', {}, h('a.btn', { href: 'check.html', target: '_blank' }, 'Test how good it is'), act('Remove key', 'Removing', () => api('ai/forget')))]
+        : [h('p', {}, 'Create a key at ', link('https://platform.openai.com/api-keys', 'platform.openai.com'), ', add a little credit under Billing, then paste the key here. A ChatGPT subscription does not include this.'),
+          h('div.form', {}, field('key', 'Key', { type: 'password', wide: true })), h('p.small.soft', {}, 'The key stays on this device and is only sent to OpenAI.'),
+          act('Connect', 'Checking the key', () => api('ai', { key: val('key').trim() }), 'main')]),
+      h('div.card', {}, h('h3', {}, 'Your school'), S.mode === 'sample'
+        ? [h('p', {}, 'You are using a made-up school. Switch when you are ready to add your own students and emails. You can come back to it.'), act('Set up my school', 'Opening', () => api('school', { mode: 'real' }), 'main')]
+        : [h('p', {}, S.students ? `Your files have ${plural(S.students, 'student')}.` : 'Add your student list first. Everything else can wait.'),
+          h('div.row', {}, choose('Add files', { accept: '.csv,.txt,.md', multiple: true, async use(fs) { const r = await api('files/add', { files: await Promise.all(fs.map(async f => ({ name: f.name, text: await readText(f) }))) }); toast(r.map(x => x.text).join(' ')); } }), act('Back to the made-up school', 'Opening', () => api('school', { mode: 'sample' }))),
+          h('details', { open: !S.students }, h('summary', {}, 'Your files'), h('p.small.soft', {}, 'Download a blank file, fill it in with Google Sheets or Excel, save it as CSV, then choose Add files.'),
+            h('div.lines', {}, F.sheets.map(f => h('div', {}, h('strong', {}, f.name.replace(/^./, x => x.toUpperCase())), f.rows != null && h('span.tag', {}, plural(f.rows, 'row')), h('p.small.soft', {}, f.about),
+              h('div.row.links', {}, f.rows != null && get(f.name, 'mine', 'Download yours'), get(f.name, 'blank', 'Blank'), get(f.name, 'example', 'Example')))),
+              h('div', {}, h('strong', {}, 'Handbook, policies and syllabus'), h('p.small.soft', {}, 'Add these as text files. Agents quote from them. A file called voice.txt says how you like emails to sound.'),
+                F.texts.map(x => h('div.row', {}, h('span.grow', {}, x.name), act('Remove', 'Removing', () => api('files/remove', { key: x.key }))))))) ]),
       h('div.card', {}, h('h3', {}, 'Gmail, Google Classroom and Google Docs'), S.mode === 'sample' ? h('p', {}, 'Set up your school first. Google stays off while you use the made-up school.')
-        : g.connected ? [h('p', {}, 'Connected. New parent emails and handed-in work are collected every 10 minutes.'), h('div.row', {}, act('Check Google now', 'Checking', () => api('google/sync', {})), act('Disconnect', 'Disconnecting', () => api('google/stop', {})))]
-        : [h('p', {}, 'One sign-in links all three. The guide in docs/connect-google.md shows how to get these two codes.'), h('div.form', {}, field('gid', 'Client ID', { wide: true }), field('gsecret', 'Client secret', { type: 'password', wide: true })),
-          h('div.row', {}, act('Save codes', 'Saving', () => api('google/details', { id: val('gid').trim(), secret: val('gsecret').trim() }), g.ready ? '' : 'main'), g.ready && act('Connect Google', 'Opening', async () => { location.href = (await api('google/start', {})).url; }, 'main'))]),
+        : g.linked ? [h('p', {}, g.live ? 'Connected. New emails and handed-in work are collected every 10 minutes while this is open.' : 'Linked. Google asks you to sign in again about once an hour. One tap does it.'), h('div.row', {}, act('Check Google now', 'Checking', () => api('check')), act('Disconnect', 'Disconnecting', () => api('google/stop')))]
+        : [h('p', {}, 'One sign-in links all three. '), !g.id && [h('details', {}, h('summary', {}, 'How to get a client ID (once, about 10 minutes)'), googleSteps()),
+          h('div.form', {}, field('gid', 'Client ID', { wide: true }))],
+          g.id ? act('Connect Google', 'Waiting for Google', () => api('google/start'), 'main') : act('Save', 'Saving', () => api('google/id', { id: val('gid').trim() }), 'main')]),
+      h('h2', {}, 'This device'),
+      h('div.card', {}, h('h3', {}, 'Add it to your phone or computer'), standalone() ? h('p', {}, 'You are using the installed app.') : window.installOffer ? act('Install', 'Installing', async () => { await window.installOffer.prompt(); window.installOffer = null; }, 'main')
+        : h('ul', {}, h('li', {}, h('strong', {}, 'iPhone or iPad: '), 'open this page in Safari, tap Share, then Add to Home Screen. Set the app up after you add it, because it keeps its own storage.'), h('li', {}, h('strong', {}, 'Android: '), 'open the browser menu, then Add to Home screen.'), h('li', {}, h('strong', {}, 'Computer: '), 'in Chrome or Edge, choose the install button in the address bar.'))),
+      h('div.card', {}, h('h3', {}, 'Your information'), h('p', {}, 'Everything is kept on this device only, and your phone and computer don\u2019t share it. Save a backup to keep a copy or move to another device.'),
+        h('div.row', {}, S.mode === 'real' && act('Save a backup', 'Saving', async () => { download(`${S.title} backup ${new Date().toISOString().slice(0, 10)}.json`, await api('backup'), 'application/json'); return { message: 'Saved to your downloads. It has student information in it, so keep it somewhere safe.' }; }),
+          choose('Load a backup', { accept: '.json', async use([f]) { if (f && confirm('Replace your school on this device with this backup?')) await leave(await api('restore', { text: await f.text() })); } }),
+          act('Delete everything', 'Deleting', async () => confirm('Delete everything on this device, including keys, files and history? This can\u2019t be undone.') ? api('wipe') : null))),
       h('h2', {}, 'Agents'),
       h('div.card.row', {}, h('div.grow', {}, h('h3', {}, 'Your agents'), h('p.soft', {}, 'See what each one does, run it, or change its instructions.')), h('a.btn', { href: '#agents' }, 'Open')),
       h('div.card', {}, h('h3', {}, S.paused ? 'All agents are paused' : 'Agents are working'), h('p.soft', {}, S.paused ? 'Nothing runs by itself.' : 'They run to their schedules while this app is open.'), act(S.paused ? 'Start them again' : 'Pause all agents', 'Saving', () => api('pause', { paused: !S.paused }))),
       h('div.card', {}, h('h3', {}, 'What stays with you'), h('details', {}, h('summary', {}, 'Jobs the agents never do'), h('div.lines', {}, S.humanOnly.map(([a, b]) => h('div', {}, h('strong', {}, a), h('p.soft', {}, b))))))];
   },
 };
-async function loadIns(id) { ins = { id, ...await api('instructions?agent=' + id) }; }
+async function loadIns(id) { ins = { id, ...await api('instructions', { agent: id }) }; }
 
 function render() {
   const [v, arg] = view(), mail = queue(isMail).length, name = VIEWS[v] ? v : 'home';
@@ -201,9 +232,23 @@ function render() {
   const note = [S.mode === 'sample' && 'Practice mode: a made-up school. Nothing is really sent.', S.paused && 'All agents are paused.'].filter(Boolean).join(' ');
   $('main').replaceChildren(h('div.page' + (wide ? '.wide' : ''), {}, note && h('p.note', {}, note), VIEWS[name](arg)));
 }
+/** Whoever sets the app up does this once. School IT may have to. */
+const googleSteps = () => h('ol', {},
+  h('li', {}, 'Open ', link('https://console.cloud.google.com/projectcreate', 'Google Cloud'), ' with your school account and create a project. If this is blocked, ask your school\u2019s IT team.'),
+  h('li', {}, 'Turn on ', link('https://console.cloud.google.com/apis/library/gmail.googleapis.com', 'Gmail'), ', ', link('https://console.cloud.google.com/apis/library/classroom.googleapis.com', 'Classroom'), ' and ', link('https://console.cloud.google.com/apis/library/drive.googleapis.com', 'Drive'), '. Choose Enable on each page.'),
+  h('li', {}, 'Open ', link('https://console.cloud.google.com/auth/overview', 'Google Auth platform'), ', choose Get started and fill in the form. For Audience choose Internal. If you can\u2019t, choose External and add your own address under Test users.'),
+  h('li', {}, 'Open ', link('https://console.cloud.google.com/auth/clients', 'Clients'), ' and choose Create client, then Web application.'),
+  h('li', {}, 'Under Authorised JavaScript origins, add exactly ', h('strong', {}, location.origin), ' and choose Create.'),
+  h('li', {}, 'Copy the Client ID and paste it below.'));
+const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+const standalone = () => matchMedia('(display-mode:standalone)').matches || navigator.standalone;
+const get = (name, which, label) => h('button.plain', { type: 'button', async onclick() { download(`${name}.csv`, '\uFEFF' + await api('files/get', { name, which }), 'text/csv'); } }, label);
+let leaving = false;
+async function leave(r) { leaving = true; if (!r.discard) await flush(); location.reload(); await new Promise(() => {}); }
 /** Redraws only when something changed, and never while someone is typing. */
 async function refresh(force) {
   const fresh = await api('state'), sig = JSON.stringify(fresh);
+  if (view()[0] === 'settings') F = await api('files');
   if (view()[0] === 'history') H = await api('history');
   if (!force && (sig === last || /TEXTAREA|INPUT|SELECT/.test(document.activeElement?.tagName))) return;
   // Leave a half-filled form alone on background refreshes.
@@ -220,5 +265,19 @@ async function go(e) {
   if (e) $('main').focus({ preventScroll: true });
 }
 addEventListener('hashchange', go); phone.addEventListener('change', () => S && render());
-await go();
-setInterval(() => refresh().catch(() => toast('The app has stopped. Start it again on your computer.')), 15_000);
+
+/** Two open copies would overwrite each other, so only one may run. */
+const only = () => !navigator.locks ? true : new Promise(ok => navigator.locks.request('your-job-for-you', { ifAvailable: true }, l => { ok(!!l); return l && new Promise(() => {}); }));
+const stop = (title, text) => $('main').replaceChildren(h('div.page', {}, h('h1', {}, title), h('p.block', {}, text), h('button.main', { type: 'button', onclick: () => location.reload() }, 'Try again')));
+try {
+  let mine = await only();
+  if (!mine) { await new Promise(r => setTimeout(r, 1200)); mine = await only(); } // a reload can briefly overlap itself
+  if (!mine) stop('Already open', 'The app is open in another tab or window. Use that one, or close it and try again.');
+  else {
+    await start({ failed: () => toast('This device could not save your latest change. It may be out of space, or in private browsing.') });
+    await go();
+    addEventListener('pagehide', () => { if (!leaving) flush().catch(() => {}); });
+    const work = () => tick().then(() => refresh());
+    work(); setInterval(work, 60_000); setInterval(() => refresh(), 5000);
+  }
+} catch (e) { console.error(e); stop('The app could not open', `${e.message} If you are using private browsing, open it in a normal window.`); }

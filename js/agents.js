@@ -1,6 +1,6 @@
-import { listInputs, taskRubrics } from './db.mjs';
-import { daysUntil, schoolNow } from './config.mjs';
-import { matchRubric, matchTaskRubric, senderKind } from './school.mjs';
+import { listInputs, taskRubrics } from './db.js';
+import { daysUntil, schoolNow } from './config.js';
+import { matchRubric, matchTaskRubric, senderKind } from './school.js';
 
 const S = { type: 'string' };
 const obj = p => ({ type: 'object', properties: p, required: Object.keys(p) });
@@ -54,7 +54,7 @@ export const agents = [
           ...(from === 'staff' && { curriculum_plan: s.curriculum, cover_needed: s.cover }),
           upcoming_deadlines: s.deadlines.filter(d => daysUntil(d.date) >= 0).slice(0, 8),
         },
-        email: { to: m.from_email, subject: /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`, threadId: m.threadId, messageId: m.messageId },
+        email: { to: m.from_email, subject: /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`, threadId: m.threadId, messageId: m.messageId, received: m.received },
         known: from === 'staff' ? !!person : about.length > 0, sample: m.sample,
       };
     }),
@@ -84,7 +84,7 @@ export const agents = [
       return {
         key: `work:${w.id}`, title: `${w.student}: ${w.piece}`, names: [w.student], text: w.text,
         facts: `${w.student}, ${w.class}\n${w.course}\nTask: ${w.piece}\n\n${w.text}`, rubric, work: w, sample: w.sample,
-        problem: !rubric && `No marking criteria match "${w.course}". Add them to rubrics.json.`,
+        problem: !rubric && `No marking criteria match "${w.course}". Add them to your rubrics file in Settings.`,
         payload: { course: w.course, task: w.piece, criteria: rubric?.criteria, guidance: rubric?.guidance, student_work: w.text, ...(own && { task_as_set: own.task, teacher_notes: own.notes }) },
       };
     }),

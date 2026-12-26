@@ -1,50 +1,48 @@
-import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { randomBytes, createHash } from 'node:crypto';
-import { config } from './config.mjs';
-import { addInput, log } from './db.mjs';
-import { school } from './school.mjs';
+import { config, device } from './config.js';
+import { addInput, flush, hasInput, log, saveDevice } from './db.js';
+import { school } from './school.js';
 
 const A = 'https://www.googleapis.com/auth/';
 const SCOPES = ['gmail.readonly', 'gmail.send', 'classroom.courses.readonly', 'classroom.rosters.readonly',
   'classroom.coursework.students.readonly', 'drive.readonly', 'drive.file'].map(s => A + s);
-const file = join(config.dataDir, 'google-token.json');
-const redirect = () => `http://127.0.0.1:${config.port}/oauth/callback`;
-let pending = null, access = null;
 
-export const googleReady = () => config.mode === 'real' && !!(config.googleId && config.googleSecret);
-export const googleConnected = () => googleReady() && existsSync(file);
-export function disconnect() { rmSync(file, { force: true }); access = null; }
+const toBase64 = text => { let s = ''; for (const b of new TextEncoder().encode(text)) s += String.fromCharCode(b); return btoa(s); };
+const toUrl = b64 => b64.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+const fromBase64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)));
 
-export function authUrl() {
-  const verifier = randomBytes(48).toString('base64url'), state = randomBytes(24).toString('base64url');
-  pending = { verifier, state };
-  return 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
-    client_id: config.googleId, redirect_uri: redirect(), response_type: 'code', scope: SCOPES.join(' '), state,
-    access_type: 'offline', prompt: 'consent', code_challenge_method: 'S256',
-    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
-  });
+// Google gives a web page access for about an hour at a time. It is kept in this tab only.
+let access = null, script;
+export const useAccess = (value, seconds = 3600) => { access = value && { value, until: Date.now() + (seconds - 60) * 1000 }; };
+export const googleLinked = () => config.mode === 'real' && !!(config.googleId && device.googleLinked);
+export const googleLive = () => googleLinked() && !!access && Date.now() < access.until;
+export const loadGoogle = () => script ??= new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok;
+  s.onerror = () => { script = null; s.remove(); no(new Error('Could not reach Google. Check your internet connection.')); };
+  document.head.append(s);
+});
+/** Opens Google's own sign-in window. Must follow a tap, or browsers block the window. */
+export async function connect() {
+  if (config.mode !== 'real' || !config.googleId) throw new Error('Add your Google client ID first.');
+  await loadGoogle();
+  const { oauth2 } = globalThis.google.accounts;
+  const r = await new Promise((ok, no) => oauth2.initTokenClient({
+    client_id: config.googleId, scope: SCOPES.join(' '), callback: ok,
+    error_callback: e => no(new Error(e.type === 'popup_failed_to_open' ? 'Your browser blocked Google\u2019s sign-in window. Allow pop-ups for this site and try again.' : 'Google sign-in was closed before it finished.')),
+  }).requestAccessToken(device.googleLinked ? { prompt: '' } : {}));
+  if (r.error) throw new Error(`Google sign-in failed: ${r.error_description || r.error}`);
+  if (!oauth2.hasGrantedAllScopes(r, ...SCOPES)) throw new Error('Some boxes were left unticked. Connect again and tick every box.');
+  useAccess(r.access_token, Number(r.expires_in));
+  if (!device.googleLinked) { await saveDevice({ googleLinked: true }); log('Connected Google'); }
 }
-async function token(params) {
-  const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST', body: new URLSearchParams({ client_id: config.googleId, client_secret: config.googleSecret, ...params }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error(`Google sign-in failed: ${j.error_description || j.error}`);
-  access = { value: j.access_token, until: Date.now() + (j.expires_in - 60) * 1000 };
-  return j;
-}
-export async function finishAuth(code, state) {
-  if (!pending || state !== pending.state) throw new Error('This sign-in link is out of date. Start again from Settings.');
-  const { verifier } = pending; pending = null;
-  const j = await token({ code, code_verifier: verifier, grant_type: 'authorization_code', redirect_uri: redirect() });
-  writeFileSync(file, JSON.stringify({ refresh_token: j.refresh_token }), { mode: 0o600 });
+export async function disconnect() {
+  if (access) globalThis.google?.accounts.oauth2.revoke(access.value);
+  access = null; await saveDevice({ googleLinked: false });
 }
 async function call(url, opt = {}) {
-  if (!access || Date.now() > access.until)
-    await token({ grant_type: 'refresh_token', refresh_token: JSON.parse(readFileSync(file, 'utf8')).refresh_token });
+  if (!access || Date.now() > access.until) throw new Error('Google needs you to sign in again. Open Emails and choose Check now.');
   const r = await fetch(url, { ...opt, headers: { authorization: `Bearer ${access.value}`, ...opt.headers }, signal: AbortSignal.timeout(60_000) });
   const t = await r.text();
+  if (r.status === 401) { access = null; throw new Error('Google needs you to sign in again. Open Emails and choose Check now.'); }
   if (!r.ok) throw new Error(`Google returned ${r.status}: ${t.slice(0, 200)}`);
   return r.headers.get('content-type')?.includes('json') ? JSON.parse(t) : t;
 }
@@ -58,10 +56,10 @@ async function pages(url, key) {
 }
 
 export function plainBody(p) {
-  if (p.mimeType === 'text/plain' && p.body?.data) return Buffer.from(p.body.data, 'base64url').toString('utf8');
+  if (p.mimeType === 'text/plain' && p.body?.data) return fromBase64(p.body.data);
   for (const x of p.parts ?? []) { const t = plainBody(x); if (t) return t; }
   if (p.mimeType === 'text/html' && p.body?.data)
-    return Buffer.from(p.body.data, 'base64url').toString('utf8').replace(/<(style|script)[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    return fromBase64(p.body.data).replace(/<(style|script)[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
   return '';
 }
 
@@ -71,6 +69,7 @@ async function syncMail(s) {
   const q = encodeURIComponent('is:unread in:inbox newer_than:7d');
   let added = 0, other = 0;
   for (const { id } of (await call(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&q=${q}`)).messages ?? []) {
+    if (hasInput(`gmail:${id}`)) continue;
     const head = await call(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata&metadataHeaders=From`);
     const from = head.payload.headers.find(h => /^from$/i.test(h.name))?.value ?? '';
     const email = (from.match(/<([^<>]+)>\s*$/)?.[1] ?? from).trim();
@@ -79,7 +78,7 @@ async function syncMail(s) {
     const h = n => m.payload.headers.find(x => x.name.toLowerCase() === n)?.value ?? '';
     added += addInput('email', `gmail:${id}`, {
       from_name: from.replace(/<[^>]*>\s*$/, '').replace(/"/g, '').trim() || email, from_email: email,
-      subject: h('subject'), body: plainBody(m.payload).trim(), threadId: m.threadId, messageId: h('message-id'),
+      subject: h('subject'), body: plainBody(m.payload).trim(), threadId: m.threadId, messageId: h('message-id'), received: Number(m.internalDate),
     });
   }
   return `${added} new, ${other} from other senders left alone`;
@@ -110,23 +109,29 @@ export async function sync() {
   const parts = [];
   for (const [n, f] of [['Email', () => syncMail(school())], ['Classroom', syncWork]])
     try { parts.push(`${n}: ${await f()}`); } catch (e) { parts.push(`${n} failed: ${e.message}`); }
-  log('Synced Google', parts.join('. '));
+  log('Checked Google', parts.join('. ')); await flush();
   return parts.join('. ');
 }
 
 const clean = v => String(v ?? '').replace(/[\r\n]+/g, ' ').trim();
 export function buildMime({ to, subject, messageId }, body) {
-  return [`To: ${clean(to)}`, `Subject: =?UTF-8?B?${Buffer.from(clean(subject)).toString('base64')}?=`,
+  return [`To: ${clean(to)}`, `Subject: =?UTF-8?B?${toBase64(clean(subject))}?=`,
     ...(messageId ? [`In-Reply-To: ${clean(messageId)}`, `References: ${clean(messageId)}`] : []),
     'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
-    Buffer.from(body).toString('base64').replace(/.{76}/g, '$&\r\n')].join('\r\n');
+    toBase64(body).replace(/.{76}/g, '$&\r\n')].join('\r\n');
+}
+/** Phone and computer keep separate lists, so check that this email was not answered somewhere else. */
+export async function alreadyAnswered({ threadId, received }) {
+  if (!threadId || !received) return false;
+  const t = await call(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(threadId)}?format=minimal`);
+  return (t.messages ?? []).some(m => m.labelIds?.includes('SENT') && Number(m.internalDate) > received);
 }
 export const sendMail = (meta, body) => call('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
   method: 'POST', headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ threadId: meta.threadId, raw: Buffer.from(buildMime(meta, body)).toString('base64url') }),
+  body: JSON.stringify({ threadId: meta.threadId, raw: toUrl(toBase64(buildMime(meta, body))) }),
 });
 export function createDoc(title, body) {
-  const b = 'hod' + randomBytes(12).toString('hex');
+  const b = 'hod' + crypto.randomUUID().replaceAll('-', '');
   return call('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {
     method: 'POST', headers: { 'content-type': `multipart/related; boundary=${b}` },
     body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: title, mimeType: 'application/vnd.google-apps.document' })}\r\n--${b}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${body}\r\n--${b}--`,
