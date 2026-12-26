@@ -189,6 +189,26 @@ While your computer is on, the app does all of this by itself. It only writes dr
 | Thursday, 3pm | Meeting agenda and update for school leaders |
 | Friday, 7am | Reports |
 
+**Where the drafts come from**
+
+Some drafts start from an email. Others are made from the school files you add in **Settings**.
+
+From emails:
+
+- Replies, and your to-do list
+- Marking a teacher as away, and the cover lesson that follows
+- A **Create it** button when someone asks for a worksheet or other student work
+
+The **Department** tab is made from your files, not from emails:
+
+| Tab | What it writes | Files it reads | When |
+|---|---|---|---|
+| Meetings | A 45-minute agenda and a one-page update for school leaders | Notes, Deadlines, Students | Thursday, 3pm |
+| Training | A plan for visiting lessons and training teachers | Staff | Monday, 7am |
+| Budget | A note on anything overspent or close to it | Budget | Wednesday, 7am |
+
+Keep those files up to date, because the drafts are only as good as what's in them. If a teacher emails something to discuss, add it to your Notes file so that it reaches the agenda. Choose **Run now** to get a draft straight away. Approved drafts are saved in the app, and in Google Docs if it's connected. They aren't emailed to anyone.
+
 **Every time it writes something**
 
 1. Swaps known names for codes before anything goes to ChatGPT, and puts them back afterwards.
