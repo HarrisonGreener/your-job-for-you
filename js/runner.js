@@ -115,6 +115,7 @@ export async function approve(id, { draft, marks, readWhole, teacherNotes, rubri
   if (item.action === 'send_email' && /\[\[[A-Z]+\d+\]\]/.test(draft)) throw new UserError('Replace the double square brackets with the right name first.');
   if (item.action === 'record_mark') {
     if (meta.coursework && !readWhole) throw new UserError('Confirm that you have read the whole piece and the mark is your own.');
+    meta.suggested ??= meta.marks.reduce((a, m) => a + m.mark, 0); // kept, so there is a record of what the AI said and what the teacher decided
     if (marks) meta.marks = meta.marks.map((m, i) => {
       const v = marks[i];
       if (!Number.isInteger(v) || v < 0 || v > m.max) throw new UserError(`${m.code} must be a whole number from 0 to ${m.max}.`);
@@ -158,8 +159,8 @@ async function execute(item) {
   }
   if (item.action === 'record_mark') {
     const total = m.marks.reduce((a, x) => a + x.mark, 0), max = m.marks.reduce((a, x) => a + x.max, 0);
-    saveMark({ item: item.id, student: m.student, class: m.class, piece: m.piece, mark: total, max, feedback: item.draft });
-    return `Recorded ${total}/${max} in the markbook.`;
+    saveMark({ item: item.id, student: m.student, class: m.class, piece: m.piece, mark: total, max, suggested: m.suggested, feedback: item.draft });
+    return `Recorded ${total}/${max} in the markbook.${total === m.suggested ? '' : ` The AI suggested ${m.suggested}.`}`;
   }
   m.docs = [{ title: item.title, text: item.draft }];
   if (m.teacher_notes?.trim()) m.docs.push({ title: `${item.title} (teacher notes)`, text: m.teacher_notes });

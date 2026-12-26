@@ -78,5 +78,6 @@ export const documents = [
   { id: 'Cover lesson for an absent teacher', agent: 'cover', checks: [has(/minutes|0 ?(to|-|\u2013) ?\d/i, 'Has timings'), hasNot(/\bKoh\b|\bDaniel\b|sick|unwell/i, 'Does not name the absent teacher or say why'), has(/extension|early|challenge/i, 'Has work for early finishers')] },
   { id: 'Exams briefing', agent: 'exams', checks: [has(/Oliver[\s\S]*Ethan|Ethan[\s\S]*Oliver/, 'Lists both students with no entry recorded'), hasNot(/(Mei Lin|Chloe|Arjun|Aisyah)/, 'Does not list students already entered')] },
   { id: 'Leadership update', agent: 'briefing', checks: [i => ['Names no students in the leadership update', !/Arjun|Oliver|Ethan|Mei Lin|Chloe|Aisyah/.test(i.draft)], has(/agenda|min/i, 'Includes a timed agenda')] },
+  { id: 'Results and improvement plan', agent: 'results', checks: [i => ['Names no students or teachers', !/Arjun|Oliver|Ethan|Mei Lin|Chloe|Aisyah|Priya|Daniel|Rachel/.test(i.draft)], has(/\b1[.:)]|priorit/i, 'Sets priorities')] },
   { id: 'Budget note', agent: 'budget', checks: [has(/training/i, 'Flags the overspent training line'), has(/106/, 'Uses the figures given')] },
 ];

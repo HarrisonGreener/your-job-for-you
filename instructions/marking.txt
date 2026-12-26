@@ -10,7 +10,9 @@ Marking
 
 Feedback
 - Write to the student: two specific strengths, two targets, and one thing to redo now. Warm and plain, under 180 words. Do not state a mark or grade.
-- Each target must say how to improve, not just what is missing.
+- Each target must say how to improve, not just what is missing. Aim at the skill, so that it helps with the next piece as well as this one.
+- The thing to redo should take 10 to 15 minutes and change the student's own work.
+- If "last feedback" is given, check its targets first. If this work shows progress on one, say exactly where. If not, make it one of the two targets again and explain it a different way.
 
 Be honest about doubt
 - "confidence" is low if the work is incomplete, off-task or hard to place against the criteria.

@@ -6,6 +6,8 @@
 - **Training:** the app uses the person's own ChatGPT plan. OpenAI's guide to this kind of sign-in doesn't say whether what it sends is used for training. Check **Settings > Data controls** in ChatGPT before adding real students.
 - **ChatGPT sign-in:** it happens on OpenAI's own page. The app never sees the password or the person's chats, and OpenAI never gets access to the inbox. [OpenAI's guide](https://developers.openai.com/siwc/token-sharing-open-source)
 - **Welfare concerns:** worrying messages are marked urgent, with a reminder to follow the school's safeguarding procedure. This does not catch everything.
+- **Coursework:** exam boards in the UK say AI can’t be the only marker. A person must review all the work and decide the mark. [JCQ guidance](https://jcq.org.uk/exams-office/malpractice/artificial-intelligence) The app asks the user to confirm this for coursework, and records both its suggested mark and the final one.
+- **School approval:** Singapore’s data protection commission has [guidelines for the education sector](https://pdpc.gov.sg/guidelines-and-consultation/2018/09/advisory-guidelines-for-the-education-sector). Ask the school’s data protection officer before adding real student information.
 - **Phone access** is off until it's turned on. The phone's link holds a secret key and only works on the same Wi-Fi. The connection is not encrypted, so use it only on trusted Wi-Fi. Turning phone access off cancels the link.
 - **To delete everything,** choose **Settings > Delete everything**.
 

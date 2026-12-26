@@ -68,6 +68,8 @@ export const listInputs = kind => copy(D.inputs.filter(x => x.input === kind));
 export const taskRubrics = () => copy(D.rubrics.toSorted((a, b) => b.id - a.id));
 export function saveRubric(x) { D.rubrics = [...D.rubrics.filter(r => r.id !== x.id), copy(x)]; save(); }
 export function saveMark(x) { D.marks = [...D.marks.filter(m => m.item !== x.item), { ...x, at: now() }]; save(); }
+/** The last approved feedback for a student, so that the next piece can be checked against its targets. */
+export const lastFeedback = (student, c) => { const m = D.marks.findLast(x => x.student === student && x.class === c); return m && { task: m.piece, feedback: m.feedback }; };
 export const setting = (k, d) => D.settings[k] ?? d;
 export function setSetting(k, v) { D.settings[k] = v; save(); }
 export const agentRow = id => ({ enabled: true, last_slot: null, last_run: null, last_result: null, ...D.agents[id] });

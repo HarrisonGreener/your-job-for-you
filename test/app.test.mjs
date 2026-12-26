@@ -30,7 +30,7 @@ test('every agent runs on the sample school and has its own instructions', async
   for (const a of agents) {
     assert.ok(instructions(a.id).length > 200, a.id);
     const r = await R.runAgent(a.id);
-    assert.deepEqual(r.errors, [], a.id); assert.ok(r.made > 0, a.id);
+    assert.deepEqual(r.errors, [], a.id); if (a.id !== 'reteach') assert.ok(r.made > 0, a.id); // that one waits for approved marks
   }
   for (const i of listItems()) {
     assert.ok(!i.meta.sources?.some(s => !s.found), `${i.title}: sample citation not found`);
@@ -223,4 +223,19 @@ test('long dashes never reach a draft', async () => {
   assert.deepEqual(undash([{ text: 'a\u2014b', max: 3 }]), [{ text: 'a, b', max: 3 }]);
   const { readdirSync, readFileSync } = await import('node:fs'), { fileURLToPath } = await import('node:url'), root = fileURLToPath(new URL('..', import.meta.url));
   for (const d of ['instructions', 'sample']) for (const f of readdirSync(root + d)) assert.doesNotMatch(readFileSync(`${root}${d}/${f}`, 'utf8'), /\u2014|\\u2014/, f);
+});
+test('approved marks become a plan for the next lesson, and the next piece is checked against the last targets', async t => {
+  const piece = 'Reteach test essay', add = (id, student) => addInput('work', id, { student, class: '11A', course: 'GCSE English Literature', piece, text: 'Macbeth is brave at first.' });
+  const mark = n => ({ summary: 's', objectives: ['AO1', 'AO2', 'AO3'].map((code, i) => ({ code, mark: n - i, evidence: 'Macbeth is brave', reason: 'r' })), feedback: `Target: explain one word. (${n})`, confidence: 'high', authenticity_note: '', welfare_concern: '', sources: [], unsupported: [] });
+  const ok = { problems: [], corrected_text: '' }, page = { summary: 's', document: 'Next lesson', checks: [], sources: [], unsupported: [] };
+  const sent = chatgpt(t, mark(6), ok, mark(4), ok, mark(5), ok, page, ok);
+  add('rt1', 'Mei Lin Tan'); add('rt2', 'Arjun Menon'); await R.runAgent('marking');
+  const mine = () => listItems(i => i.agent === 'marking' && i.meta.piece === piece); assert.equal(mine().length, 2);
+  assert.equal((await R.runAgent('reteach')).made, 0, 'waits for approval');
+  await R.approve(mine()[0].id, { marks: [7, 5, 4] }); await R.approve(mine()[1].id);
+  assert.match(getItem(mine()[0].id).result, /Recorded 16\/30.*The AI suggested 15/); assert.doesNotMatch(getItem(mine()[1].id).result, /suggested/);
+  add('rt3', 'Arjun Menon'); await R.runAgent('marking'); assert.match(JSON.stringify(sent[4]), /last feedback[\s\S]*Target: explain one word\. \(4\)/i);
+  assert.equal((await R.runAgent('reteach')).made, 1); const asked = JSON.stringify(sent[6]);
+  assert.match(asked, /Pieces marked: 2/); assert.match(asked, /\(AO1\): 46%/); assert.doesNotMatch(asked, /Mei Lin|Arjun/);
+  assert.equal(newest().status, 'pending');
 });

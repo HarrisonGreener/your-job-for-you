@@ -1,5 +1,5 @@
 // Files that come with the app. They are all read once, when it opens.
-const INSTRUCTIONS = ['shared', 'checker', 'inbox', 'marking', 'resources', 'moderation', 'progress', 'reports', 'curriculum', 'cover', 'exams', 'quality', 'briefing', 'budget', 'enrichment'];
+const INSTRUCTIONS = ['shared', 'checker', 'inbox', 'marking', 'resources', 'moderation', 'progress', 'reports', 'curriculum', 'cover', 'reteach', 'results', 'exams', 'quality', 'briefing', 'budget', 'enrichment'];
 /** The spreadsheets a school can add, and what each one is for. */
 export const SHEETS = {
   students: 'Students and their parents. Start with this one.', staff: 'Your department\u2019s teachers.', rubrics: 'Your exam board\u2019s marking criteria.',

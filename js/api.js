@@ -96,7 +96,7 @@ export const routes = {
     const r = await runAgent('inbox', { manual: true });
     return { message: [m || (r.made ? `${r.made} new.` : own() ? 'Nothing new. Link your email in Settings, or paste one in.' : 'Nothing new. This is the made-up school.'), ...r.errors].join(' ') };
   },
-  marks: () => '\uFEFF' + [['Student', 'Class', 'Task', 'Mark', 'Out of', 'Feedback', 'Approved'], ...D.marks.map(m => [m.student, m.class, m.piece, m.mark, m.max, m.feedback, m.at])].map(r => r.map(cell).join(',')).join('\r\n'),
+  marks: () => '\uFEFF' + [['Student', 'Class', 'Task', 'Mark', 'Out of', 'AI suggested', 'Feedback', 'Approved'], ...D.marks.map(m => [m.student, m.class, m.piece, m.mark, m.max, m.suggested ?? '', m.feedback, m.at])].map(r => r.map(cell).join(',')).join('\r\n'),
   /** Everything except sign-ins, to move to another computer. */
   backup: async () => { await flush(); const { title, instructions: i } = device; return JSON.stringify({ app: 'your-job-for-you', version: VERSION, device: { title, instructions: i }, school: D }); },
   restore: async b => {

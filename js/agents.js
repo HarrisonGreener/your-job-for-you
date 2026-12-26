@@ -1,4 +1,4 @@
-import { listInputs, taskRubrics } from './db.js';
+import { lastFeedback, listInputs, listItems, taskRubrics } from './db.js';
 import { daysUntil, schoolNow } from './config.js';
 import { matchRubric, matchTaskRubric, senderKind } from './school.js';
 
@@ -80,12 +80,12 @@ export const agents = [
       feedback: S, confidence: { type: 'string', enum: ['low', 'medium', 'high'] }, authenticity_note: S, welfare_concern: S,
     }),
     collect: (s, made = taskRubrics()) => listInputs('work').map(w => {
-      const own = matchTaskRubric(made, w), rubric = own ?? matchRubric(s.rubrics, `${w.course} ${w.piece}`);
+      const own = matchTaskRubric(made, w), rubric = own ?? matchRubric(s.rubrics, `${w.course} ${w.piece}`), before = lastFeedback(w.student, w.class);
       return {
         key: `work:${w.id}`, title: `${w.student}: ${w.piece}`, names: [w.student], text: w.text,
         facts: `${w.student}, ${w.class}\n${w.course}\nTask: ${w.piece}\n\n${w.text}`, rubric, work: w, sample: w.sample,
         problem: !rubric && `No marking criteria match "${w.course}". Add them to your rubrics file in Settings.`,
-        payload: { course: w.course, task: w.piece, criteria: rubric?.criteria, guidance: rubric?.guidance, student_work: w.text, ...(own && { task_as_set: own.task, teacher_notes: own.notes }) },
+        payload: { course: w.course, task: w.piece, criteria: rubric?.criteria, guidance: rubric?.guidance, student_work: w.text, ...(own && { task_as_set: own.task, teacher_notes: own.notes }), ...(before && { last_feedback: before }) },
       };
     }),
     toItem(out, job) {
@@ -138,6 +138,23 @@ export const agents = [
     }),
     demo: job => job.sample,
   },
+  documentAgent({
+    id: 'reteach', factual: false, name: 'Whole-class feedback', every: 'day', at: '16:00', personal: true,
+    does: 'Turns a class\u2019s approved marks into a one-page plan for what to teach again.',
+    gather() {
+      const done = listItems(i => i.agent === 'marking' && i.status === 'done' && i.meta.marks), recent = i => Date.now() - new Date(i.decided) < 864e5;
+      return Object.values(Object.groupBy(done, i => `${i.meta.class}|${i.meta.piece}`)).filter(g => g.length > 1 && g.some(recent)).map(g => {
+        const { class: c, piece } = g[0].meta, sums = {};
+        for (const m of g.flatMap(i => i.meta.marks)) { const x = sums[m.code] ??= { name: m.name, got: 0, max: 0 }; x.got += m.mark; x.max += m.max; }
+        const skills = Object.entries(sums).map(([code, x]) => ({ code, name: x.name, pc: Math.round(x.got / x.max * 100) })).sort((a, b) => a.pc - b.pc), low = skills[0], top = skills.at(-1);
+        const facts = `${c}: ${piece}\nPieces marked: ${g.length}\n\nAverage by skill\n${lines(skills.map(x => `${x.name} (${x.code}): ${x.pc}%`))}\n\nFeedback given\n${g.map(i => i.draft).join('\n\n')}`;
+        return { slug: `reteach-${c}-${piece}`, title: `Next lesson for ${c}: ${piece}`, facts, names: g.map(i => i.meta.student), demo: {
+          summary: `Based on ${g.length} pieces, ${low.name.toLowerCase()} needs teaching again first.`,
+          document: `Next lesson: ${c}\n${piece}\n\nWhat went well\n${top.name} was the strongest skill, at ${top.pc}% on average.\n\nWhat to teach again\n${low.name}, at ${low.pc}% on average. Students may be naming a point without explaining it. Show how a single detail can carry a whole sentence of explanation.\n\nShow this example\n"The house is described as holding its breath. A house can't breathe, so the writer makes the silence feel alive, as if something is waiting."\n\nDo it now (12 minutes)\nFind the weakest sentence in your second paragraph. Rewrite it so that it explains one detail in the way the example does.\n\nCheck\nWhich word did you choose, and what does it make the reader feel?\n\nStretch\nOffer a second reading of the same detail.`,
+          checks: g.length < 8 ? [`This is based on only ${g.length} pieces of work, so treat it as a first impression.`] : [] } };
+      });
+    },
+  }),
   documentAgent({
     id: 'moderation', name: 'Moderation', every: 'Wed 07:00', personal: true,
     does: 'Compares double-marked samples and flags teachers whose marking has drifted.',
@@ -202,6 +219,21 @@ export const agents = [
         document: `Cover lesson: ${c.class}\n${c.date}, period ${c.period}\n\n0 to 5 minutes\nIn silence, write down three things you remember about ${c.text}.\n\n5 to 25 minutes\nRe-read the section you studied last lesson. Choose three details that matter to ${c.topic.toLowerCase()} and note why each matters.\n\n25 to 50 minutes\nWrite two paragraphs that use your best two details.\n\n50 to 60 minutes\nSwap with a partner. Underline the clearest sentence and suggest one improvement.\n\nCollect in\nThe two paragraphs, with names on.`,
         checks: [] } };
     }),
+  }),
+  documentAgent({
+    id: 'results', name: 'Results and improvement plan', every: 'Mon 07:00', personal: true,
+    does: 'Reviews results once a month and drafts up to three priorities for the department.',
+    gather(s, today) {
+      const rows = s.students.map(x => ({ ...x, l: num(x.latest), t: num(x.target) })).filter(x => x.l != null && x.t != null); if (!rows.length) return [];
+      const avg = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length);
+      const by = k => Object.entries(Object.groupBy(rows, x => x[k])).map(([n, xs]) => `${n}: average ${avg(xs.map(x => x.l))}%, average target ${avg(xs.map(x => x.t))}%, ${xs.filter(x => x.l >= x.t).length} of ${xs.length} on or above target`);
+      const units = s.curriculum.filter(u => /needed|review/i.test(u.status)).map(u => `${u.year}, ${u.unit}: ${u.status}. ${u.notes}`), focus = [...new Set(s.staff.map(x => x.focus).filter(Boolean))];
+      const facts = `By course\n${lines(by('course'))}\n\nBy class\n${lines(by('class'))}\n\nUnits that need work\n${lines(units) || '- None'}\n\nWhat teachers are working on\n${lines(focus) || '- Not set'}\n\nOpen notes\n${lines(s.notes.map(n => `${n.title}: ${n.notes}`)) || '- None'}`;
+      return [{ key: `results:${today.slice(0, 7)}`, title: 'Results review and improvement plan', facts, demo: {
+        summary: `${rows.filter(x => x.l >= x.t).length} of ${rows.length} students are on or above target. Three priorities to consider.`,
+        document: `Results review and improvement plan\n\nWhat the results show\n${lines(by('course'))}\n\nQuestions to look into\n- Which skill loses the most marks in each course?\n- Are the students below target finding the texts hard, or the writing?\n\nImprovement plan\n\n1. Teach analysis step by step\nWhat changes: each unit models how to explain one word or image before students try it alone.\nWho could lead: [Head of English to decide]\nBy when: the end of this term\nWhat you would see: students explaining a detail in their own words, without a sentence starter.\n\n2. Finish the units that need work\n${lines(units) || '- None at the moment'}\n\n3. Agree one shared standard for marking\nWhat changes: everyone marks the same piece once each half-term, then compares reasons.\nWhat you would see: smaller gaps between first and second marks.`,
+        checks: ['Small classes can mislead. Look at the work before settling on a priority.'] } }];
+    },
   }),
   documentAgent({
     id: 'exams', name: 'Exams and deadlines', every: 'Mon 07:00', personal: true,

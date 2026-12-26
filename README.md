@@ -4,7 +4,7 @@ AI helpers that do a Head of English's paperwork. They write it, you check it. *
 
 ![The Emails page, with replies written and ready to check](docs/emails.jpg)
 
-It reads and answers emails, marks work, creates worksheets with a marking rubric, and drafts the rest of the job: cover, reports, exam entries, meetings and more.
+It drafts replies to emails, marks work, plans what to teach again, creates worksheets with a marking rubric, and drafts the rest of the job: cover, reports, exam entries, meetings, a results review and more.
 
 ## What you need
 
@@ -18,11 +18,12 @@ It's one download. There's no code to run, no website to set up and nothing extr
 
 ### 1. Download the app
 
-| Your computer | Download |
+| Your device | How to get it |
 |---|---|
 | Windows | [Your-Job-For-You-Windows.exe](https://github.com/HarrisonGreener/your-job-for-you/releases/latest/download/Your-Job-For-You-Windows.exe) |
 | Mac with an Apple chip (M1 or newer) | [Your-Job-For-You-Mac-Apple.zip](https://github.com/HarrisonGreener/your-job-for-you/releases/latest/download/Your-Job-For-You-Mac-Apple.zip) |
 | Mac with an Intel chip | [Your-Job-For-You-Mac-Intel.zip](https://github.com/HarrisonGreener/your-job-for-you/releases/latest/download/Your-Job-For-You-Mac-Intel.zip) |
+| iPhone or Android phone | Set up your computer first, then [get your own phone link](#6-put-it-on-your-phone) |
 
 Not sure which Mac you have? Choose the Apple menu, then **About This Mac**.
 
@@ -71,6 +72,8 @@ Can't choose **Internal**? Choose **External** and add your own address under **
 Don't want to link email? Skip this step and use **Paste an email** instead.
 
 ### 6. Put it on your phone
+
+There’s nothing to download on a phone. The app on your computer gives you your own private link, so nobody else can open your copy.
 
 1. Connect your phone to the same Wi-Fi as your computer.
 2. On the computer, open **Settings > Your phone** and choose **Turn on phone access**. If Windows asks, choose **Allow**.
