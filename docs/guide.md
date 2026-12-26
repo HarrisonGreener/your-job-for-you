@@ -74,7 +74,18 @@ Do the same for **Staff** and **Timetable** when you have time. Those let the ap
 
 1. **Your email ending.** In **Settings**, find **How your emails end**. Add your name and job title, and your school or phone number if you like. Click **Save ending**.
 2. **Who's who.** In **Settings**, find **Who's who**. Type the part after the @ in teachers' and students' email addresses, such as `school.edu`. The app then knows who is writing.
-3. **Your timetable.** Click **Schedule**, then **Add your timetable**. Add the PDF or Word file your school gave you and click **Read my timetable**. Check each line, choose how it repeats, then click **Save timetable**.
+3. **Your timetable.** See the next part.
+
+**To upload your timetable as a PDF:**
+
+1. Click **Schedule**, then **Upload your timetable (PDF)** at the top.
+2. Click **Upload a PDF or other file** and choose the file your school gave you. Word and CSV files work too.
+3. Wait while it's read. This can take a minute.
+4. Check each line against your timetable and fix anything that's wrong.
+5. Under **Does it repeat?**, choose **Same every week**, **Two weeks, A and B** or **No, I get a new one each week**.
+6. Click **Save timetable**.
+
+**To type it in yourself:** click **Type it in** instead. Fill in the day, times, class and room, and click **Add a line** for each lesson. Then do steps 5 and 6.
 
 ### Step 6: Link your school email
 
@@ -114,6 +125,8 @@ If you see square brackets, such as **[to confirm]**, the app didn't know someth
 ## Part 3: Where everything is
 
 The tabs are down the left side. On a phone, tap the three lines at the top to see them.
+
+To go back to the page you were on, use the arrow at the top. It works on a computer and on a phone.
 
 | Tab | What's there |
 |---|---|
@@ -159,7 +172,10 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 | Have a reply rewritten | Open it, click **Ask for a rewrite** and say what to change |
 | Offer someone a time to meet | Open their email and click **Add these times to the reply** |
 | Discuss something from an email at the next meeting | Open a staff email and click **Add to next meeting** |
+| Upload my timetable | **Schedule > Upload your timetable (PDF)**. If you already have one, the link says **Upload or change your timetable** |
+| Type my timetable in, or change a lesson | The same place, then **Type it in** or **Edit lessons or repeats** |
 | Add something to my schedule | **Schedule > List > Add something** |
+| Add something that repeats | The same place. Choose how often under **Does it repeat?** and give the last date |
 | Say which week it is, A or B | **Schedule > List > Your timetable** |
 | Mark a teacher as away | **Cover > Mark a teacher as away** |
 | Find an old email | **History**, then type in the search box |

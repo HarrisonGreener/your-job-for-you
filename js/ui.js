@@ -2,6 +2,7 @@ import { flush, routes, start } from './api.js';
 import { decode, DOCUMENTS, readDocument } from './documents.js';
 import { SIGN_OFFS } from './signature.js';
 import { calendar, isDay, MODES } from './calendar.js';
+import { REPEATS } from './schedule.js';
 import { lessonsOn } from './timetable.js';
 import { CHOICES, fontCss, makePdf, markSheet } from './pdf.js';
 import { hold, local, LocalError, onPhone, UNREACHABLE } from './local.js';
@@ -51,7 +52,7 @@ function download(name, text, type = 'text/plain') {
   h('a', { href: url, download: name.replace(/[\\/:*?"<>|]+/g, '-') }).click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 /** A button that opens the file chooser. */
-const choose = (label, { accept, multiple, use }) => { const i = h('input', { type: 'file', accept, multiple, hidden: true, async onchange() { try { await use([...i.files]); } catch (e) { toast(e.message); } i.value = ''; await refresh(true); } }); return [i, h('button', { type: 'button', onclick: () => i.click() }, label)]; };
+const choose = (label, { accept, multiple, main, use }) => { const i = h('input', { type: 'file', accept, multiple, hidden: true, async onchange() { try { await use([...i.files]); } catch (e) { toast(e.message); } i.value = ''; await refresh(true); } }); return [i, h('button' + (main ? '.main' : ''), { type: 'button', onclick: () => i.click() }, label)]; };
 /** A text box that also takes documents: drop them on it, or choose them. */
 function dropBox(id, o) {
   const box = h('textarea', { id: 'f-' + id, placeholder: o.hint, value: o.value ?? '' }), said = h('span.small.soft', { role: 'status' }, 'or drop it in the box');
@@ -101,7 +102,7 @@ const num = b => b.value === '' ? null : Number(b.value);
 /** Opens the next thing waiting in the same list. */
 function next(i) {
   const all = queue(x => areaOf(x) === areaOf(i)), same = all.filter(x => isMail(i) ? kindOf(x) === kindOf(i) : x.agent === i.agent), q = same.length > 1 ? same : all, n = q[q.findIndex(x => x.id === i.id) + 1] ?? q.find(x => x.id !== i.id);
-  edits.delete(i.id); location.hash = `${areaOf(i)}${n ? '/' + n.id : isMail(i) ? '' : '/' + i.agent}`;
+  edits.delete(i.id); swap(`${areaOf(i)}${n ? '/' + n.id : isMail(i) ? '' : '/' + i.agent}`);
 }
 
 /** Phones only offer the newer way of copying on encrypted pages. */
@@ -168,15 +169,15 @@ const whenAt = e => [e.date && dayName(e.date), hours(e), e.place].filter(Boolea
 const askEvent = (a, link) => h('div.todos.ask', {}, h('p', {}, h('strong', {}, a.change === 'cancelled' ? `Is ${a.old.title} cancelled?` : a.old ? `Has ${a.old.title} moved?` : `Are you going to this? ${a.title}`)),
   h('p.small', {}, a.old ? `It\u2019s on your schedule for ${dayName(a.old.date)}${a.old.start ? ', ' + clock(a.old.start) : ''}.${a.change === 'moved' ? ` This email says ${whenAt(a)}.` : ''}` : whenAt(a) + '.', a.clash && h('strong', {}, ` Same time as ${a.clash}.`)), link && h('p.small.soft', {}, `From ${a.who}. `, h('a', { href: '#emails/' + a.id }, 'Read the email')),
   h('div.row', {}, act(a.change === 'cancelled' ? 'Yes, take it off' : a.old ? 'Yes, move it' : 'Add to schedule', 'Saving', () => api('schedule/answer', { id: a.id, n: a.n, yes: true }), 'main'), act('No', 'Saving', () => api('schedule/answer', { id: a.id, n: a.n }))));
-const eventRow = (e, day) => h('div.row.event', {}, h('div.grow', {}, h('strong', {}, e.title), e.due && h('span.tag.gold', {}, 'Due'), h('p.small.soft', {}, [day && dayName(e.date), hours(e), e.place, !day && e.note].filter(Boolean).join(', ')), e.clash && h('p.small.red', {}, `Same time as ${e.clash}.`),
-  !day && h('p.small.soft', {}, e.from === 'you' ? 'Added by ' : 'From ', e.item && [...S.pending, ...S.done].some(i => i.id === e.item) ? h('a', { href: '#emails/' + e.item }, `the email \u201c${e.from}\u201d`) : e.item ? `the email \u201c${e.from}\u201d` : e.from, '.')), !day && act('Take off', 'Removing', () => api('schedule/remove', { key: e.key })));
+const eventRow = (e, day) => h('div.row.event', {}, h('div.grow', {}, h('strong', {}, e.title), e.due && h('span.tag.gold', {}, 'Due'), h('p.small.soft', {}, [day && dayName(e.date), hours(e), e.place, !day && e.note, !day && e.series && `${REPEATS.find(r => r[0] === e.repeat)[1].toLowerCase()} until ${dayName(e.until)}`].filter(Boolean).join(', ')), e.clash && h('p.small.red', {}, `Same time as ${e.clash}.`),
+  !day && h('p.small.soft', {}, e.from === 'you' ? 'Added by ' : 'From ', e.item && [...S.pending, ...S.done].some(i => i.id === e.item) ? h('a', { href: '#emails/' + e.item }, `the email \u201c${e.from}\u201d`) : e.item ? `the email \u201c${e.from}\u201d` : e.from, '.')), !day && act(e.series ? 'Take off this one' : 'Take off', 'Removing', () => api('schedule/remove', { key: e.key })), !day && e.series && act('Take off all', 'Removing', async () => confirm(`Take every \u201c${e.title}\u201d off your schedule?`) ? api('schedule/remove', { key: e.key, all: true }) : null));
 const SIGN = /\n+(?:kind regards|best wishes|many thanks|warm regards|best regards|regards|thanks|yours sincerely)\b[^\n]*\n/gi;
 /** Offers free times in a reply, just above the sign-off. The user still reads it and sends it. */
 function meet(i) {
   if (!i.meta.meet || i.status !== 'pending') return null;
   const e = edit(i.id), length = e.meet ?? 30, slots = S.free[length], say = slots.map(s => `${new Date(s.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })} at ${clock(s.start)}`);
   if (i.meta.offered) return h('p.block', {}, `You\u2019re offering ${i.meta.offered.map(s => `${dayName(s.date)}, ${clock(s.start)}`).join('; ')}. These times are being kept free.`);
-  return h('div.todos', {}, h('h4', {}, 'They\u2019d like to meet'), !S.timetable.length ? h('p', {}, h('a', { href: '#schedule' }, 'Add your timetable'), ' to get times when you\u2019re free.') : !slots.length ? h('p', {}, 'No free times found in the next three weeks.') : [h('p', {}, `You\u2019re free on ${list(say)}.`),
+  return h('div.todos', {}, h('h4', {}, 'They\u2019d like to meet'), !S.timetable.length ? h('p', {}, h('a', { href: '#schedule/timetable' }, 'Add your timetable'), ' to get times when you\u2019re free.') : !slots.length ? h('p', {}, 'No free times found in the next three weeks.') : [h('p', {}, `You\u2019re free on ${list(say)}.`),
     h('div.row', {}, h('select', { 'aria-label': 'How long', onchange: x => { e.meet = Number(x.target.value); x.target.blur(); render(); } }, [15, 30, 60].map(n => h('option', { value: n, selected: n === length }, `${n} minutes`))), act('Add these times to the reply', 'Adding', async () => {
       const text = e.draft ?? i.draft, line = `\n\nI could do ${list(say)}. ${slots.length > 1 ? 'Would one of those' : 'Would that'} suit you?`, at = [...text.matchAll(SIGN)].at(-1)?.index ?? text.trimEnd().length;
       const r = await api('schedule/offer', { id: i.id, slots }); e.draft = text.slice(0, at) + line + text.slice(at); return r; }))]);
@@ -213,6 +214,7 @@ function findTime() {
 const gaps = h('div.lines'), slots = () => gaps.replaceChildren(...(S.free[findLength].length ? S.free[findLength].map(s => h('div.row', {}, h('p.grow', {}, h('strong', {}, dayName(s.date)), `, ${hours(s)}`), act('Add', 'Adding', async () => { const r = await api('schedule/add', { title: val('fitwhat') || 'Kept free', ...s }); $('#f-fitwhat').value = ''; return r; }))) : [h('p.soft', {}, 'No gap that long in the next three weeks.')]));
 const DAYS = [['Mon', 'Monday'], ['Tue', 'Tuesday'], ['Wed', 'Wednesday'], ['Thu', 'Thursday'], ['Fri', 'Friday'], ['Sat', 'Saturday'], ['Sun', 'Sunday']];
 const EXAMPLE_WEEK = 'day,start,end,class,room,week\nMonday,08:30,09:25,12L,E4,A\nMonday,08:30,09:25,13L,E4,B\nTuesday,09:30,10:25,11A,E4,\nWednesday,10:50,11:45,9C,E2,\nThursday,13:15,14:10,8B,E1,\nFriday,09:30,10:25,11A,E4,';
+let weekBusy = null;
 /** The user's own timetable. What was read from a document is only saved after they've checked it. */
 function myWeek() {
   const mine = S.timetable, R = S.repeats, two = again?.kind === 'two';
@@ -226,12 +228,19 @@ function myWeek() {
       h('select', { 'aria-label': 'Day', onchange: e => { x.day = e.target.value; } }, DAYS.map(([v, t]) => h('option', { value: v, selected: v === x.day }, t))), put(x, 'start', 'time', 'Starts'), put(x, 'end', 'time', 'Ends'), put(x, 'title', 'text', 'Class or activity'), put(x, 'room', 'text', 'Room'),
       two && h('select', { 'aria-label': 'Week', onchange: e => { x.week = e.target.value; } }, [['', 'Every week'], ['A', 'Week A'], ['B', 'Week B']].map(([v, t]) => h('option', { value: v, selected: v === x.week }, t))), h('button.plain', { type: 'button', onclick() { week.splice(n, 1); render(); } }, 'Remove')))),
     h('div.row.block', {}, h('button', { type: 'button', onclick: add }, 'Add a line'), act('Save timetable', 'Saving', async () => { const r = await api('timetable/save', { rows: week, repeat: again }); week = null; return r; }, 'main'), h('button', { type: 'button', onclick() { week = null; render(); } }, 'Cancel'))];
-  return h('details.card.block', { open: weekOpen || !!week || !mine.length || R.ended, ontoggle: e => { weekOpen = e.target.open; } }, h('summary', {}, mine.length ? 'Your timetable' : 'Add your timetable'), editing || [
+  const read = async text => { const r = await api('timetable/read', { text }); start(r.rows); return r; }, show = () => $('#timetable')?.scrollIntoView();
+  return h('details.card.block', { id: 'timetable', open: weekOpen || !!week || !mine.length || R.ended, ontoggle: e => { weekOpen = e.target.open; } }, h('summary', {}, mine.length ? 'Your timetable' : 'Add your timetable'), editing || [
     R.ended && h('ul.warn', {}, h('li', {}, 'This timetable was for an earlier week. Add the new one so that the app knows when you\u2019re free.')),
     mine.length > 0 && h('div.row.block', {}, h('p.grow', {}, R.kind === 'two' ? `Two-week timetable. This is week ${R.week}.` : R.kind === 'once' ? `Only for the week of ${dates(R.from)}.` : 'Repeats every week.'), R.kind === 'two' && act(`No, it\u2019s week ${R.week === 'A' ? 'B' : 'A'}`, 'Saving', () => api('timetable/week', { week: R.week === 'A' ? 'B' : 'A' }))),
-    mine.length > 0 && h('div.lines', {}, DAYS.filter(([d]) => mine.some(x => x.day === d)).map(([d, t]) => h('div', {}, h('strong', {}, t), mine.filter(x => x.day === d).map(x => h('p.small', {}, `${hours(x)}: ${x.title}${x.room ? `, ${x.room}` : ''}${x.week ? ` (week ${x.week})` : ''}`))))),
-    h('h4', {}, mine.length ? 'Replace it' : 'Use the one your school made'), h('p.small.soft', {}, 'Add it as a Word, PDF or CSV file, or paste it. You can check everything before it\u2019s saved. It needs to show what time each lesson starts and ends.'), h('div.form', {}, field('week', 'Your timetable', { area: true, wide: true, columns: true })),
-    h('div.row', {}, act('Read my timetable', 'Reading', async () => { const r = await api('timetable/read', { text: val('week') }); start(r.rows); $('#f-week').value = ''; return r; }, 'main'), h('button', { type: 'button', onclick() { start(mine.map(x => ({ ...x }))); if (!week.length) add(); else render(); } }, mine.length ? 'Edit it, or change how it repeats' : 'Type it in'), S.mode === 'sample' && h('button.plain', { type: 'button', onclick() { $('#f-week').value = EXAMPLE_WEEK; } }, 'Use an example'))]);
+    h('h4', {}, mine.length ? 'Upload a new one' : 'Upload the one your school made'),
+    weekBusy ? h('p', { role: 'status' }, `Reading ${weekBusy}. This can take a minute.`) : [h('ol.steps', {}, h('li', {}, 'Choose the PDF, Word or CSV file. It needs to show when each lesson starts and ends.'), h('li', {}, 'Check the lessons it finds.'), h('li', {}, 'Say if it repeats, then save.')),
+      h('div.row.block', {}, choose('Upload a PDF or other file', { accept: DOCUMENTS, main: true, async use([f]) { if (!f) return; weekOpen = true; weekBusy = f.name; render(); try { toast((await read((await readDocument(f, { columns: true })).text)).message); } finally { weekBusy = null; render(); show(); } } }),
+        S.mode === 'sample' && act('Try an example', 'Reading', () => read(EXAMPLE_WEEK))),
+      S.mode === 'sample' && h('p.small.soft', {}, 'Reading a PDF uses ChatGPT, so it works once you\u2019ve signed in.')],
+    h('h4', {}, mine.length ? 'Change it yourself' : 'Or add it yourself'), h('p.small.soft', {}, 'Type each lesson in. You can set it to repeat every week, or use weeks A and B.'),
+    h('div.row', {}, h('button', { type: 'button', onclick() { start(mine.map(x => ({ ...x }))); if (!week.length) add(); else render(); } }, mine.length ? 'Edit lessons or repeats' : 'Type it in')),
+    h('details.more', {}, h('summary', {}, 'Paste it instead'), h('div.form', {}, field('week', 'Your timetable', { area: true, wide: true, columns: true })), h('div.row', {}, act('Read my timetable', 'Reading', async () => { const r = await read(val('week')); $('#f-week').value = ''; return r; }, 'main'))),
+    mine.length > 0 && h('details.more', {}, h('summary', {}, 'See your lessons'), h('div.lines', {}, DAYS.filter(([d]) => mine.some(x => x.day === d)).map(([d, t]) => h('div', {}, h('strong', {}, t), mine.filter(x => x.day === d).map(x => h('p.small', {}, `${hours(x)}: ${x.title}${x.room ? `, ${x.room}` : ''}${x.week ? ` (week ${x.week})` : ''}`))))))]);
 }
 /** What an email adds to the schedule and to the next department meeting. */
 function fromEmail(i) {
@@ -366,7 +375,7 @@ const VIEWS = {
       need && (S.mode === 'sample' || !S.ai || !S.students) && need,
       first.length + alone.length > 0 && h('section', {}, h('h2', {}, 'Do first'), alone.length > 0 && h('div.card.todos.alone', {}, alone.map(x => todo(x, true))), h('div.dos', {}, first.slice(0, 3).map(row)), first.length > 3 && h('details.more', { open: moreOpen, ontoggle: e => { moreOpen = e.target.open; } }, h('summary', {}, `${first.length - 3} more to do first`), h('div.dos', {}, first.slice(3).map(row)))),
       h('section', {}, h('h2', {}, 'Your to-do list'), h('div.card.todos', {}, others.length ? others.slice(0, 5).map(x => todo(x, true)) : h('p.soft', {}, 'Nothing else to do.'), others.length > 5 && h('details.more', { open: todosOpen, ontoggle: e => { todosOpen = e.target.open; } }, h('summary', {}, `${others.length - 5} more`), others.slice(5).map(x => todo(x, true))), h('div.row.add', {}, h('div.grow', {}, add), save))),
-      S.repeats.ended && h('p.note', {}, 'Your timetable was for an earlier week. ', h('a', { href: '#schedule' }, 'Add the new one')),
+      S.repeats.ended && h('p.note', {}, 'Your timetable was for an earlier week. ', h('a', { href: '#schedule/timetable' }, 'Add the new one')),
       soon.length + S.asks.length > 0 && h('section', {}, h('div.row', {}, h('h2.grow', {}, 'Coming up'), h('a', { href: '#schedule' }, 'See your schedule')), h('div.card.lines', {}, soon.map(e => eventRow(e, true)), S.asks.length > 0 && h('div.row', {}, h('p.grow', {}, `${plural(S.asks.length, 'thing')} from your emails to confirm`), h('a.btn', { href: '#schedule' }, 'Check')))),
       rest.size > 0 && h('section', {}, h('h2', {}, 'Then check these'), h('div.dos', {}, [...rest].sort((a, b) => ORDERED.indexOf(a[0]) - ORDERED.indexOf(b[0])).map(([k, q]) => { const [one, many, button] = JOB[k] ?? ['draft', 'drafts', 'Check it'];
         return h('article.do.small', {}, icon(areaOf(q[0])), h('div.grow', {}, h('h3', {}, plural(q.length, one, many)), h('p.soft', {}, q.length === 1 ? q[0].title : q.slice(0, 2).map(i => i.title).join('; ') + (q.length > 2 ? `; and ${q.length - 2} more` : ''))), h('a.btn', { href: `#${areaOf(q[0])}/${q[0].id}` }, button)); }))),
@@ -381,14 +390,14 @@ const VIEWS = {
   ...Object.fromEntries(Object.keys(AREAS).filter(k => k !== 'emails').map(k => [k, (arg, sub) => area(k, arg, sub)])),
   schedule(arg, sub) {
     const mode = MODES.some(m => m[0] === arg) ? arg : 'list', at = isDay(sub) ? sub : S.today, tabs = h('div.tabs', { role: 'group', 'aria-label': 'How to show it' }, MODES.map(([m, t]) => h('a' + (m === mode ? '.on' : ''), { href: m === 'list' ? '#schedule' : `#schedule/${m}/${at}`, 'aria-current': m === mode && 'true' }, t)));
-    const days = Map.groupBy(S.schedule, e => e.date), taught = d => lessonsOn(d).map(x => `${clock(x.start)} ${x.title}`); if (S.timetable.length) slots();
-    return [h('h1', {}, 'Schedule'), h('p.soft', {}, 'What you need to go to, found in your emails and school files.'), tabs,
+    const seen = new Set(), days = Map.groupBy(S.schedule.filter(e => !e.series || !seen.has(e.series) && seen.add(e.series)), e => e.date), taught = d => lessonsOn(d).map(x => `${clock(x.start)} ${x.title}`); if (S.timetable.length) slots();
+    return [h('h1', {}, 'Schedule'), h('p.soft', {}, 'What you need to go to, found in your emails and school files. ', h('a', { href: '#schedule/timetable' }, S.timetable.length ? 'Upload or change your timetable' : 'Upload your timetable (PDF)')), tabs,
       S.asks.length > 0 && h('section', {}, h('h2', {}, 'Is this right?'), S.asks.map(a => askEvent(a, true))),
       ...mode !== 'list' ? calendar(mode, at, { h, clock, events: S.calendar, today: S.today, phone: phone.matches }) : [
       days.size ? [...days].map(([d, all]) => h('section', {}, h('h2', {}, dayName(d)), h('div.card.lines', {}, all.map(e => eventRow(e))), taught(d).length > 0 && h('p.small.soft.taught', {}, `Your day: ${taught(d).join(', ')}`))) : h('p.card.block', {}, 'Nothing coming up. Events from staff emails appear here by themselves.'),
       findTime(), myWeek(),
-      h('details.card.block', { open: addOpen, ontoggle: e => { addOpen = e.target.open; } }, h('summary', {}, 'Add something'), h('div.form', {}, field('evtitle', 'What is it?', { wide: true, max: 120 }), field('evdate', 'Date', { type: 'date' }), field('evstart', 'Starts (optional)', { type: 'time' }), field('evend', 'Ends (optional)', { type: 'time' }), field('evplace', 'Where (optional)', { max: 120 })),
-        act('Add', 'Adding', async () => { const r = await api('schedule/add', Object.fromEntries(['title', 'date', 'start', 'end', 'place'].map(x => [x, val('ev' + x)]))); for (const x of document.querySelectorAll('.form input')) x.value = ''; return r; }, 'main')),
+      h('details.card.block', { open: addOpen, ontoggle: e => { addOpen = e.target.open; } }, h('summary', {}, 'Add something'), h('div.form', {}, field('evtitle', 'What is it?', { wide: true, max: 120 }), field('evdate', 'Date', { type: 'date' }), field('evstart', 'Starts (optional)', { type: 'time' }), field('evend', 'Ends (optional)', { type: 'time' }), field('evplace', 'Where (optional)', { max: 120 }), field('evrepeat', 'Does it repeat?', { options: REPEATS.map(([value, label]) => ({ value, label })) }), field('evuntil', 'Repeats until', { type: 'date' })),
+        act('Add', 'Adding', async () => { const r = await api('schedule/add', Object.fromEntries(['title', 'date', 'start', 'end', 'place', 'repeat', 'until'].map(x => [x, val('ev' + x)]))); for (const x of document.querySelectorAll('.form input')) x.value = ''; return r; }, 'main')),
       S.schedule.length > 0 && h('div.block', {}, h('button', { type: 'button', async onclick() { download('schedule.ics', await api('schedule/file'), 'text/calendar'); } }, 'Download for your calendar'), h('p.small.soft', {}, 'Open the file in Google Calendar, Outlook or Apple Calendar. It\u2019s a copy, so download it again if something changes.'))]];
   },
   /** One agent, or all of them. `simple` is the everyday page, without the schedule and instructions. */
@@ -479,6 +488,29 @@ const VIEWS = {
 };
 async function loadIns(id) { ins = { id, ...await api('instructions', { agent: id }) }; }
 
+/**
+ * The app's own Back button: opened from a home screen, there isn't one in the browser.
+ * Each step remembers its place, so Back never leaves the app or goes round in a loop.
+ */
+if (history.state?.n == null) history.replaceState({ n: 0 }, '');
+let was = location.hash, stepAt = history.state.n;
+const showBack = () => { $('#back').hidden = view()[0] === 'home'; if (view()[1] === 'timetable') weekOpen = true; };
+/** Changes page without adding a step to go back through. */
+const swap = to => { history.replaceState(history.state, '', '#' + to); dispatchEvent(new Event('hashchange')); };
+const goBack = () => history.state?.n > 0 ? history.back() : swap('home');
+addEventListener('hashchange', () => {
+  if (history.state?.n == null) history.replaceState({ n: stepAt + 1, list: document.body.classList.contains('opened') ? '' : was }, '');
+  stepAt = history.state.n; was = location.hash; showBack();
+});
+showBack();
+$('#back').addEventListener('click', goBack);
+// On a phone, the bar above an open draft goes back to its list.
+document.addEventListener('click', e => {
+  const a = e.target.closest('a.back'); if (!a) return;
+  e.preventDefault(); const to = a.getAttribute('href').slice(1), from = history.state?.list?.slice(1) ?? '';
+  if (from && from.split('/')[0] === to.split('/')[0]) history.back(); else swap(to);
+});
+
 /** On a phone, the tabs open from the menu button at the top. */
 const menu = open => { document.body.classList.toggle('menu', open); $('#menu').setAttribute('aria-expanded', String(open)); };
 $('#menu').addEventListener('click', () => menu(!document.body.classList.contains('menu')));
@@ -548,7 +580,7 @@ async function go(e) {
   prefill = null; // used once
   if (e) $('main').focus({ preventScroll: true });
 }
-addEventListener('hashchange', async () => { await go(); if (view()[1] === 'pdf') $('#pdf')?.scrollIntoView(); if (view()[1] === 'ending') $('#ending')?.scrollIntoView(); }); phone.addEventListener('change', () => S && render());
+addEventListener('hashchange', async () => { await go(); if (view()[1] === 'pdf') $('#pdf')?.scrollIntoView(); if (view()[1] === 'ending') $('#ending')?.scrollIntoView(); if (view()[1] === 'timetable') $('#timetable')?.scrollIntoView(); }); phone.addEventListener('change', () => S && render());
 
 const COMPUTER = 'Do this on your computer.';
 const claim = () => hold({

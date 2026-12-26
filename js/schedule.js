@@ -80,15 +80,31 @@ export function answer(id, n, yes, s) {
   if (e.change === 'cancelled') { off(id, n); return 'Taken off your schedule.'; }
   put({ ...plain(e), key: `${id}:${n}`, item: id, from: e.email }); return e.old ? 'Moved.' : 'Added to your schedule.';
 }
+export const REPEATS = [['', 'Doesn\u2019t repeat'], ['days', 'Every weekday'], ['week', 'Every week'], ['two', 'Every two weeks'], ['month', 'Every month']];
+/** Each date a repeating thing falls on, up to and including the last day. */
+function datesOf(first, how, until) {
+  const at = n => {
+    if (how !== 'month') return new Date(Date.parse(first) + n * { days: 1, week: 7, two: 14 }[how] * 864e5).toISOString().slice(0, 10);
+    const [y, m, d] = first.split('-').map(Number), last = new Date(Date.UTC(y, m + n, 0)).getUTCDate(); // the 31st becomes the last day of a shorter month
+    return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10);
+  };
+  const out = []; for (let n = 0, d = first; d <= until; d = at(++n)) if (how !== 'days' || new Date(d).getUTCDay() % 6) out.push(d);
+  return out;
+}
 /** Adds something typed by the user. Returns what's wrong with it, if anything. */
 export function typeEvent(b) {
   const e = { title: tidy(b.title, 120), date: b.date, start: clock(b.start), end: clock(b.end), place: tidy(b.place, 120) };
   if (!e.title) return 'Say what it is.'; if (!real(e.date) || daysUntil(e.date) < 0) return 'Choose a date from today onwards.';
   if (e.end && !e.start) return 'Add a start time too.'; if (e.end && e.end <= e.start) return 'The end time must be after the start time.';
-  put({ ...e, key: `typed:${++D.seq}`, from: 'you' });
+  const how = REPEATS.some(x => x[0] && x[0] === b.repeat) ? b.repeat : ''; if (!how) { put({ ...e, key: `typed:${++D.seq}`, from: 'you' }); return; }
+  if (!real(b.until) || b.until <= e.date) return 'Choose the last date it repeats until.'; if (daysUntil(b.until) > 400) return 'It can repeat for up to a year. Choose an earlier last date.';
+  const series = ++D.seq, dates = datesOf(e.date, how, b.until); if (!dates.length) return 'There are no weekdays between those dates.';
+  saveSchedule([...D.schedule, ...dates.map(date => ({ ...e, date, key: `typed:${++D.seq}`, from: 'you', series, repeat: how, until: b.until }))]);
 }
-export function unschedule(key) {
+/** `all` takes off every one of a repeating thing. */
+export function unschedule(key, all = false) {
   const x = D.schedule.find(e => e.key === key);
+  if (all && x?.series) return saveSchedule(D.schedule.filter(e => e.series !== x.series));
   if (x) { saveSchedule(D.schedule.filter(e => e.key !== key)); if (x.item) off(x.item, Number(key.split(':')[1])); }
   else saveSchedule(D.schedule, [...D.unscheduled.filter(k => k !== key), key].slice(-300));
 }

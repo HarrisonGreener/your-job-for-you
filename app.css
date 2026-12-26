@@ -130,3 +130,7 @@ textarea.short{min-height:84px}
 @media(max-width:860px){.cell{min-height:54px;padding:3px;text-align:center}.cell .chip,.cell .more{display:none}.num{width:44px;height:44px;max-width:100%;position:relative}.num i{display:block;position:absolute;bottom:3px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--blue)}.cell.today .num i{background:#fff}}
 .page section>h3{margin:18px 0 6px}.agenda p:last-child{margin:0}
 .slot b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.slot.short b{display:block;white-space:nowrap;text-overflow:ellipsis}.slot.short{padding-top:1px}.agenda .red{color:var(--red)}
+#back{position:absolute;top:16px;right:8px;display:grid;place-items:center;width:36px;min-height:36px;padding:0;border:0;background:none;color:inherit}#back svg{width:24px;height:24px}#back:hover{background:var(--page,#0001)}#back[hidden]{display:none}#back:not([hidden])~.brand{padding-right:30px}
+@media(max-width:860px){#back{position:static;width:46px;min-height:46px;flex:none;margin-left:-8px}#back:not([hidden])~.brand{padding-right:0}.brand{flex:1}#menu{order:3}}
+.steps{margin:6px 0 0;padding-left:22px;display:grid;gap:4px}#timetable{scroll-margin-top:76px}
+.form:has(#f-evrepeat option[value=""]:checked)>div:has(>#f-evuntil){display:none}

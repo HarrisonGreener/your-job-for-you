@@ -22,7 +22,8 @@ It shows you how to set the app up and where everything is, in plain words.
 - Adds clear dates from your own staff by itself, and asks you first about anything else
 - Spots meetings that have moved or been cancelled, and two things at the same time
 - Shows your schedule as a list, day, week or month, with your lessons
-- Reads the timetable your school made, from a PDF, Word or CSV file. It can repeat every week, alternate between weeks A and B, or be replaced each week
+- Reads the timetable your school made when you upload it as a PDF, Word or CSV file, or you can type it in. It can repeat every week, alternate between weeks A and B, or be replaced each week
+- Lets you add things yourself, once or repeating every weekday, week, two weeks or month
 - Suggests times when you're free, and adds them to a reply when someone asks to meet
 - Downloads your schedule for Google Calendar, Outlook or Apple Calendar
 
@@ -54,7 +55,7 @@ It shows you how to set the app up and where everything is, in plain words.
 
 **Using it**
 - Works in the background and can start with your computer
-- Opens on your phone over the same Wi-Fi
+- Opens on your phone over the same Wi-Fi, and has its own back button when you add it to your home screen
 - Connects to Gmail, Google Classroom and Google Docs
 - Has light and dark mode, your own name at the top, and backups
 
@@ -126,7 +127,7 @@ The sample school is deleted as soon as you sign in. From then on you only see y
 3. Choose **Add files** and pick it.
 4. Do the same with **Staff** and **Timetable**, so it can arrange cover when a teacher is away.
 5. Add your handbook, policies and syllabus as Word, PDF or text files. The more you add, the better the drafts.
-6. Open **Schedule > Add your timetable** and add the timetable your school made. Check each line, choose how it repeats, then save.
+6. Upload your timetable: open **Schedule**, choose **Upload your timetable (PDF)**, then **Upload a PDF or other file**. Check each line, choose how it repeats, then save. You can choose **Type it in** instead.
 7. In **Settings > How your emails end**, add your name, job title and anything else you want at the end of replies.
 
 **Tell it who's who.** In **Settings > Who's who**, type how teachers' and students' email addresses end, such as `school.edu` and `students.school.edu`. It then sorts every email by itself. Normal addresses, such as Gmail, count as parents, and other organisations go under Others. You can correct one person at any time.

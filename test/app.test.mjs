@@ -439,3 +439,14 @@ test('the calendar puts things at the same time side by side', async () => {
   const { isDay, lanes, shift } = await import('../js/calendar.js'), e = (title, start, end) => ({ title, start, end }), out = lanes([e('c', '10:00', '11:00'), e('a', '09:00', '10:30'), e('b', '09:15', '09:45'), e('d', '12:00', ''), e('f', '10:45', '11:30')]).map(x => [x.e.title, x.lane, x.of]);
   assert.deepEqual(out, [['a', 0, 2], ['b', 1, 2], ['c', 1, 2], ['f', 0, 2], ['d', 0, 1]]); assert.equal(shift('2026-12-31', 1), '2027-01-01'); assert.ok(isDay('2028-02-29')); assert.ok(!isDay('2027-02-29')); assert.ok(!isDay('week'));
 });
+
+test('something typed in can repeat, and come off once or altogether', async t => {
+  real(t); fresh(t); setFiles({}); const add = o => routes['schedule/add']({ title: 'Duty', date: '2099-01-30', start: '12:40', end: '13:00', ...o }), list = () => routes.state().schedule, d0 = day(1);
+  assert.throws(() => add({ date: d0, repeat: 'week' }), /last date/); assert.throws(() => add({ date: d0, repeat: 'week', until: d0 }), /last date/); assert.throws(() => add({ date: d0, repeat: 'week', until: day(500) }), /up to a year/); assert.equal(list().length, 0);
+  add({ date: d0, repeat: 'week', until: day(22) }); assert.deepEqual(list().map(x => x.date), [d0, day(8), day(15), day(22)]); assert.ok(list().every(x => x.clash === null));
+  routes['schedule/remove']({ key: list()[1].key }); assert.deepEqual(list().map(x => x.date), [d0, day(15), day(22)]);
+  add({ title: 'Other', date: d0, start: '', end: '' }); routes['schedule/remove']({ key: list().find(x => x.series).key, all: true }); assert.deepEqual(list().map(x => x.title), ['Other']);
+  add({ title: 'Two', date: d0, repeat: 'two', until: day(30) }); assert.equal(list().filter(x => x.title === 'Two').length, 3);
+  add({ title: 'Days', date: d0, repeat: 'days', until: day(14) }); const w = list().filter(x => x.title === 'Days'); assert.equal(w.length, 10); assert.ok(w.every(x => new Date(x.date).getUTCDay() % 6));
+  add({ title: 'Month', date: d0, repeat: 'month', until: day(100) }); const m = list().filter(x => x.title === 'Month'); assert.ok(m.length >= 3); assert.equal(new Set(m.map(x => x.date.slice(0, 7))).size, m.length);
+});

@@ -97,7 +97,7 @@ export const routes = {
   'away/remove': b => { removeAway(Number(b.id), school()); return { message: 'Removed.' }; },
   'schedule/add': b => { const problem = typeEvent(b); if (problem) throw new UserError(problem); return { message: 'Added to your schedule.' }; },
   'schedule/answer': b => { const message = answer(Number(b.id), Number(b.n), !!b.yes, school()); if (!message) throw new UserError('That has already been dealt with.'); return { message }; },
-  'schedule/remove': b => { unschedule(String(b.key)); return { message: 'Taken off your schedule.' }; },
+  'schedule/remove': b => { unschedule(String(b.key), !!b.all); return { message: 'Taken off your schedule.' }; },
   'schedule/file': () => calendarFile(schedule(school())),
   /** Reads the school's timetable. Nothing is saved until the user has checked it. */
   'timetable/read': async b => {
