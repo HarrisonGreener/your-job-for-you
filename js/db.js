@@ -52,7 +52,7 @@ export function claim(id, from, to) {
   return !!i;
 }
 export function addTodo({ item = null, text, button = 'none', topic = '' }) { D.todos.push({ id: ++D.seq, item, text, button, topic, done: null }); save(); }
-export const openTodos = () => D.todos.filter(t => !t.done).map(t => ({ ...t, about: D.items.find(i => i.id === t.item)?.title }));
+export const openTodos = () => D.todos.filter(t => !t.done).map(t => ({ ...t, about: D.items.find(i => i.id === t.item)?.title, first: !!D.items.find(i => i.id === t.item)?.meta.warnings?.some(w => w.startsWith('Possible welfare concern')) }));
 export function tickTodo(id, done) { const t = D.todos.find(x => x.id === id); if (t) t.done = done ? now() : null; save(); }
 /** A rewritten reply can bring a new list. Anything already ticked stays ticked. */
 export function replaceTodos(item, actions) {

@@ -1,5 +1,5 @@
 // Teachers who are away, and the lessons that need covering because of it.
-import { addInput, D, listInputs, removeInputs, removeItems } from './db.js';
+import { addInput, D, listInputs, listItems, openTodos, removeInputs, removeItems, tickTodo } from './db.js';
 import { schoolNow } from './config.js';
 import { dateOf } from './school.js';
 
@@ -25,6 +25,8 @@ export function markAway(a, s) {
 export const awayNow = teacher => listInputs('absence').find(a => flat(a.teacher) === flat(teacher) && a.to >= schoolNow().date);
 export const removeAway = (id, s) => {
   const gone = listInputs('absence').find(a => a.id === id); if (!gone) return;
+  const email = listItems(i => i.agent === 'inbox' && `away:${i.key}` === gone.key)[0];
+  for (const t of openTodos()) if (email && t.item === email.id && /\bcover/i.test(t.text)) tickTodo(t.id, true); // nothing left to cover
   removeInputs(i => i.id === id); const still = new Set(lessons(s).map(lessonKey));
   removeItems(i => i.agent === 'cover' && i.status === 'pending' && lessonsFor(gone, s).some(l => lessonKey(l) === i.key) && !still.has(i.key));
 };
@@ -40,4 +42,12 @@ export function lessons(s) {
   const all = [...listInputs('lesson'), ...s.cover, ...listInputs('absence').flatMap(a => lessonsFor(a, s))];
   return all.filter((l, n) => all.findIndex(x => lessonKey(x) === lessonKey(l)) === n);
 }
-export const away = s => listInputs('absence').filter(a => a.to >= schoolNow().date).map(a => ({ id: a.id, teacher: a.teacher, from: a.from, to: a.to, lessons: lessonsFor(a, s).length }));
+export const away = s => listInputs('absence').filter(a => a.to >= schoolNow().date).map(a => ({ id: a.id, teacher: a.teacher, from: a.from, to: a.to, lessons: lessonsFor(a, s).length,
+  free: lessonsFor(a, s).filter(l => l.date >= schoolNow().date).map(l => ({ date: l.date, class: l.class, period: l.period, who: freeFor(l, s) })) }));
+/** Teachers with no lesson at that time, or null if the timetable can't say. Only teachers in the timetable count. */
+function freeFor(l, s) {
+  const day = new Date(l.date).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }).toLowerCase(), out = new Set(listInputs('absence').filter(a => a.from <= l.date && a.to >= l.date).map(a => flat(a.teacher)));
+  if (!l.period || !s.timetable.some(t => flat(t.day).length > 2 && day.startsWith(flat(t.day).slice(0, 3)))) return null;
+  const names = [...new Map(s.timetable.filter(t => t.teacher).map(t => [flat(t.teacher), t.teacher])).entries()];
+  return names.filter(([k]) => !out.has(k) && !s.timetable.some(t => flat(t.teacher) === k && flat(t.day).length > 2 && day.startsWith(flat(t.day).slice(0, 3)) && slot(t.period) === slot(l.period))).map(([, n]) => n);
+}

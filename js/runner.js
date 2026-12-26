@@ -50,7 +50,7 @@ function finish(agent, job, { out, by, review, sources }) {
   const item = agent.toItem(out, job);
   const example = !sources;
   const v = verify({ agent, out, review, sources: sources ?? buildSources(job, school()), draft: item.draft, example });
-  item.draft = undash(item.draft); item.summary = undash(item.summary);
+  item.draft = signed(item, undash(item.draft)); item.summary = undash(item.summary);
   for (const k of ['teacher_notes', 'actions', 'rubric']) if (item.meta[k]) item.meta[k] = undash(item.meta[k]);
   item.meta.warnings = [...(item.meta.warnings ?? []), ...v.warnings];
   item.meta.sources = v.sources;
@@ -58,6 +58,8 @@ function finish(agent, job, { out, by, review, sources }) {
   if (/\[\[[A-Z]+\d+\]\]/.test(item.draft)) item.meta.warnings.push('A name could not be put back. Look for double square brackets in the draft.');
   return { ...item, agent: agent.id, key: job.key, written_by: by };
 }
+/** Adds the user's own name to replies here, so it never has to be sent to ChatGPT. */
+const signed = (item, text) => item.action === 'send_email' && setting('my_name') ? text.replace(/\n+Head of English\s*$/, () => `\n${setting('my_name')}\nHead of English`) : text;
 const SAFEGUARD = 'Follow the school\u2019s safeguarding procedure first. A reply does not replace it.';
 /** Shown at once, until the draft is ready. */
 const welfareItem = (agent, job, phrase) => ({
@@ -116,12 +118,15 @@ export async function runAgent(id, { manual = false } = {}) {
   return { made, errors, quota };
 }
 
+/** Something the writer left for the user to fill in, such as [to confirm: name]. */
+export const gapIn = text => /\[[^[\]\n]*\b(to (confirm|add|decide|check|be confirmed)|your name)\b[^[\]\n]*\]/i.exec(text);
 export async function approve(id, { draft, marks, readWhole, teacherNotes, rubric } = {}) {
   const item = getItem(id); if (!item) throw new UserError('That item no longer exists.');
   const meta = item.meta;
   draft = typeof draft === 'string' ? draft : item.draft;
   if (item.action !== 'acknowledge' && !draft.trim()) throw new UserError('The draft is empty.');
   if (item.action === 'send_email' && /\[\[[A-Z]+\d+\]\]/.test(draft)) throw new UserError('Replace the double square brackets with the right name first.');
+  if (item.action === 'send_email' && gapIn(draft)) throw new UserError(`Fill in ${gapIn(draft)[0]} before you send this.`);
   if (item.action === 'record_mark') {
     if (meta.coursework && !readWhole) throw new UserError('Confirm that you have read the whole piece and the mark is your own.');
     meta.suggested ??= meta.marks.reduce((a, m) => a + m.mark, 0); // kept, so there is a record of what the AI said and what the teacher decided
@@ -179,7 +184,11 @@ async function execute(item) {
     saveRubric({ id: item.id, title: item.title, course: m.course ?? '', criteria: m.rubric, task: item.draft, notes: m.teacher_notes ?? '' });
   }
   if (googleLinked()) for (const d of m.docs) d.link = (await createDoc(d.title, d.text)).webViewLink;
-  return `Saved in History${googleLinked() ? ' and Google Docs' : ''}.${m.rubric?.length ? ' The marking agent will use this rubric.' : ''}`;
+  return `Saved${googleLinked() ? ' and Google Docs' : ''}.${m.rubric?.length ? ' The marking agent will use this rubric.' : ''}`;
+}
+export function undoReject(id) {
+  if (!claim(id, 'rejected', 'pending')) throw new UserError('This can no longer be undone.');
+  updateItem(id, { result: null, decided: null }); log('Put back', getItem(id).title, { item: id, agent: getItem(id).agent });
 }
 export function reject(id, note) {
   const item = getItem(id);

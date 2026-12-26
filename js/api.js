@@ -1,11 +1,11 @@
 import { checkSignIn } from './ai.js';
 import { config, daysUntil, device, useDevice, VERSION } from './config.js';
-import { addInput, addTodo, agentRow, D, flush, getItem, listInputs, listItems, listLog, log, openDb, openTodos, saveDevice, setAgent, setFiles, setSetting, setting, taskRubrics, tickTodo, updateItem } from './db.js';
-import { away, removeAway } from './absence.js';
+import { addInput, addTodo, agentRow, D, flush, getItem, listInputs, listItems, listLog, log, openDb, openTodos, removeInputs, saveDevice, setAgent, setFiles, setSetting, setting, taskRubrics, tickTodo, updateItem } from './db.js';
+import { away, readAbsence, removeAway } from './absence.js';
 import { endings, isPublic, WHO, whoIs } from './people.js';
 import { FOLDERS } from './folders.js';
 import { agents, agentById, humanOnly } from './agents.js';
-import { approve, blocked, recordAway, reject, revise, runAgent, UserError, writeCover } from './runner.js';
+import { approve, blocked, recordAway, reject, revise, runAgent, undoReject, UserError, writeCover } from './runner.js';
 import { loadFiles, SHEETS } from './files.js';
 import { instructions, isCustom, saveInstructions } from './instructions.js';
 import { addFile, blankSheet, loadSamples, parseCsv, removeFile, sampleSheet, school } from './school.js';
@@ -44,12 +44,21 @@ export const routes = {
     students: own() ? school().students.length : null, google: { ready: !!config.google?.ready, linked: googleLinked() }, phone: config.account?.phone ?? {}, startup: config.account?.startup ?? {},
     pending: listItems(i => i.status === 'pending' || i.status === 'failed').sort((a, b) => (b.action === 'acknowledge') - (a.action === 'acknowledge') || (b.priority === 'urgent') - (a.priority === 'urgent') || a.id - b.id),
     done: listItems(kept).sort(newest),
-    endings: setting('endings', {}), away: away(school()), todos: openTodos(), humanOnly,
+    endings: setting('endings', {}), away: away(school()), teachers: school().staff.map(x => x.name), myName: setting('my_name', ''), todos: openTodos(), humanOnly,
     agents: agents.map(a => ({ id: a.id, name: a.name, does: a.does, every: a.every, at: a.at, input: a.input, blocked: blocked(), ...agentRow(a.id) })),
   }),
   history: () => ({ items: listItems(i => i.status === 'rejected' || i.status === 'done' && !kept(i)).sort(newest).slice(0, 1000), log: listLog() }),
   approve: async b => ({ message: await approve(b.id, b) }),
-  reject: b => { reject(b.id, String(b.note ?? '').slice(0, 2000)); return { message: 'Rejected. Nothing was sent.' }; },
+  reject: b => { reject(b.id, String(b.note ?? '').slice(0, 2000)); return { message: 'Rejected. Nothing was sent.', undo: Number(b.id) }; },
+  'reject/undo': b => { undoReject(b.id); return { message: 'Put back.' }; },
+  /** The user says who is away, without an email. */
+  'away/new': async b => {
+    const s = school(), person = s.staff.find(x => x.name === b.teacher); if (!person) throw new UserError('Choose a teacher from the list. Add teachers under Settings.');
+    const { absence, problem } = readAbsence({ from: b.from, to: b.to || b.from, lessons: [] }, person, `typed:${person.name}:${b.from}`);
+    if (problem || !absence) throw new UserError('Check the dates. They must be today or later.');
+    removeInputs(i => i.key === absence.key); recordAway(absence); await writeCover(); return { message: `${person.name} is marked as away.` };
+  },
+  'my-name': b => { setSetting('my_name', String(b.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)); return { message: 'Saved. New replies will end with this name.' }; },
   /** Everyone who has written, and any address or ending the user has marked. */
   people: () => {
     const s = school(), marks = setting('people', {}), seen = new Map();

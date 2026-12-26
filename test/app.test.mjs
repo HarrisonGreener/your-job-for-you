@@ -302,3 +302,15 @@ test('every page file can be loaded by a browser', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'yjck-')), js = join(import.meta.dirname, '../js');
   for (const f of ['ui.js', 'scenario-page.js', 'documents.js']) { copyFileSync(join(js, f), join(dir, f + '.mjs')); execFileSync(process.execPath, ['--check', join(dir, f + '.mjs')], { stdio: 'pipe' }); }
 });
+test('the fixes from the Head of English review hold', async t => {
+  real(t); removeInputs(() => true); removeItems(() => true); const add = (o = {}) => addItem({ agent: 'inbox', key: 'q' + Math.random(), action: 'send_email', title: 'T', summary: '', draft: 'Hello [to confirm: name], fine.', source: '', meta: { to: 'a@b.sg' }, ...o });
+  const a = add(); await assert.rejects(routes.approve({ id: a }), /to confirm: name/); assert.equal(D.items.find(i => i.id === a).status, 'pending');
+  assert.equal(R.gapIn('A task [10 marks] and [see page 4]'), null); assert.ok(R.gapIn('[teacher to add: a success]')); assert.ok(R.gapIn('[Head of English to decide]'));
+  const undo = routes.reject({ id: a }).undo; routes['reject/undo']({ id: undo }); assert.equal(D.items.find(i => i.id === a).status, 'pending'); assert.throws(() => routes['reject/undo']({ id: a }), /undone/);
+  setFiles({ 'staff.csv': 'name,role,email\nRae Lim,Teacher,rae@sch.sg\nBo Tan,Teacher,bo@sch.sg\nCy Ho,Teacher,cy@sch.sg', 'timetable.csv': 'teacher,day,period,class,topic,text\n' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `Rae Lim,${d},2,10C,t,x\nBo Tan,${d},Period 2,9A,t,x\nCy Ho,${d},5,8B,t,x`).join('\n') });
+  const day = new Date(Date.parse(schoolNow().date) + 864e5).toISOString().slice(0, 10); chatgpt(t, ...Array(6).fill(answer({ document: 'd', checks: [] })));
+  await assert.rejects(routes['away/new']({ teacher: 'Someone Else', from: day }), /list/); await assert.rejects(routes['away/new']({ teacher: 'Rae Lim', from: '2020-01-01' }), /dates/);
+  await routes['away/new']({ teacher: 'Rae Lim', from: day }); const [w] = away(school()); assert.deepEqual(w.free.map(l => l.who), [['Cy Ho']], 'only someone with no lesson then');
+  routes['my-name']({ name: ' Ms  Tan ' }); t.after(() => routes['my-name']({})); addInput('email', 'nm1', { from_name: 'X', from_email: 'x@gmail.com', subject: 'Name', body: 'Hi' }); const sent = chatgpt(t, answer({ reply: 'Hi.\n\nKind regards,\nHead of English' })); await R.runAgent('inbox');
+  assert.match(listItems(i => i.title === 'Name')[0].draft, /Kind regards,\nMs Tan\nHead of English$/); assert.doesNotMatch(JSON.stringify(sent), /Ms Tan/);
+});

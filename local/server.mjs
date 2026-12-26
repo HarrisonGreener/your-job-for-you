@@ -11,7 +11,7 @@ import { background } from './background.mjs';
 import { google } from './google.mjs';
 import { startup } from './startup.mjs';
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.csv': 'text/csv', '.json': 'application/json', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.csv': 'text/csv', '.json': 'application/json', '.txt': 'text/plain' };
 const PUBLIC = /^(index\.html|check\.html|app\.css|(js|icons|instructions|sample)\/[\w .-]+)$/;
 const KEYS = ['device', 'sample', 'real'], MAX = 200e6;
 

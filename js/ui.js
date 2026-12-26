@@ -3,7 +3,7 @@ import { decode, DOCUMENTS, readDocument } from './documents.js';
 import { hold, local, LocalError, onPhone, UNREACHABLE } from './local.js';
 import { qr } from './qr.js';
 import { FOLDERS, folderOf } from './folders.js';
-import { putBack, tick, UserError } from './runner.js';
+import { gapIn, putBack, tick, UserError } from './runner.js';
 
 const $ = s => document.querySelector(s);
 /** Builds elements. Text always goes in as text, so nothing in an email can run as code. */
@@ -35,7 +35,7 @@ const edits = new Map(); // unsaved changes, kept while the page refreshes
 const edit = id => edits.get(id) ?? edits.set(id, {}).get(id);
 const view = () => (location.hash.slice(1) || 'home').split('/');
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-function toast(t) { $('#toast').textContent = t; clearTimeout(timer); timer = setTimeout(() => $('#toast').textContent = '', Math.max(4000, t.length * 60)); }
+function toast(t, undo) { $('#toast').replaceChildren(t, undo ? h('button', { type: 'button', async onclick() { try { toast((await api('reject/undo', { id: undo })).message); } catch (x) { toast(x.message); } await refresh(true); } }, 'Undo') : ''); clearTimeout(timer); timer = setTimeout(() => $('#toast').textContent = '', Math.max(4000, t.length * 60)); }
 async function api(path, body = {}) {
   try { return await routes[path](body); }
   catch (e) { if (!(e instanceof UserError || e instanceof LocalError)) console.error(e); throw e; }
@@ -65,7 +65,7 @@ for (const n of ['dragover', 'drop']) addEventListener(n, e => { if ([...e.dataT
 /** Runs a button's action once, showing that it is working. */
 const act = (label, busy, fn, cls = '') => h('button' + (cls && '.' + cls), { type: 'button', async onclick(e) {
   const b = e.currentTarget; b.disabled = true; b.textContent = busy; let ok = true;
-  try { const r = await fn(); if (r?.reload || r?.go) return leave(r); if (r?.message) toast(r.message); } catch (x) { ok = false; toast(x.message); }
+  try { const r = await fn(); if (r?.reload || r?.go) return leave(r); if (r?.message) toast(r.message, r.undo); } catch (x) { ok = false; toast(x.message); }
   b.disabled = false; b.textContent = label;
   // After a problem, keep a filled-in form exactly as it was.
   if (ok || !b.closest('.card')?.querySelector('.form')) await refresh(true);
@@ -120,11 +120,14 @@ function detail(i) {
   const worth = h('span'), addUp = () => worth.textContent = `${rubric.reduce((a, c) => a + (c.max || 0), 0)} marks`;
   if (rubric) addUp();
   const go = act(ack ? 'I have dealt with this' : email ? copies ? 'Copy reply' : 'Send reply' : marking ? 'Approve marks' : 'Approve and save', email && !copies ? 'Sending' : 'Saving', async () => {
+    const gap = !ack && gapIn(draft.value);
+    if (gap) { draft.focus(); draft.setSelectionRange(gap.index, gap.index + gap[0].length); if (email) throw new Error(`Fill in ${gap[0]} before you send this.`); if (!confirm(`${gap[0]} still needs filling in. Save it anyway?`)) return { stay: true }; }
     if (email && copies) await copy(draft);
     const r = await api('approve', { id: i.id, draft: ack ? undefined : draft.value, marks: m.marks && boxes.map(num), readWhole: e.read, teacherNotes: e.notes, rubric: rubric || undefined });
     next(i); return r;
   }, 'main');
   const note = h('input', { type: 'text', id: `n${i.id}`, placeholder: 'For example: make it shorter', value: e.note ?? '', oninput: x => e.note = x.target.value });
+  const original = h('details', { open: ack || !phone.matches && (email || marking) }, h('summary', {}, email || ack ? 'Their message' : marking ? 'The student\u2019s work' : 'What this is based on'), h('div.text', { tabindex: 0 }, i.source));
   return h('article.item', {},
     h('div.row.tags', {}, i.priority === 'urgent' && h('span.tag.red', {}, 'Urgent'), m.coursework && h('span.tag.gold', {}, 'Coursework'), h('span.tag', {}, m.category || agentName(i.agent))),
     h('h2', {}, i.title), h('p.soft', {}, dates(i.summary)), mover(i),
@@ -133,10 +136,11 @@ function detail(i) {
     m.maybe_away && h('div.todos', {}, h('p', {}, `${m.maybe_away.teacher} says they will be away, but isn\u2019t in your staff list. Are they a teacher here?`), act('Yes, mark as away', 'Saving', () => api('away/add', { id: i.id }))),
     m.absence && S.away.some(a => a.teacher === m.absence.teacher && a.from === m.absence.from) && h('p.block', {}, `${m.absence.teacher} is marked as away. `, h('a', { href: '#cover' }, 'See the cover lessons')),
     todosFor(i).length > 0 && h('div.todos', {}, h('h4', {}, 'What you need to do'), todosFor(i).map(t => todo(t))),
-    h('details', { open: ack || !email || !phone.matches }, h('summary', {}, email || ack ? 'Their message' : marking ? 'The student\u2019s work' : 'What this is based on'), h('div.text', { tabindex: 0 }, i.source)),
+    ack && original,
     !ack && [
       m.marks && [h('h4', {}, 'Marks: ', total), h('p.small.soft', {}, m.criteria), m.marks.map((x, n) => h('div.mark', {}, h('div', {}, boxes[n], ` / ${x.max}`), h('div', {}, h('strong', {}, `${x.code} ${x.name}`), h('p', {}, x.reason), x.evidence && h('p.small.soft', {}, `\u201c${x.evidence}\u201d`))))],
       h('div.block', {}, h('label', { for: `d${i.id}` }, email ? 'Your reply' : marking ? 'Feedback to the student' : 'What it wrote'), email && h('p.small.soft', {}, `To ${m.to}`), draft),
+      (email || marking) && original,
       rubric && h('details', { open: true }, h('summary', {}, h('span', {}, 'Marking rubric, ', worth)), h('p.small.soft', {}, 'The marking agent follows this when the work is handed in.'),
         rubric.map(c => h('div.mark', {}, h('div', {}, h('input', { type: 'number', inputmode: 'numeric', min: 1, max: 100, value: c.max, 'aria-label': `Marks for ${c.name}`, oninput: x => { c.max = Number(x.target.value); addUp(); } }), ' marks'),
           h('div', {}, h('input', { type: 'text', value: c.name, 'aria-label': 'What is being marked', oninput: x => c.name = x.target.value }), h('textarea', { value: c.bands, 'aria-label': `How to award marks for ${c.name}`, oninput: x => c.bands = x.target.value }))))),
@@ -145,6 +149,7 @@ function detail(i) {
       i.status === 'pending' && h('details', { open: e.note != null }, h('summary', {}, 'Ask for a rewrite'), h('label', { for: `n${i.id}` }, 'What should change?'), h('div.row', {}, h('div.grow', {}, note),
         act('Rewrite', 'Rewriting', async () => { const r = await api('revise', { id: i.id, note: note.value, draft: draft.value }); edits.delete(i.id); return r; })))],
     m.coursework && h('label.check', {}, h('input', { type: 'checkbox', checked: !!e.read, onchange: x => e.read = x.target.checked }), 'I have read the whole piece, and these marks are my own judgement.'),
+    !ack && !email && !marking && original,
     h('div.end'),
     h('div.actions', {}, go,
       !ack && act('Reject', 'Rejecting', async () => { const r = await api('reject', { id: i.id, note: e.note }); next(i); return r; }),
@@ -168,9 +173,16 @@ const JOB = {
   exams: ['exam briefing', 'exam briefings', 'Check it'], progress: ['student support plan', 'student support plans', 'Check plan'], reports: ['set of reports', 'sets of reports', 'Check reports'], moderation: ['set of moderation notes', 'sets of moderation notes', 'Check notes'], curriculum: ['unit plan', 'unit plans', 'Check plan'],
   results: ['results review', 'results reviews', 'Check review'], briefing: ['meeting agenda', 'meeting agendas', 'Check agenda'], quality: ['training plan', 'training plans', 'Check plan'], budget: ['budget check', 'budget checks', 'Check budget'], enrichment: ['event plan', 'event plans', 'Check plan'],
 }, ORDERED = Object.keys(JOB);
-let moreOpen = false, todosOpen = false;
+let find = '', peopleOpen = false, moreOpen = false, todosOpen = false;
 /** Lower comes first: someone who may be at risk, then a class without a teacher, then people waiting for an answer, then the rest. */
 const rank = i => i.meta.welfare || i.meta.warnings?.some(w => w.startsWith('Possible welfare concern')) ? 0 : i.agent === 'cover' ? 1 : isMail(i) ? 2 : 3;
+/** What matches the search on the History page, wherever it is kept. */
+function found() {
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return [];
+  const hits = [...S.pending, ...S.done, ...H.items].filter(i => { const t = [i.title, i.summary, i.draft, i.source, i.meta.from_name, i.meta.to].join(' ').toLowerCase(); return words.every(w => t.includes(w)); });
+  return [h('p.soft.block', { role: 'status' }, hits.length ? plural(hits.length, 'match', 'matches') : 'Nothing found.'), h('div.card.lines', {}, hits.slice(0, 50).map(i => { const open = S.pending.includes(i) || S.done.includes(i);
+    return h('div', {}, h('div.row', {}, h('strong.grow', {}, i.title), h('span.tag', {}, S.pending.includes(i) ? 'To approve' : i.status === 'rejected' ? 'Rejected' : 'Approved')), h('p.small.soft', {}, dates(i.summary)), open ? h('a', { href: `#${areaOf(i)}/${i.id}` }, 'Open it') : h('details', {}, h('summary', {}, 'Read it'), i.draft && h('div.text', {}, i.draft), i.source && h('div.text', {}, i.source))); }))].slice(0, hits.length ? 2 : 1);
+}
 const homeOf = i => `${areaOf(i)}/${isMail(i) ? kindOf(i) : i.agent}`;
 const papers = i => i.meta.docs?.length > 0 && h('div.row.links', {}, i.meta.docs.map(d => d.link ? link(d.link, d.title) : h('button.plain', { type: 'button', onclick: () => download(`${d.title}.txt`, d.text) }, `Download ${d.title}`)));
 /** Lets the user put work in a different folder from the one it was sorted into. */
@@ -178,7 +190,7 @@ const whoPicker = (id, email, kind, extra = []) => h('select', { id, 'aria-label
 const mover = i => isMail(i) ? i.meta.to?.includes('@') && h('div.row.mover', {}, h('label', { for: 'who' + i.id }, 'From a'), whoPicker('who' + i.id, i.meta.to.toLowerCase(), kindOf(i))) : h('div.row.mover', {}, h('label', { for: 'move' + i.id }, 'Folder'), h('select', { id: 'move' + i.id, async onchange(e) { try { toast((await api('folder', { id: i.id, folder: e.target.value })).message); } catch (x) { toast(x.message); } e.target.blur(); await refresh(true); } }, FOLDERS.map(f => h('option', { value: f, selected: f === folder(i) }, f))));
 /** A list beside the open item, sorted into folders. On a phone it is one or the other. `mine` says what belongs on this page. */
 function inbox(mine, id, sub, { title, intro, empty, button, tabs, back, extra }) {
-  const todoList = S.pending.filter(mine), doneList = S.done.filter(mine), was = doneList.some(i => i.id === Number(id)), done = was || sub === 'approved', all = done ? doneList : todoList;
+  const todoList = S.pending.filter(mine), doneList = S.done.filter(mine), was = doneList.some(i => i.id === Number(id)), done = was || sub === 'approved', all = done ? doneList : todoList.map((i, n) => [i.priority === 'urgent' ? rank(i) : 9, n, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
   const names = foldersIn(all), q = names.flatMap(f => all.filter(i => folder(i) === f)), open = q.find(i => i.id === Number(id)), shown = open ?? (phone.matches ? null : q[0]), here = back + (done ? '/approved' : '');
   const pick = (t, on, href, n) => h('a' + (on ? '.on' : ''), { href, 'aria-current': on && 'true' }, t, n > 0 && h('b', {}, String(n)));
   return [h('div.listhead', {}, h('div.row', {}, h('h1.grow', {}, title), button), h('p.soft', {}, intro), tabs, extra,
@@ -199,7 +211,9 @@ const FORMS = {
 /** Who is away, and a way to add a lesson by hand. Shown above the cover lessons. */
 function whosAway() {
   const day = d => new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }), f = (n, t, o) => field(n, t, o);
-  return [S.away.length > 0 && h('div.card.block', {}, h('h3', {}, 'Teachers away'), h('div.lines', {}, S.away.map(a => h('div.row', {}, h('div.grow', {}, h('strong', {}, a.teacher), h('p.small.soft', {}, `${day(a.from)}${a.to === a.from ? '' : ` to ${day(a.to)}`}. ${a.lessons ? `${plural(a.lessons, 'lesson')} to cover.` : 'Which lessons will they miss? Add them below.'}`)), act('Not away', 'Removing', () => api('away/remove', { id: a.id })))))),
+  return [S.away.length > 0 && h('div.card.block', {}, h('h3', {}, 'Teachers away'), h('div.lines', {}, S.away.map(a => h('div.row', {}, h('div.grow', {}, h('strong', {}, a.teacher), h('p.small.soft', {}, `${day(a.from)}${a.to === a.from ? '' : ` to ${day(a.to)}`}. ${a.lessons ? `${plural(a.lessons, 'lesson')} to cover.` : 'Which lessons will they miss? Add them below.'}`), a.free.filter(l => l.who).map(l => h('p.small', {}, `${day(l.date)}, period ${l.period}, ${l.class}: `, l.who.length ? `${l.who.join(', ')} ${l.who.length === 1 ? 'has' : 'have'} no lesson then.` : 'everyone in your timetable is teaching.'))), act('Not away', 'Removing', async () => confirm(`Is ${a.teacher} no longer away? This removes their cover lessons that are waiting for approval.`) ? api('away/remove', { id: a.id }) : null))))),
+    S.teachers.length > 0 && h('details.card.block', {}, h('summary', {}, 'Mark a teacher as away'), h('div.form', {}, f('awayname', 'Teacher', { options: S.teachers, wide: true }), f('awayfrom', 'First day', { type: 'date' }), f('awayto', 'Last day (if more than one)', { type: 'date' })),
+      act('Mark as away', 'Saving', async () => { const r = await api('away/new', { teacher: val('awayname'), from: val('awayfrom'), to: val('awayto') }); for (const x of ['from', 'to']) $('#f-away' + x).value = ''; return r; }, 'main')),
     h('details.card.block', { open: S.away.some(a => !a.lessons) }, h('summary', {}, 'Add a lesson to cover'), h('div.form', {}, f('date', 'Date', { type: 'date' }), f('period', 'Period'), f('class', 'Class'), f('text', 'Book or text'), f('topic', 'Topic', { wide: true })),
       act('Write the lesson', 'Writing', async () => { const r = await api('add', { kind: 'lesson', ...Object.fromEntries(['date', 'period', 'class', 'text', 'topic'].map(x => [x, val(x)])) }); for (const x of document.querySelectorAll('.form input')) x.value = ''; return r; }, 'main'))];
 }
@@ -209,7 +223,7 @@ const agentCard = a => { const n = queue(i => i.agent === a.id).length; return h
 /** The box for reading and changing instructions. */
 function editor(id) {
   const box = h('textarea', { id: 'ins', value: ins.draft ?? ins.text ?? '', oninput: e => ins.draft = e.target.value });
-  return [h('label', { for: 'ins' }, 'What this agent is told to do'), box,
+  return [h('label', { for: 'ins' }, 'What this agent is told to do'), h('p.small.soft', {}, 'Change anything you like. Words in quotation marks or with_underscores are labels the app needs, so leave those as they are.'), box,
           h('div.row.block', {}, act('Save instructions', 'Saving', async () => { const r = await api('instructions/save', { agent: id, text: box.value }); await loadIns(id); return r; }, 'main'), ins.custom && act('Restore original', 'Restoring', async () => { const r = await api('instructions/save', { agent: id }); await loadIns(id); return r; }))];
 }
 
@@ -233,12 +247,12 @@ const VIEWS = {
     const add = h('input', { id: 'new-todo', type: 'text', placeholder: 'Add your own', 'aria-label': 'Add your own to-do', onkeydown: e => { if (e.key === 'Enter' && e.target.value.trim()) save.click(); } });
     const save = act('Add', 'Adding', async () => { const r = await api('todo', { text: add.value }); return r; });
     const first = queue(i => i.priority === 'urgent').map((i, n) => [rank(i), n, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]), ids = new Set(first.map(i => i.id));
-    const rest = Map.groupBy(queue(i => !ids.has(i.id)), i => isMail(i) ? `inbox/${kindOf(i)}` : i.agent), others = S.todos.filter(x => !ids.has(x.item));
+    const rest = Map.groupBy(queue(i => !ids.has(i.id)), i => isMail(i) ? `inbox/${kindOf(i)}` : i.agent), alone = S.todos.filter(x => x.first && !ids.has(x.item)), others = S.todos.filter(x => !ids.has(x.item) && !x.first);
     const row = i => h('article.do', {}, icon(areaOf(i)), h('div.grow', {}, h('h3', {}, i.title), h('p.soft', {}, dates(i.summary)), todosFor(i).map(x => todo(x))), h('a.btn.main', { href: `#${areaOf(i)}/${i.id}` }, i.action === 'acknowledge' ? 'Read it now' : JOB[i.agent]?.[2] ?? 'Check it'));
-    const need = setup(), nothing = !first.length && !rest.size;
-    return [h('h1', {}, 'What needs you'), h('p.soft', {}, nothing ? 'You\u2019re up to date.' : [first.length && `${plural(first.length, 'thing')} to do first`, rest.size && `${plural(S.pending.length - first.length, 'draft')} to check`].filter(Boolean).join(', then ') + '.'),
+    const need = setup(), nothing = !first.length && !rest.size && !alone.length;
+    return [h('h1', {}, 'What needs you'), h('p.soft', {}, nothing ? 'You\u2019re up to date.' : [first.length + alone.length && `${plural(first.length + alone.length, 'thing')} to do first`, rest.size && `${plural(S.pending.length - first.length, 'draft')} to check`].filter(Boolean).join(', then ') + '.'),
       need && (S.mode === 'sample' || !S.ai || !S.students) && need,
-      first.length > 0 && h('section', {}, h('h2', {}, 'Do first'), h('div.dos', {}, first.slice(0, 3).map(row)), first.length > 3 && h('details.more', { open: moreOpen, ontoggle: e => { moreOpen = e.target.open; } }, h('summary', {}, `${first.length - 3} more to do first`), h('div.dos', {}, first.slice(3).map(row)))),
+      first.length + alone.length > 0 && h('section', {}, h('h2', {}, 'Do first'), alone.length > 0 && h('div.card.todos.alone', {}, alone.map(x => todo(x, true))), h('div.dos', {}, first.slice(0, 3).map(row)), first.length > 3 && h('details.more', { open: moreOpen, ontoggle: e => { moreOpen = e.target.open; } }, h('summary', {}, `${first.length - 3} more to do first`), h('div.dos', {}, first.slice(3).map(row)))),
       h('section', {}, h('h2', {}, 'Your to-do list'), h('div.card.todos', {}, others.length ? others.slice(0, 5).map(x => todo(x, true)) : h('p.soft', {}, 'Nothing else to do.'), others.length > 5 && h('details.more', { open: todosOpen, ontoggle: e => { todosOpen = e.target.open; } }, h('summary', {}, `${others.length - 5} more`), others.slice(5).map(x => todo(x, true))), h('div.row.add', {}, h('div.grow', {}, add), save))),
       rest.size > 0 && h('section', {}, h('h2', {}, 'Then check these'), h('div.dos', {}, [...rest].sort((a, b) => ORDERED.indexOf(a[0]) - ORDERED.indexOf(b[0])).map(([k, q]) => { const [one, many, button] = JOB[k] ?? ['draft', 'drafts', 'Check it'];
         return h('article.do.small', {}, icon(areaOf(q[0])), h('div.grow', {}, h('h3', {}, plural(q.length, one, many)), h('p.soft', {}, q.length === 1 ? q[0].title : q.slice(0, 2).map(i => i.title).join('; ') + (q.length > 2 ? `; and ${q.length - 2} more` : ''))), h('a.btn', { href: `#${areaOf(q[0])}/${q[0].id}` }, button)); }))),
@@ -269,12 +283,12 @@ const VIEWS = {
   history(tab, name) {
     const mail = tab !== 'work', all = H.items.filter(i => isMail(i) === mail), names = foldersIn(all), on = names.find(f => f === decodeURIComponent(name ?? '')) ?? names[0], base = '#history/' + (mail ? 'emails' : 'work');
     const pick = (t, yes, href, n) => h('a' + (yes ? '.on' : ''), { href, 'aria-current': yes && 'true' }, t, n > 0 && h('b', {}, String(n)));
-    return [h('div.row', {}, h('h1.grow', {}, 'History'), h('button', { type: 'button', async onclick() { download('markbook.csv', await api('marks'), 'text/csv'); } }, 'Download marks')), h('p.soft', {}, 'Finished emails and work, sorted into folders.'),
+    return [h('div.row', {}, h('h1.grow', {}, 'History'), h('button', { type: 'button', async onclick() { download('markbook.csv', await api('marks'), 'text/csv'); } }, 'Download marks')), h('p.soft', {}, 'Finished emails and work, sorted into folders.'), h('input', { id: 'find', type: 'search', placeholder: 'Search every email and piece of work', 'aria-label': 'Search every email and piece of work', value: find, oninput: e => { find = e.target.value; const a = found(); $('#found').replaceChildren(...a); $('#folders').hidden = a.length > 0; } }), h('div', { id: 'found' }, found()), h('div', { id: 'folders', hidden: found().length > 0 },
     h('div.tabs', { role: 'group', 'aria-label': 'Emails or work' }, pick('Emails', mail, '#history/emails', H.items.filter(isMail).length), pick('Work', !mail, '#history/work', H.items.filter(i => !isMail(i)).length)),
     names.length > 0 && h('div.seg', { role: 'group', 'aria-label': 'Folder' }, names.map(f => pick(f, f === on, `${base}/${encodeURIComponent(f)}`, all.filter(i => folder(i) === f).length))),
     h('div.card.lines.block', {}, all.length ? all.filter(i => folder(i) === on).map(i => h('div', {}, h('div.row', {}, h('strong.grow', {}, i.title), h('span.tag' + (i.status === 'done' ? '' : '.gold'), {}, i.status === 'done' ? 'Approved' : 'Rejected')), h('p.small.soft', {}, `${agentName(i.agent)}, ${when(i.decided)}. ${i.result}`),
       (i.draft || i.source) && h('details', {}, h('summary', {}, 'Read it'), i.draft && h('div.text', {}, i.draft), i.source && [h('h4', {}, mail ? 'Their message' : 'What it was based on'), h('div.text', {}, i.source)], mover(i)), papers(i))) : 'Nothing yet. Approved work comes here when you move it, or after 30 days. Rejected work comes straight here.'),
-    h('details', {}, h('summary', {}, 'Full activity log'), h('div.lines', {}, H.log.map(l => h('div.small', {}, h('strong', {}, l.event), ` ${agentName(l.agent)} ${when(l.at)}`, h('p.soft', {}, l.detail)))))];
+    h('details', {}, h('summary', {}, 'Full activity log'), h('div.lines', {}, H.log.map(l => h('div.small', {}, h('strong', {}, l.event), ` ${agentName(l.agent)} ${when(l.at)}`, h('p.soft', {}, l.detail))))))];
   },
   settings() {
     const g = S.google, now = document.documentElement.dataset.theme ?? 'auto';
@@ -284,6 +298,7 @@ const VIEWS = {
         if (v === 'auto') { localStorage.removeItem('your-job-theme'); delete document.documentElement.dataset.theme; } else { localStorage.setItem('your-job-theme', v); document.documentElement.dataset.theme = v; }
       } }), h('span', {}, t))))),
       h('div.card', {}, h('h3', {}, 'Name at the top'), h('div.form', {}, field('title', 'Shown on every page', { value: S.title, max: 40, hint: 'Your Job For You' })), act('Save name', 'Saving', () => api('title', { title: val('title') }))),
+      h('div.card', {}, h('h3', {}, 'Your name'), h('div.form', {}, field('myname', 'Shown at the end of replies', { value: S.myName, max: 60, hint: 'Ms Tan' })), act('Save', 'Saving', () => api('my-name', { name: val('myname') }))),
       h('h2', {}, 'Connections'),
       h('div.card', {}, h('h3', {}, 'ChatGPT'), S.ai ? [h('p', {}, h('strong', {}, 'Using ChatGPT plan'), S.account.email && ` as ${S.account.email}`, '. ', link(USAGE, 'Manage usage')),
           S.account.models.length > 0 && h('div.form', {}, h('div', {}, h('label', { for: 'f-model' }, 'Model'), h('select', { id: 'f-model', async onchange(e) { e.target.blur(); try { toast((await api('ai/model', { id: e.target.value })).message); } catch (x) { toast(x.message); } await refresh(true); } }, S.account.models.map(m => h('option', { value: m.id, selected: m.id === S.account.model?.id }, m.name))), h('p.small.soft', {}, 'The lightest model is chosen for you. Bigger ones use up your plan faster.'))),
@@ -312,7 +327,7 @@ const VIEWS = {
         act('Save', 'Saving', () => api('endings', { staff: val('endstaff'), student: val('endstudent') }), 'main'),
         h('details', {}, h('summary', {}, 'Correct one person'), h('div.form', {}, field('who', 'Their email address'), field('whokind', 'They are', { options: [{ value: 'staff', label: 'Teacher or staff' }, { value: 'student', label: 'Student' }, { value: 'parent', label: 'Parent' }, { value: 'other', label: 'Someone else' }] })),
           act('Save', 'Saving', async () => { const r = await api('person', { email: val('who').trim(), kind: val('whokind') }); $('#f-who').value = ''; return r; })),
-        P.length > 0 && h('details', {}, h('summary', {}, `People who have emailed (${P.length})`), h('div.lines', {}, P.map((p, n) => h('div.row.person', {}, h('div.grow', {}, h('strong', {}, p.name || p.email), h('p.small.soft', {}, `${p.name ? `${p.email}. ` : ''}${p.how}`)), whoPicker('p' + n, p.email, p.kind, p.marked ? [['auto', 'Work it out for me']] : [])))))),
+        P.length > 0 && h('details', { open: peopleOpen, ontoggle: e => { peopleOpen = e.target.open; } }, h('summary', {}, `People who have emailed (${P.length})`), h('div.lines', {}, P.map((p, n) => h('div.row.person', {}, h('div.grow', {}, h('strong', {}, p.name || p.email), h('p.small.soft', {}, `${p.name ? `${p.email}. ` : ''}${p.how}`)), whoPicker('p' + n, p.email, p.kind, p.marked ? [['auto', 'Work it out for me']] : [])))))),
       S.startup.can && [h('h2', {}, 'Running in the background'),
         h('div.card', {}, h('h3', {}, S.startup.on ? 'It starts with this computer' : 'It only runs when you open it'),
           h('p', {}, S.startup.on ? 'You can close the window. New emails are still collected and drafted, and your phone still works, while this computer is on and awake.' : 'Turn this on to have it start by itself and keep working with the window closed.'),
@@ -324,13 +339,13 @@ const VIEWS = {
           h('p.small.soft', {}, (S.startup.on ? 'This computer must be on and awake. ' : 'This computer must be on, with the app opened once since it started. ') + 'If the phone can\u2019t connect later, scan the code again.'), act('Turn off phone access', 'Turning off', () => api('phone', { on: false }))]
         : [h('p', {}, 'Your phone opens the app through this computer, on the same Wi-Fi.'), h('p.small.soft', {}, 'Only turn this on with Wi-Fi you trust, such as at home. The link between your phone and computer is not encrypted.'), act('Turn on phone access', 'Turning on', () => api('phone', { on: true }))]),
       h('h2', {}, 'Your information'),
-      h('div.card', {}, h('h3', {}, 'Backups'), h('p', {}, 'Everything is kept on your computer. Save a backup to keep a copy or move to another one.'),
+      h('div.card', {}, h('h3', {}, 'Backups'), h('p', {}, 'Everything is kept on your computer. ' + (S.mode === 'real' ? 'Save a backup to keep a copy or move to another one.' : 'You can save a backup once you\u2019ve signed in.')),
         h('div.row', {}, S.mode === 'real' && act('Save a backup', 'Saving', async () => { download(`${S.title} backup ${new Date().toISOString().slice(0, 10)}.json`, await api('backup'), 'application/json'); return { message: 'Saved to your downloads. It has student information in it, so keep it somewhere safe.' }; }),
           choose('Load a backup', { accept: '.json', async use([f]) { if (f && confirm('Replace your school on this computer with this backup?')) await leave(await api('restore', { text: await f.text() })); } }),
           !onPhone && act('Delete everything', 'Deleting', async () => confirm('Delete everything the app has saved, including files, history and sign-ins? This can\u2019t be undone.') ? api('wipe') : null))),
       h('h2', {}, 'Agents'),
       h('div.card.row', {}, h('div.grow', {}, h('h3', {}, 'Your agents'), h('p.soft', {}, 'See what each one does, run it, or change its instructions.')), h('a.btn', { href: '#agents' }, 'Open')),
-      h('div.card', {}, h('h3', {}, S.paused ? 'All agents are paused' : 'Agents are working'), h('p.soft', {}, S.paused ? 'Nothing runs by itself.' : 'They run to their schedules while the app is running.'), act(S.paused ? 'Start them again' : 'Pause all agents', 'Saving', () => api('pause', { paused: !S.paused }))),
+      h('div.card', {}, h('h3', {}, S.paused ? 'All agents are paused' : 'Agents are working'), h('p.soft', {}, S.paused ? 'Nothing runs by itself.' : 'They run to their schedules, even with the window closed. Keep this computer on and awake. Nothing is sent until you approve it.'), act(S.paused ? 'Start them again' : 'Pause all agents', 'Saving', () => api('pause', { paused: !S.paused }))),
       h('div.card', {}, h('h3', {}, 'What stays with you'), h('details', {}, h('summary', {}, 'Jobs the agents never do'), h('div.lines', {}, S.humanOnly.map(([a, b]) => h('div', {}, h('strong', {}, a), h('p.soft', {}, b))))))];
   },
 };

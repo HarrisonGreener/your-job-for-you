@@ -117,7 +117,7 @@ The app starts by itself when you sign in to your computer. You can close its wi
 1. Open the app, or tap it on your phone. **Home** lists what needs you, most important first, with your to-do list just below. Each kind of work also has its own tab. On a phone, tap the three lines at the top to see the tabs.
 2. Under **To approve**, read what's been written and change anything you like.
 3. Choose **Send reply** or **Approve**. Choose **Reject** to throw it away.
-4. Finished work moves to **Approved** in the same tab. Choose **Move to History** when you're done with it. This also happens by itself after 30 days.
+4. Finished work moves to **Approved** in the same tab. Choose **Move to History** when you're done with it. This also happens by itself after 30 days. History has a search box that finds any email or piece of work.
 
 **It files itself.** Emails go into Parents, Students, Staff and Others. Work goes into subjects, such as English Literature, History and Geography. You can change the folder if it picks the wrong one.
 
@@ -133,7 +133,7 @@ While your computer is on, the app does all of this by itself. It only writes dr
 2. Works out whether each email is from a parent, student, teacher or someone else.
 3. Looks for worrying words and puts those emails at the top at once, even before a reply is written.
 4. Writes a reply and lists what you need to do.
-5. If a teacher writes to say they'll be away, marks them as away, finds their lessons in your timetable and writes the cover work. A student's email never does this.
+5. If a teacher writes to say they'll be away, marks them as away, finds their lessons in your timetable and writes the cover work. A student's email never does this. You can also mark a teacher as away yourself in **Cover**, which shows who has no lesson at that time.
 6. Marks new work against your criteria, or the rubric that was made with the task.
 
 **Every day and week**
