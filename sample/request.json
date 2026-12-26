@@ -1,0 +1,104 @@
+[
+ {
+  "ref": "r1",
+  "type": "Worksheet",
+  "course": "Year 10 GCSE English Literature",
+  "topic": "Power and conflict in Macbeth",
+  "notes": "One lesson, mixed ability.",
+  "sample": {
+   "summary": "A 50-minute worksheet for the Year 10 Macbeth unit, building towards the timed essay.",
+   "document": "Power and conflict in Macbeth\nName:                         Date:\n\nYou will need your copy of the play.\n\n1. Warm up (5 minutes)\nWrite down three characters who have power at the start of the play. Next to each, write where their power comes from.\n\n2. Find it (10 minutes)\nFind one moment where Macbeth gains power and one where he loses it. Copy a short quotation for each.\n\n3. Look closely (15 minutes)\nChoose one of your quotations.\na) Which single word matters most? Why?\nb) What does it make the audience feel about Macbeth?\nc) How might someone else read it differently?\n\n4. Build a paragraph (15 minutes)\nUse your notes to answer: How does Shakespeare show that power changes Macbeth?\n\n5. Check (5 minutes)\nUnderline your point, circle your quotation, and put a star next to your best piece of analysis.\n\nChallenge\nIs conflict in the play caused by power, or by the fear of losing it?",
+   "teacher_notes": "Aim: practise close analysis before the timed essay at the end of the unit.\n\nLikely answers\n1. Duncan (birth and title), Macbeth (success in battle), the witches (knowledge).\n2. Accept any moment that the student can justify.\n3. Reward attention to a single word and its effect.\n4. Look for a clear point, a short quotation and an explained effect.\n\nCommon mistake: retelling the story instead of analysing it.\nSupport: give two page references to choose from in task 2.\nStretch: start with the challenge question and use it to frame task 4.",
+   "checks": [
+    "Confirm that Macbeth is on this year's syllabus list."
+   ],
+   "sources": [
+    {
+     "claim": "The unit ends in a timed essay",
+     "source": "Curriculum plan",
+     "quote": "Assessment is one timed essay."
+    }
+   ],
+   "rubric": [
+    {
+     "code": "R1",
+     "name": "Finding evidence",
+     "max": 4,
+     "bands": "4: two well-chosen quotations, one showing power gained and one showing power lost. 3: two relevant quotations. 2: one relevant quotation. 1: a moment is described but not quoted."
+    },
+    {
+     "code": "R2",
+     "name": "Analysing language",
+     "max": 6,
+     "bands": "5-6: explores the effect of a single word and offers a second reading. 3-4: explains the effect of a chosen word. 1-2: picks out a word with a simple comment."
+    },
+    {
+     "code": "R3",
+     "name": "Building a paragraph",
+     "max": 5,
+     "bands": "5: a clear point, evidence and explained effect, all answering the question. 3-4: point and evidence with some explanation. 1-2: a relevant comment on Macbeth and power."
+    }
+   ]
+  }
+ },
+ {
+  "ref": "r2",
+  "type": "Quiz",
+  "course": "Year 13 A-level English Literature",
+  "topic": "Frankenstein: story and structure",
+  "notes": "Ten minutes, to start a lesson.",
+  "sample": {
+   "summary": "A ten-minute starter quiz that checks knowledge of the story and how it is told.",
+   "document": "Frankenstein: story and structure\nName:                         Date:\n\nTen minutes. Do not use your book.\n\n1. Who is writing the letters that open the novel, and to whom? (2 marks)\n2. Put these narrators in order, from the outside of the story to the inside: Victor, the Creature, Walton. (2 marks)\n3. Where is Walton when he meets Victor? (1 mark)\n4. What does the Creature ask Victor to make for him? (1 mark)\n5. In one sentence, explain what the reader gains or loses by hearing the Creature’s story through Victor. (2 marks)\n6. Name one way in which Walton and Victor are alike. (2 marks)",
+   "teacher_notes": "Answers\n1. Robert Walton, to his sister Margaret Saville.\n2. Walton, Victor, the Creature.\n3. On a ship in the Arctic.\n4. A companion like himself.\n5. Accept any sensible point about trust, distance or sympathy.\n6. Accept ambition, a wish for discovery, or loneliness, with a reason.\n\nIf most students miss question 2, draw the three layers of the story on the board before moving on.",
+   "checks": [
+    "Check the answers against the edition your class uses."
+   ],
+   "sources": [],
+   "rubric": [
+    {
+     "code": "R1",
+     "name": "Knowledge of the story",
+     "max": 6,
+     "bands": "Questions 1 to 4. Give the marks shown for each correct answer."
+    },
+    {
+     "code": "R2",
+     "name": "Explaining structure",
+     "max": 4,
+     "bands": "Questions 5 and 6. 2 marks each: 1 for a relevant point, 1 for explaining it."
+    }
+   ]
+  }
+ },
+ {
+  "ref": "r3",
+  "type": "Worksheet",
+  "course": "Year 8 Key Stage 3 (lower secondary) Science",
+  "year": 8,
+  "expert": "Year 8 Science",
+  "topic": "Speed, distance and time",
+  "notes": "One lesson. Some students find graphs hard.",
+  "sample": {
+   "summary": "A one-lesson worksheet on working out speed, taken from the Forces and motion unit in the Year 8 science plan.",
+   "document": "Speed, distance and time\nName:                         Date:\n\nWhat this is for: working out how fast something moves.\nTime: 40 minutes. Total: 12 marks\n\nWorked example\nA trolley travels 12 metres in 4 seconds.\nSpeed = distance divided by time = 12 ÷ 4 = 3 metres per second\n\nPart 1 (15 minutes)\n1. A toy car travels 10 metres in 5 seconds. Work out its speed. Show your working. (2 marks)\n2. A runner covers 100 metres in 20 seconds. Work out the speed. Show your working. (2 marks)\n3. A bike moves at 6 metres per second for 5 seconds. How far does it go? (2 marks)\n\nPart 2 (25 minutes)\n4. A trolley is timed three times over 6 metres: 3 seconds, 2 seconds and 6 seconds. Work out each speed and put them in a table. (3 marks)\n5. Which run was the slowest? Suggest one reason why. Use the word friction. (3 marks)",
+   "teacher_notes": "Aim: use speed = distance divided by time.\n\nAnswers\n1. 10 ÷ 5 = 2 metres per second\n2. 100 ÷ 20 = 5 metres per second\n3. 6 x 5 = 30 metres\n4. 2, 3 and 1 metres per second\n5. The third run, at 1 metre per second. Accept a rougher surface or a smaller push, linked to friction.\n\nCommon mistake: dividing time by distance. Ask whether the answer sounds sensible.\nSupport: give the formula again beside each question.\nStretch: draw a distance and time graph for the first run in question 4.",
+   "checks": [],
+   "sources": [],
+   "rubric": [
+    {
+     "code": "R1",
+     "name": "Calculating speed and distance",
+     "max": 6,
+     "bands": "5-6: right method and answers with units. 3-4: right method with one or two slips. 1-2: picks out the right numbers."
+    },
+    {
+     "code": "R2",
+     "name": "Recording and explaining",
+     "max": 6,
+     "bands": "5-6: clear table and a reason that uses friction correctly. 3-4: table mostly right and a simple reason. 1-2: some results written down."
+    }
+   ]
+  }
+ }
+]

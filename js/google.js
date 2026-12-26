@@ -1,0 +1,124 @@
+import { config } from './config.js';
+import { addInput, flush, hasInput, log } from './db.js';
+import { local } from './local.js';
+import { school } from './school.js';
+
+export const toBase64 = text => { let s = ''; for (const b of new TextEncoder().encode(text)) s += String.fromCharCode(b); return btoa(s); };
+const toUrl = b64 => b64.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+const fromBase64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)));
+
+export const googleLinked = () => config.mode === 'real' && !!config.google?.linked;
+/** Requests go through the app on the computer, which holds the sign-in. */
+async function call(url, { method, headers, body } = {}) {
+  try { const r = await local('google/call', { body: { url, method, headers, body } }); return r.json ? JSON.parse(r.text) : r.text; }
+  catch (e) { if (e.google) config.google = { ...config.google, linked: false }; throw e; }
+}
+async function pages(url, key) {
+  const all = []; let next = '';
+  do {
+    const j = await call(`${url}${url.includes('?') ? '&' : '?'}pageSize=100${next && `&pageToken=${encodeURIComponent(next)}`}`);
+    all.push(...(j[key] ?? [])); next = j.nextPageToken ?? '';
+  } while (next);
+  return all;
+}
+
+export const htmlText = t => t.replace(/<(style|script)[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+export function plainBody(p) {
+  if (p.mimeType === 'text/plain' && p.body?.data) return fromBase64(p.body.data);
+  for (const x of p.parts ?? []) { const t = plainBody(x); if (t) return t; }
+  if (p.mimeType === 'text/html' && p.body?.data)
+    return htmlText(fromBase64(p.body.data));
+  return '';
+}
+
+/** Newsletters and automatic messages, which nobody expects a reply to. */
+export const AUTOMATIC = /^(list-unsubscribe|list-id|auto-submitted|precedence)$/i, NO_REPLY = /(?:no|do-?not)[-_.]?reply|mailer-daemon|postmaster|notifications?@/i;
+export const knownPeople = s => new Set([...s.students.flatMap(x => [x.parent_email, x.student_email]), ...s.staff.map(x => x.email)].filter(Boolean).map(x => x.toLowerCase()));
+async function syncMail(s) {
+  const people = knownPeople(s);
+  const q = encodeURIComponent('is:unread in:inbox newer_than:7d');
+  const wanted = ['From', 'List-Unsubscribe', 'List-Id', 'Auto-Submitted', 'Precedence'].map(x => `&metadataHeaders=${x}`).join('');
+  let added = 0, skipped = 0;
+  for (const { id } of (await call(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&q=${q}`)).messages ?? []) {
+    if (hasInput(`gmail:${id}`)) continue;
+    const head = (await call(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata${wanted}`)).payload.headers;
+    const from = head.find(h => /^from$/i.test(h.name))?.value ?? '', email = (from.match(/<([^<>]+)>\s*$/)?.[1] ?? from).trim(), known = people.has(email.toLowerCase());
+    if (!known && (NO_REPLY.test(email) || head.some(h => AUTOMATIC.test(h.name) && !/^no$/i.test(h.value)))) { skipped++; continue; }
+    const m = await call(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`);
+    const h = n => m.payload.headers.find(x => x.name.toLowerCase() === n)?.value ?? '';
+    added += addInput('email', `gmail:${id}`, {
+      from_name: from.replace(/<[^>]*>\s*$/, '').replace(/"/g, '').trim() || email, from_email: email,
+      subject: h('subject'), body: plainBody(m.payload).trim(), threadId: m.threadId, messageId: h('message-id'), received: Number(m.internalDate),
+    });
+  }
+  return `${added} new${skipped ? `, ${skipped} newsletters or automatic messages left alone` : ''}`;
+}
+const G = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
+const headOf = (m, n) => m.payload.headers?.find(x => x.name.toLowerCase() === n)?.value ?? '';
+const senderOf = from => { const email = (from.match(/<([^<>]+)>\s*$/)?.[1] ?? from).trim(); return { email, name: from.replace(/<[^>]*>\s*$/, '').replace(/"/g, '').trim() || email }; };
+/** One page of old emails for the Older tab: only the headings and first lines, a few at a time. */
+export async function olderGmail(s, { days, at, skip }) {
+  const people = knownPeople(s), q = encodeURIComponent(`in:inbox newer_than:${days}d`), list = await call(`${G}?maxResults=100&q=${q}${at ? `&pageToken=${encodeURIComponent(at)}` : ''}`);
+  const ids = (list.messages ?? []).map(m => m.id).filter(id => !skip(`gmail:${id}`)), items = [], want = ['From', 'Subject', 'List-Unsubscribe', 'List-Id', 'Auto-Submitted', 'Precedence'].map(x => `&metadataHeaders=${x}`).join('');
+  while (ids.length) items.push(...(await Promise.all(ids.splice(0, 8).map(async id => {
+    const m = await call(`${G}/${id}?format=metadata${want}`), { email, name } = senderOf(headOf(m, 'from'));
+    if (!email || !people.has(email.toLowerCase()) && (NO_REPLY.test(email) || m.payload.headers.some(h => AUTOMATIC.test(h.name) && !/^no$/i.test(h.value)))) return null;
+    return { key: `gmail:${id}`, name, email, subject: headOf(m, 'subject'), snippet: htmlText((m.snippet ?? '').replace(/&#39;/g, "'").replace(/&quot;/g, '"')), at: Number(m.internalDate), threadId: m.threadId, unread: !!m.labelIds?.includes('UNREAD') };
+  }))).filter(Boolean));
+  return { items, next: list.nextPageToken ?? null };
+}
+export async function readGmail(id) { const m = await call(`${G}/${encodeURIComponent(id)}?format=full`); return { body: plainBody(m.payload).trim(), threadId: m.threadId, messageId: headOf(m, 'message-id') }; }
+async function syncWork() {
+  const C = 'https://classroom.googleapis.com/v1/courses';
+  let added = 0, skipped = 0;
+  for (const c of await pages(`${C}?teacherId=me&courseStates=ACTIVE`, 'courses')) {
+    const names = new Map((await pages(`${C}/${c.id}/students`, 'students')).map(x => [x.userId, x.profile.name.fullName]));
+    for (const w of await pages(`${C}/${c.id}/courseWork`, 'courseWork'))
+      for (const sub of await pages(`${C}/${c.id}/courseWork/${w.id}/studentSubmissions?states=TURNED_IN`, 'studentSubmissions')) {
+        let text = sub.shortAnswerSubmission?.answer ?? '';
+        for (const f of (sub.assignmentSubmission?.attachments ?? []).map(a => a.driveFile).filter(Boolean)) {
+          const D = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}`;
+          const { mimeType } = await call(`${D}?fields=mimeType&supportsAllDrives=true`);
+          if (mimeType === 'application/vnd.google-apps.document') text += '\n' + await call(`${D}/export?mimeType=text/plain`);
+          else skipped++;
+        }
+        if (text.trim()) added += addInput('work', `classroom:${sub.id}:${sub.updateTime}`, {
+          student: names.get(sub.userId) ?? 'Unknown student', class: c.name, course: `${c.name} ${c.section ?? ''}`.trim(),
+          piece: w.title, coursework: /coursework|\bNEA\b|portfolio/i.test(w.title), text: text.trim(),
+        });
+      }
+  }
+  return `${added} new pieces of work, ${skipped} attachments skipped (only Google Docs can be read)`;
+}
+export async function sync() {
+  const parts = [];
+  for (const [n, f] of [['Email', () => syncMail(school())], ['Classroom', syncWork]])
+    try { parts.push(`${n}: ${await f()}`); } catch (e) { parts.push(`${n} failed: ${e.message}`); }
+  log('Checked Google', parts.join('. ')); await flush();
+  return parts.join('. ');
+}
+
+const clean = v => String(v ?? '').replace(/[\r\n]+/g, ' ').trim();
+export function buildMime({ to, subject, messageId }, body) {
+  return [`To: ${clean(to)}`, `Subject: =?UTF-8?B?${toBase64(clean(subject))}?=`,
+    ...(messageId ? [`In-Reply-To: ${clean(messageId)}`, `References: ${clean(messageId)}`] : []),
+    'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
+    toBase64(body).replace(/.{76}/g, '$&\r\n')].join('\r\n');
+}
+/** Phone and computer keep separate lists, so check that this email was not answered somewhere else. */
+export async function alreadyAnswered({ threadId, received }) {
+  if (!threadId || !received) return false;
+  const t = await call(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(threadId)}?format=minimal`);
+  return (t.messages ?? []).some(m => m.labelIds?.includes('SENT') && Number(m.internalDate) > received);
+}
+export const sendMail = (meta, body) => call('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+  method: 'POST', headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ threadId: meta.threadId, raw: toUrl(toBase64(buildMime(meta, body))) }),
+});
+export function createDoc(title, body) {
+  const b = `hod${Date.now()}${Math.random().toString(36).slice(2)}`;
+  return call('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {
+    method: 'POST', headers: { 'content-type': `multipart/related; boundary=${b}` },
+    body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: title, mimeType: 'application/vnd.google-apps.document' })}\r\n--${b}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${body}\r\n--${b}--`,
+  });
+}

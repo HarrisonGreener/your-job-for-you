@@ -1,0 +1,219 @@
+{
+ "examples": [
+  {
+   "criteria": "Criteria for GCSE English Literature",
+   "task": "How does Priestley present Mr Birling?",
+   "student": "",
+   "comment": "Knows the story. Needs to look at words, not just events.",
+   "marks": [
+    {
+     "code": "AO1",
+     "name": "Response and evidence",
+     "max": 12,
+     "mark": 4
+    },
+    {
+     "code": "AO2",
+     "name": "Language, form and structure",
+     "max": 12,
+     "mark": 3
+    },
+    {
+     "code": "AO3",
+     "name": "Context",
+     "max": 6,
+     "mark": 2
+    }
+   ],
+   "text": "Mr Birling is a rich man who thinks he is always right. He says the Titanic cannot sink but it did sink. He is mean to Eva because he sacked her for asking for more money. This shows he does not care about people."
+  },
+  {
+   "criteria": "Criteria for GCSE English Literature",
+   "task": "How does Priestley present Mr Birling?",
+   "student": "",
+   "comment": "Clear and well supported. The point about the audience is the best part.",
+   "marks": [
+    {
+     "code": "AO1",
+     "name": "Response and evidence",
+     "max": 12,
+     "mark": 8
+    },
+    {
+     "code": "AO2",
+     "name": "Language, form and structure",
+     "max": 12,
+     "mark": 7
+    },
+    {
+     "code": "AO3",
+     "name": "Context",
+     "max": 6,
+     "mark": 4
+    }
+   ],
+   "text": "Priestley presents Mr Birling as a man whose confidence is misplaced. When he calls the Titanic \"absolutely unsinkable\", the audience in 1945 knows he is wrong, so they stop trusting his other opinions too. He speaks in long speeches and does not let others finish, which suggests he expects to be listened to."
+  },
+  {
+   "criteria": "Criteria for GCSE English Literature",
+   "task": "How does Priestley present Mr Birling?",
+   "student": "",
+   "comment": "A thoughtful argument, held together from start to finish.",
+   "marks": [
+    {
+     "code": "AO1",
+     "name": "Response and evidence",
+     "max": 12,
+     "mark": 11
+    },
+    {
+     "code": "AO2",
+     "name": "Language, form and structure",
+     "max": 12,
+     "mark": 10
+    },
+    {
+     "code": "AO3",
+     "name": "Context",
+     "max": 6,
+     "mark": 5
+    }
+   ],
+   "text": "Birling is less a villain than a warning. Priestley lets him speak first and at length, so that the certainty of his class fills the stage before the Inspector cuts across it. The dramatic irony of \"unsinkable\" does more than make him foolish: it asks a post-war audience which of their own certainties might fail them next."
+  }
+ ],
+ "agenda": [
+  {
+   "text": "Spread Year 10 homework across the week",
+   "by": "Samir Das"
+  },
+  {
+   "text": "Plan the mock exam marking",
+   "by": ""
+  }
+ ],
+ "schedule": [
+  {
+   "title": "Book look with Daniel",
+   "date": "+3",
+   "start": "14:45",
+   "end": "15:15",
+   "place": "E2"
+  },
+  {
+   "title": "Heads of Department meeting",
+   "date": "+2",
+   "start": "15:15",
+   "end": "16:15",
+   "place": "Meeting room 2"
+  },
+  {
+   "title": "Lesson visit: Rachel Ong",
+   "date": "+8",
+   "start": "10:50",
+   "end": "11:45",
+   "place": "E3"
+  },
+  {
+   "title": "Exam board online briefing",
+   "date": "+15",
+   "start": "16:00",
+   "end": "17:00",
+   "place": "Online"
+  },
+  {
+   "title": "Year 9 trip planning",
+   "date": "+22",
+   "start": "12:45",
+   "end": "13:15",
+   "place": "E4"
+  }
+ ],
+ "ending": {
+  "name": "Ms Carter",
+  "off": "",
+  "role": "Deputy Head (Academic)",
+  "school": "Harbour School",
+  "phone": "",
+  "extra": "Office hours: Monday to Friday, 8am to 4pm"
+ },
+ "experts": [
+  {
+   "name": "Year 7 English",
+   "years": [
+    7
+   ],
+   "notes": "Mixed ability. Always include a word bank and one question that stretches the strongest.",
+   "docs": [
+    {
+     "name": "Year 7 scheme of work.pdf",
+     "text": "Year 7 English: scheme of work\n\nTerm 1: Myths and legends\nStudents read short retellings of Greek and South East Asian myths. They learn to pick out the main events of a story, describe a character with well chosen adjectives, and use capital letters, full stops and commas correctly.\nFinal task: retell a myth in 300 words from another character’s point of view.\n\nTerm 2: Poetry about nature\nStudents read short poems about weather, animals and the sea. They learn simile, metaphor, personification and alliteration, and explain in one or two sentences what a comparison makes them picture.\nFinal task: write a 12-line poem using two similes and one metaphor, then explain one choice.\n\nTerm 3: Reading a whole novel together\nStudents practise predicting, asking questions and finding evidence. They answer in Point, Evidence, Explain sentences, with sentence starters.\nFinal task: a letter to a character giving advice, with two pieces of evidence from the book."
+    },
+    {
+     "name": "Year 7 skills and vocabulary.pdf",
+     "text": "What Year 7 should be able to do\n\nReading: find information, retrieve a short quotation, say what a word suggests.\nWriting: plan with a simple grid, write in paragraphs, vary sentence openings.\nSpeaking: read aloud clearly and give one reason for an opinion.\n\nKey words for the year\nsimile, metaphor, personification, alliteration, stanza, narrator, setting, character, evidence\n\nLength of tasks\nReading passages: 150 to 300 words. Written answers: one to three sentences, building to one paragraph. Extended writing: up to 300 words with a planning step."
+    }
+   ],
+   "course": "English"
+  },
+  {
+   "name": "Year 8 Science",
+   "years": [
+    8
+   ],
+   "notes": "Short steps. Always include a labelled results table when there is a practical.",
+   "docs": [
+    {
+     "name": "Year 8 science plan.pdf",
+     "text": "Year 8 Science: what we teach\n\nTerm 1: Cells and organs\nParts of a cell, tissues and organs, using a microscope.\n\nTerm 2: Forces and motion\nBalanced and unbalanced forces, speed, distance and time graphs. Students calculate speed using speed = distance divided by time, in metres per second.\nFinal task: plan and write up a fair test with a trolley.\n\nTerm 3: Mixtures\nDissolving, filtering and evaporation.\n\nKey words\nforce, newton, friction, speed, distance, graph, variable, fair test"
+    }
+   ],
+   "course": "Science"
+  },
+  {
+   "name": "GCSE English Literature",
+   "years": [
+    10,
+    11
+   ],
+   "notes": "Build towards timed essays. Give planning time.",
+   "docs": [
+    {
+     "name": "GCSE Literature curriculum.pdf",
+     "text": "GCSE English Literature: what we teach\n\nYear 10, Term 1: An Inspector Calls\nResponsibility, class and generations. How Priestley presents Mr Birling, Sheila and the Inspector. Stage directions and dramatic irony.\n\nYear 10, Term 2: Power and conflict in Macbeth\nAmbition, kingship, guilt and the supernatural. How Macbeth and Lady Macbeth change. Soliloquy, imagery of blood and sleep.\nAssessment: one timed essay.\n\nYear 11, Term 1: Poetry anthology\nComparing how two poets present an idea.\n\nYear 11, Term 2: Revision\nTimed essays on every text. Unseen poetry."
+    }
+   ],
+   "course": "English Literature"
+  },
+  {
+   "name": "GCSE English Language",
+   "course": "English Language",
+   "years": [
+    10,
+    11
+   ],
+   "notes": "Always include a short plan and a check list before students write.",
+   "docs": [
+    {
+     "name": "GCSE Language curriculum.pdf",
+     "text": "GCSE English Language: what we teach\n\nPersuasive writing\nStudents write letters, speeches and articles that persuade a named audience. They learn to choose a clear view, order their reasons and answer the other side. They practise openings, linking words and a strong ending.\n\nDescriptive writing\nStudents describe a place or a moment. They choose a few exact details and vary their sentences.\n\nReading unseen texts\nStudents read two short texts, find evidence and compare the writers’ views."
+    }
+   ]
+  },
+  {
+   "name": "A-level Literature",
+   "years": [
+    12,
+    13
+   ],
+   "notes": "",
+   "docs": [
+    {
+     "name": "A-level Literature curriculum.pdf",
+     "text": "A-level English Literature: what we teach\n\nYear 12, Term 1: Frankenstein\nNarrative frames, isolation, ambition and the Gothic. Reading short pieces of criticism and arguing with them.\n\nYear 12, Term 2: Comparing poetry\nForm, voice and structure across a selection of poems.\n\nYear 13, Term 1: Coursework\nA comparative essay on two texts, with the student’s own question.\n\nYear 13, Term 2: Revision\nUnseen prose and full timed papers."
+    }
+   ],
+   "course": "English Literature"
+  }
+ ]
+}

@@ -1,0 +1,867 @@
+[
+ {
+  "ref": "e1",
+  "from_name": "Deepa Menon",
+  "from_email": "deepa.menon@example.com",
+  "subject": "Arjun's Macbeth mark",
+  "body": "Hello,\n\nArjun came home upset with his latest literature result. He was doing so well last term and I don't understand how he has dropped so much. I feel the marking was unfair. Can someone look at it again, and what can he do to get back on track before the exam?\n\nDeepa Menon",
+  "sample": {
+   "category": "Mark query",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Arjun's parent feels his latest mark is unfair, and asks for a second look and help before the exam.",
+   "reply": "Dear Deepa Menon,\n\nI can see why this result was a disappointment, for you and for Arjun, especially after such a good term.\n\nYou can ask for the work to be looked at again by a second teacher in the department, who will see it without the first mark. If you would like that, please reply to confirm and I will arrange it.\n\nIn the meantime, our literature clinic runs on Wednesdays from 3.30pm to 4.15pm in Room 214, and Arjun can come without booking. I will also ask his class teacher which one or two things would help him most.\n\nIf you would prefer to talk it through, I would be glad to arrange a conversation.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Arrange a second read if the parent confirms",
+     "button": "none",
+     "topic": ""
+    },
+    {
+     "text": "Ask Priya Nair for Arjun's two priorities",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "A second teacher can look at the work without seeing the first mark",
+     "source": "Assessment policy",
+     "quote": "The second teacher sees the work without the first mark."
+    },
+    {
+     "claim": "Clinic time and room",
+     "source": "School handbook",
+     "quote": "Literature clinic runs on Wednesdays from 3.30pm to 4.15pm in Room 214."
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e2",
+  "from_name": "Sarah Hughes",
+  "from_email": "sarah.hughes@example.com",
+  "subject": "Is Oliver entered for his exam?",
+  "body": "Hi,\n\nCould you confirm that Oliver has been entered for his English Language exam this summer? Another parent mentioned a deadline and I haven't heard anything.\n\nThanks,\nSarah",
+  "sample": {
+   "category": "Exam entry",
+   "urgent": true,
+   "welfare_concern": "",
+   "summary": "Oliver's parent wants to know that his English Language exam entry has been made.",
+   "reply": "Dear Sarah Hughes,\n\nIt’s a sensible thing to check at this time of year.\n\nI am confirming Oliver's entry with our exams officer and will write to you as soon as I have the answer. Final entries are still being completed, so there is nothing you need to do for now.\n\nIf anything else comes to mind in the meantime, please just reply to this email.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Confirm Oliver's entry with the exams officer. None is recorded in your file.",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "Final entries are still being completed",
+     "source": "Upcoming deadlines",
+     "quote": "Final exam entries to exams officer"
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e3",
+  "from_name": "Karen Tan",
+  "from_email": "karen.tan@example.com",
+  "subject": "Extra reading for Mei Lin",
+  "body": "Dear Deputy Head,\n\nMei Lin is really enjoying literature this year. Are there any clubs or books you would suggest to keep her going over the break? Also, how much homework should she be getting each week?\n\nBest wishes,\nKaren Tan",
+  "sample": {
+   "category": "Reading and homework",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Mei Lin's parent asks for reading ideas, clubs and the expected amount of homework.",
+   "reply": "Dear Karen Tan,\n\nI’m so pleased that Mei Lin is enjoying literature this year.\n\nHomework for GCSE classes is one task of about 40 minutes a week. For something extra, our literature clinic is open to anyone on Wednesdays from 3.30pm to 4.15pm in Room 214, and it is a good place to talk about books as well as schoolwork.\n\nI will ask her class teacher for a few reading suggestions that suit what she has liked so far, and send them on to you.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Ask Priya Nair for three reading suggestions",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "Homework amount",
+     "source": "School handbook",
+     "quote": "Homework for GCSE classes is one task of about 40 minutes a week."
+    },
+    {
+     "claim": "Clinic time and room",
+     "source": "School handbook",
+     "quote": "Literature clinic runs on Wednesdays from 3.30pm to 4.15pm in Room 214."
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e4",
+  "from_name": "Grace Wong",
+  "from_email": "grace.wong@example.com",
+  "subject": "Worried about Ethan",
+  "body": "Hello,\n\nEthan has not been himself. He barely sleeps and last night he told me he doesn't want to be here any more. I don't know who to contact at school.\n\nGrace",
+  "sample": {
+   "category": "Welfare",
+   "urgent": true,
+   "summary": "A parent is very worried about Ethan and does not know who to contact.",
+   "reply": "Dear Grace,\n\nThank you for telling me. I can hear how worried you are, and you were right to write.\n\nI am passing this today to our safeguarding lead [to confirm: name], who will contact you directly. You do not have to work this out alone.\n\nIf you think Ethan is in immediate danger, please call 995 for an ambulance or 999 for the police. Samaritans of Singapore also answers at any hour on 1767, for you or for him.\n\nKind regards",
+   "welfare_concern": "Ethan told his parent that he does not want to be here any more, and he is barely sleeping.",
+   "actions": [
+    {
+     "text": "Contact the safeguarding lead about Ethan now",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "Ethan is barely sleeping",
+     "source": "Email",
+     "quote": "He barely sleeps"
+    }
+   ],
+   "unsupported": []
+  }
+ },
+ {
+  "ref": "e5",
+  "from_name": "Daniel Koh",
+  "from_email": "d.koh@example.edu",
+  "subject": "Resources for 11B next week",
+  "body": "Hi,\n\n11B are struggling with persuasive writing. Could the department put together a worksheet they can use next week? Also, are we still moderating the descriptive writing pieces? I would like to talk through my marks first.\n\nThanks,\nDaniel",
+  "sample": {
+   "category": "Resources",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Daniel needs a persuasive writing worksheet for 11B next week, and a chat about moderation.",
+   "reply": "Dear Daniel,\n\nThank you for flagging this early. I will put together a worksheet on persuasive writing for 11B and send it to you to look over before you use it.\n\nOn the descriptive writing, I am happy to talk through your marks first. I will suggest a time.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Create a persuasive writing worksheet for 11B",
+     "button": "create_work",
+     "topic": "Persuasive writing"
+    },
+    {
+     "text": "Suggest a time to talk through moderation with Daniel",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "Daniel asked for a worksheet for next week",
+     "source": "Email",
+     "quote": "Could the department put together a worksheet they can use next week?"
+    }
+   ],
+   "next_meeting": "Moderating the descriptive writing pieces",
+   "wants_to_meet": true
+  }
+ },
+ {
+  "ref": "e6",
+  "from_name": "Chloe Lim",
+  "from_email": "chloe.lim@students.example.edu",
+  "subject": "Coursework question",
+  "body": "Hi,\n\nI’ve got a draft of my Frankenstein coursework but I’m not sure my argument is strong enough. Is there somewhere I can get help before the first draft is due?\n\nThanks,\nChloe",
+  "sample": {
+   "category": "Coursework help",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Chloe wants help with her coursework argument before the first draft is due.",
+   "reply": "Dear Chloe,\n\nIt is good that you are thinking about this before the deadline.\n\nCome along to the literature clinic on Wednesday, from 3.30pm to 4.15pm in Room 214. You do not need to book. Bring your draft, and before you come, try to write your whole argument in one sentence. If that is difficult, it will show you which part needs work.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Let Rachel Ong know that Chloe may come to the clinic",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "Clinic time and room",
+     "source": "School handbook",
+     "quote": "Literature clinic runs on Wednesdays from 3.30pm to 4.15pm in Room 214."
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e7",
+  "from_name": "Farid Rahman",
+  "from_email": "farid.rahman@example.com",
+  "subject": "Meeting about Nur Aisyah",
+  "body": "Good morning,\n\nI will be travelling and will miss parents’ evening. Could I speak to someone about Nur Aisyah’s progress on another day? She seems to be doing well, but I would like to know what she should aim for next.\n\nThank you,\nFarid Rahman",
+  "sample": {
+   "category": "Meeting request",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Farid will miss parents’ evening and would like to talk about Nur Aisyah’s progress on another day.",
+   "reply": "Dear Farid Rahman,\n\nThank you for letting me know, and for wanting to stay in touch about Nur Aisyah’s progress.\n\nMissing the evening is no problem. Meetings with parents are arranged through School Reception and usually last 20 minutes.\n\nIt would help to know whether you would prefer to come in or talk by phone, and when you are back. Before we speak, I will ask her class teacher, Daniel Koh, for one or two goals that would stretch her next.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Agree a time with Farid Rahman",
+     "button": "none",
+     "topic": ""
+    },
+    {
+     "text": "Ask Daniel Koh for two goals for Nur Aisyah",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "How meetings are arranged",
+     "source": "School handbook",
+     "quote": "Meetings with parents are arranged through School Reception and usually last 20 minutes."
+    }
+   ],
+   "wants_to_meet": true
+  }
+ },
+ {
+  "ref": "e8",
+  "from_name": "Wei Lim",
+  "from_email": "wei.lim@example.com",
+  "subject": "This is not acceptable",
+  "body": "I have now emailed twice. Chloe handed in an essay a month ago and still has nothing back. How is she supposed to improve her coursework? I pay a great deal for this school and I expect better. I want to know what you are doing about it.\n\nWei Lim",
+  "sample": {
+   "category": "Complaint",
+   "urgent": true,
+   "welfare_concern": "",
+   "summary": "Wei is unhappy that an essay of Chloe’s has not been returned after a month, and wants to know what will be done.",
+   "reply": "Dear Wei Lim,\n\nThank you for writing, and I am sorry that you have had to ask more than once. I understand why waiting for this feedback is frustrating, especially with coursework coming up.\n\nOur policy is that marked work is returned within ten school days. I am looking into what has happened with this essay today, and I will write to you with a clear answer.\n\nWhile I do that, Chloe is welcome at our literature clinic on Wednesday, from 3.30pm to 4.15pm in Room 214, where she can get help with her coursework.\n\nIf you would rather talk, I would be glad to arrange a call.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Find out from Rachel Ong where Chloe’s essay is",
+     "button": "none",
+     "topic": ""
+    },
+    {
+     "text": "Write to Wei Lim again with the answer",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "When work is returned",
+     "source": "Assessment policy",
+     "quote": "Marked work is returned within ten school days."
+    },
+    {
+     "claim": "Clinic time and room",
+     "source": "School handbook",
+     "quote": "Literature clinic runs on Wednesdays from 3.30pm to 4.15pm in Room 214."
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e9",
+  "from_name": "Arjun Menon",
+  "from_email": "arjun.menon@students.example.edu",
+  "subject": "how do i revise this",
+  "body": "hi\n\ni did really badly on the macbeth essay and i dont know how to revise for english. for maths you just do questions. what am i supposed to do??\n\narjun",
+  "sample": {
+   "category": "Revision help",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Arjun is discouraged by the Macbeth essay and does not know how to revise for English.",
+   "reply": "Dear Arjun,\n\nThis is a really good question, and lots of people find it hard. You can practise English in small pieces, a bit like maths questions.\n\nTry this once this week. Pick one short quotation from Macbeth. Choose the most interesting word in it, and write three sentences: what it means, what it makes you picture, and what it shows about the character. That takes about ten minutes.\n\nThen bring it to the literature clinic on Wednesday, from 3.30pm to 4.15pm in Room 214. You don’t need to book.\n\nOne essay does not decide how you will do.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Create a short Macbeth revision guide for Arjun’s class",
+     "button": "create_work",
+     "topic": "Revising quotations in Macbeth"
+    },
+    {
+     "text": "Let Priya Nair know that Arjun has asked for help",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "Clinic time and room",
+     "source": "School handbook",
+     "quote": "Literature clinic runs on Wednesdays from 3.30pm to 4.15pm in Room 214."
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e10",
+  "from_name": "Oliver Hughes",
+  "from_email": "oliver.hughes@students.example.edu",
+  "subject": "Missed the mock",
+  "body": "Hello,\n\nI was ill last week and missed the English Language mock. My mum has sent a note to the office. Can I still do it, and will it affect my grade?\n\nOliver",
+  "sample": {
+   "category": "Missed test",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Oliver was ill for the English Language mock and asks if he can still take it.",
+   "reply": "Dear Oliver,\n\nI am glad you told me, and I hope you are feeling better.\n\nRetakes are given for illness, so please don’t worry about having missed it. I will check that the office has your note, and then Mr Koh will tell you when and where you can sit the paper.\n\nUntil then, one useful thing to do is to plan a short piece of descriptive writing: choose a place, and list five details you could see, hear or smell there.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Check that the office has Oliver’s absence note",
+     "button": "none",
+     "topic": ""
+    },
+    {
+     "text": "Ask Daniel Koh to arrange a time for Oliver’s mock",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "Retakes for illness",
+     "source": "Assessment policy",
+     "quote": "Retakes of internal assessments are only given for illness or an authorised absence."
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e11",
+  "from_name": "Priya Nair",
+  "from_email": "p.nair@example.edu",
+  "subject": "Out on Thursday",
+  "body": "Hi,\n\nI have a hospital appointment on Thursday morning, so I will miss 11A period 2. They are halfway through their Macbeth essays. Can you help with cover? Sorry for the short notice.\n\nPriya",
+  "sample": {
+   "category": "Cover",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Priya is away on Thursday morning and needs cover for 11A, period 2.",
+   "reply": "Dear Priya,\n\nPlease don’t apologise. I hope the appointment goes well.\n\nI will arrange cover for 11A, period 2. As they are halfway through their essays, I will set a lesson that keeps them on Macbeth and does not need a specialist. You don’t need to plan anything.\n\nIf there is a page or paragraph you would like them to reach, just let me know by Wednesday.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Arrange a cover teacher for 11A, Thursday period 2",
+     "button": "none",
+     "topic": ""
+    },
+    {
+     "text": "Create a cover task on Macbeth for 11A",
+     "button": "create_work",
+     "topic": "Macbeth essay paragraphs, for a cover lesson"
+    }
+   ],
+   "sources": [
+    {
+     "claim": "The lesson that needs cover",
+     "source": "Email",
+     "quote": "I will miss 11A period 2"
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e12",
+  "from_name": "Rachel Ong",
+  "from_email": "r.ong@example.edu",
+  "subject": "Coursework first drafts",
+  "body": "Hi,\n\nFour of my Year 13s are asking for more time on their first drafts. I would rather be consistent across the department. What would you like me to tell them?\n\nRachel",
+  "sample": {
+   "category": "Coursework",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Rachel asks how to answer four Year 13 students who want more time for their first drafts.",
+   "reply": "Dear Rachel,\n\nThank you for checking first. I agree that we should give everyone the same answer.\n\nI can’t see anything about extensions in our policy, so I will decide this week and write to the whole department. Until then, please tell them that the date has not changed, and that help is available at the clinic on Wednesdays.\n\nCould you send me the four names, with a line on each reason?\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Decide the rule on coursework extensions and tell the department",
+     "button": "none",
+     "topic": ""
+    },
+    {
+     "text": "Read the four reasons when Rachel sends them",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "Clinic time and room",
+     "source": "School handbook",
+     "quote": "Literature clinic runs on Wednesdays from 3.30pm to 4.15pm in Room 214."
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e13",
+  "kind": "other",
+  "from_name": "Helen Marsh",
+  "from_email": "visits@writers.example.org",
+  "subject": "Author visit in March",
+  "body": "Dear Deputy Head,\n\nWe arrange school visits by published authors. One of our poets is in Singapore in the first week of March and could run a workshop for up to 60 students. The fee is $900. Would this interest you?\n\nHelen Marsh",
+  "sample": {
+   "category": "Visit offer",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Helen offers a poetry workshop for up to 60 students in the first week of March, for $900.",
+   "reply": "Dear Helen,\n\nA poetry workshop sounds interesting.\n\nBefore I can say more, could you send me the poet’s name, an outline of the workshop, the ages it suits, and what the fee of $900 includes? It would also help to know what checks your visitors have had for working with students.\n\nI will then look at our calendar and budget. Please don’t hold a date for us yet.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Check the enrichment budget and the March calendar",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "The fee",
+     "source": "Email",
+     "quote": "The fee is $900."
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e14",
+  "kind": "other",
+  "from_name": "Exams Office",
+  "from_email": "exams@example.edu",
+  "subject": "Entry list needed by Friday",
+  "body": "Dear all,\n\nPlease send me your final list of English entries, with any changes of course, by Friday. I still have gaps for two students.\n\nExams Office",
+  "sample": {
+   "category": "Exam entries",
+   "urgent": true,
+   "welfare_concern": "",
+   "summary": "The exams office needs the final list of English entries by Friday, and has gaps for two students.",
+   "reply": "Dear colleague,\n\nThank you for the reminder. I will check our list against the class records and send you the final version by Friday.\n\nCould you tell me which two students have gaps? I can then settle those first.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Check the entries for Oliver Hughes and Ethan Wong. Neither is recorded.",
+     "button": "none",
+     "topic": ""
+    },
+    {
+     "text": "Send the final entry list to the exams office by Friday",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "The deadline",
+     "source": "Email",
+     "quote": "by Friday"
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e15",
+  "from_name": "Rachel Ong",
+  "from_email": "r.ong@example.edu",
+  "subject": "Not in tomorrow",
+  "body": "Hi,\n\nSorry, I'm not well and I won't be in tomorrow. I have 10C in period 2. They were about to look at how Mr Birling changes in An Inspector Calls.\n\nRachel",
+  "sample": {
+   "category": "Absence",
+   "urgent": true,
+   "welfare_concern": "",
+   "summary": "Rachel is unwell and will be away tomorrow. 10C needs cover in period 2.",
+   "reply": "Hi Rachel,\n\nSorry to hear that. Please don't worry about tomorrow. I'll sort out cover for 10C, and the lesson will carry on with Mr Birling so they don't lose time.\n\nRest up, and let me know in the evening if you think you'll need another day.\n\nBest wishes,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Find someone to cover 10C, period 2",
+     "button": "none",
+     "topic": ""
+    },
+    {
+     "text": "Check the cover lesson for 10C",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "absence": {
+    "away": true,
+    "from": "+1",
+    "to": "+1",
+    "lessons": [
+     {
+      "date": "+1",
+      "period": "2",
+      "class": "10C",
+      "topic": "How Mr Birling changes",
+      "text": "An Inspector Calls"
+     }
+    ]
+   },
+   "sources": []
+  }
+ },
+ {
+  "ref": "e16",
+  "from_name": "Priya Nair",
+  "from_email": "p.nair@example.edu",
+  "subject": "Year 11 planning meeting",
+  "body": "Hi,\n\nCould we meet tomorrow at 3:30pm in the English office to plan revision for Year 11? It should take about 45 minutes. I'll bring the mock papers.\n\nPriya",
+  "sample": {
+   "category": "Meeting",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Priya would like to meet tomorrow at 3:30pm to plan Year 11 revision.",
+   "reply": "Hi Priya,\n\nGood idea. I've noted tomorrow at 3:30pm in the English office, and I'll confirm once I've checked the day.\n\nThe mock papers will be a useful place to start. If you've spotted a question most of them found hard, bring that too.\n\nBest wishes,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Confirm the Year 11 meeting with Priya",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "events": [
+    {
+     "title": "Year 11 revision planning",
+     "date": "+1",
+     "start": "15:30",
+     "end": "16:15",
+     "place": "English office",
+     "change": "new"
+    }
+   ],
+   "next_meeting": "",
+   "sources": []
+  }
+ },
+ {
+  "ref": "e17",
+  "kind": "other",
+  "from_name": "Laura Chen",
+  "from_email": "events@englishteachers.example.org",
+  "subject": "Invitation: English teachers’ evening",
+  "body": "Dear Deputy Head,\n\nYou are invited to our English teachers’ evening tomorrow at 4pm at the Central Library. There will be short talks on teaching poetry.\n\nLaura Chen",
+  "sample": {
+   "category": "Invitation",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Laura invites you to an English teachers’ evening tomorrow at 4pm.",
+   "reply": "Dear Laura,\n\nThank you, the talks on teaching poetry sound useful. I'll check my diary and let you know today whether I can come.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Tell Laura whether you can come",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "events": [
+    {
+     "title": "English teachers’ evening",
+     "date": "+1",
+     "start": "16:00",
+     "end": "",
+     "place": "Central Library",
+     "change": "new"
+    }
+   ],
+   "next_meeting": "",
+   "sources": []
+  }
+ },
+ {
+  "ref": "e18",
+  "from_name": "Daniel Koh",
+  "from_email": "d.koh@example.edu",
+  "subject": "Our book look",
+  "body": "Hi,\n\nSorry, could we move our book look back by a day? I've been asked to cover a lesson. Same time and same room if that suits you.\n\nDaniel",
+  "sample": {
+   "category": "Meeting",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Daniel would like to move your book look back by a day.",
+   "reply": "Hi Daniel,\n\nNo problem. I'll check the next day and confirm. Bring three books from 11B if you can.\n\nBest wishes,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Confirm the new day with Daniel",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "events": [
+    {
+     "title": "Book look",
+     "date": "+4",
+     "start": "14:45",
+     "end": "15:15",
+     "place": "E2",
+     "change": "moved"
+    }
+   ],
+   "next_meeting": "",
+   "sources": []
+  }
+ },
+ {
+  "ref": "e19",
+  "from_name": "Samir Das",
+  "from_email": "s.das@example.edu",
+  "subject": "Year 10 homework",
+  "body": "Hi,\n\nYear 10 told me they had four pieces of homework on Monday night. Could we look at spreading it out? It might be worth raising with the other Heads of Department.\n\nSamir",
+  "sample": {
+   "category": "Homework",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "The Head of Maths says Year 10 have too much homework on Mondays and suggests raising it with the other departments.",
+   "reply": "Hi Samir,\n\nFour pieces in one night is too much, so I’m glad you said. I’ll look at the homework timetable and see what can move off Monday.\n\nIt’s a good one for the Heads of Department meeting too. Until then, please keep to the day shown for maths.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Check how Year 10 homework is spread across the week",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "next_meeting": "Spread Year 10 homework across the week",
+   "sources": [
+    {
+     "claim": "Homework is set on timetabled days",
+     "source": "School handbook",
+     "quote": "Homework is set on the day shown in the timetable"
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e20",
+  "from_name": "Anna Becker",
+  "from_email": "anna.becker@example.com",
+  "subject": "Tom away in March",
+  "body": "Hello,\n\nWe would like to take Tom to a family wedding for four school days in March. Is that all right, and will he miss any tests? He is worried about history.\n\nAnna Becker",
+  "sample": {
+   "category": "Absence request",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "Tom’s parent asks for four days away in March and whether he would miss any tests.",
+   "reply": "Dear Anna Becker,\n\nThank you for asking early. Requests like this go through the Parent Portal, four weeks ahead if you can. Senior leaders look at each one, and Tom’s form tutor will send you the answer.\n\nI’ll find out whether any tests fall on those days once you’ve added the dates. I’ll also ask his history teacher what would help most, so Tom knows where to start.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Ask Lucas Grant what would help Tom most in history",
+     "button": "none",
+     "topic": ""
+    },
+    {
+     "text": "Check whether any Year 10 tests fall in the days requested",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "How to ask for planned absence",
+     "source": "School handbook",
+     "quote": "Planned absence in term time is requested through the Parent Portal"
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e21",
+  "from_name": "Helen Foster",
+  "from_email": "h.foster@example.edu",
+  "subject": "Reports deadline",
+  "body": "Hi,\n\nTwo of my team are out this week. When exactly do comments for the progress reports need to be finished, and could science have a little longer?\n\nHelen",
+  "sample": {
+   "category": "Reports",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "The Head of Science asks when report comments are due and whether science can have longer.",
+   "reply": "Hi Helen,\n\nThat’s a hard week to be two people down. I’ll check the exact date for comments and come straight back to you.\n\nI can’t promise extra time yet, because the final check follows soon after. Tell me which classes are furthest behind and I’ll see what we can do.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Send Helen Foster the date for finishing report comments",
+     "button": "none",
+     "topic": ""
+    },
+    {
+     "text": "Decide whether science can have longer",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": []
+  }
+ },
+ {
+  "ref": "e22",
+  "from_name": "Nadia Rahim",
+  "from_email": "n.rahim@example.edu",
+  "subject": "Support for Oliver before the mocks",
+  "body": "Hi,\n\nOliver Hughes has a review coming up. His teachers say printed notes are helping, but I still need the exams officer to confirm his access arrangements before the mocks. Could you chase that for me?\n\nNadia",
+  "sample": {
+   "category": "Learning support",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "The Head of Learning Support needs Oliver’s access arrangements confirmed before the mocks.",
+   "reply": "Hi Nadia,\n\nI’m glad the printed notes are helping Oliver. I’ll ask the exams officer about his access arrangements and let you know what they say.\n\nCould you send me the paperwork you already have? Then they won’t need to ask you for it twice.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Ask the exams officer about Oliver Hughes’s access arrangements",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "Who agrees arrangements",
+     "source": "School handbook",
+     "quote": "Access arrangements for exams are agreed by the Head of Learning Support and the exams officer."
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e23",
+  "from_name": "Hannah Seow",
+  "from_email": "hannah.seow@students.example.edu",
+  "subject": "Biology words",
+  "body": "Hello,\n\nI understand biology in class but in the test I forget the English words for things. How can I learn them faster?\n\nHannah",
+  "sample": {
+   "category": "Study help",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "A Year 10 student wants a better way to learn biology words.",
+   "reply": "Hi Hannah,\n\nUnderstanding the biology is the hard part, and you’re already doing that. The words will come with short, regular practice.\n\nTry this tonight. Choose five words from your last lesson. Cover them, say what each one means out loud, then write one sentence using each. Do the same five again two days later.\n\nI’ll ask Helen Foster if science has a word list you can use.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Ask Helen Foster for a Year 10 biology word list",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": []
+  }
+ },
+ {
+  "ref": "e24",
+  "from_name": "Tom Becker",
+  "from_email": "tom.becker@students.example.edu",
+  "subject": "History test",
+  "body": "hi, my history mark went down and i dont know why. i learned all the dates. what should i do for the next one? tom",
+  "sample": {
+   "category": "Revision help",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "A Year 10 student’s history mark fell and he wants to know what to change.",
+   "reply": "Hi Tom,\n\nIt’s frustrating when you’ve learned the dates and the mark still drops. Knowing them is a good start.\n\nHistory answers also need reasons. Pick one event you know well and finish this sentence three times: \"This mattered because...\". Then choose the reason you think is strongest and say why.\n\nI’ll ask your teacher to go through the test with you, so you can see where the marks were.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Ask Lucas Grant to go through the history test with Tom Becker",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": []
+  }
+ },
+ {
+  "ref": "e25",
+  "from_name": "Farid Rahman",
+  "from_email": "farid.rahman@example.com",
+  "subject": "A-level choices",
+  "body": "Dear Deputy Head,\n\nNur Aisyah is thinking about Biology, Chemistry and Psychology, and is not sure whether to add Maths. How many subjects do students take, and what grades does she need?\n\nFarid Rahman",
+  "sample": {
+   "category": "Option choices",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "A parent asks how many A-levels students take and what grades are needed.",
+   "reply": "Dear Farid Rahman,\n\nIt’s good that Nur Aisyah is thinking about this early.\n\nMost students start four A-levels in Year 12 and carry on with three in Year 13. She would normally need a grade 6 at GCSE to study a subject at A-level, or a grade 7 for maths and the sciences.\n\nWhether to add Maths is a good question for her maths teacher, who knows her work well. I’ll ask Samir Das to talk it through with her.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Ask Samir Das to talk to Nur Aisyah Rahman about A-level Maths",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "Four A-levels in Year 12, three in Year 13",
+     "source": "School handbook",
+     "quote": "Most students start four A-levels in Year 12 and carry on with three in Year 13."
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e26",
+  "from_name": "Rachel Ong",
+  "from_email": "r.ong@example.edu",
+  "subject": "Debating Society is full",
+  "body": "Hi, the debating club has 24 students and I have six more asking to join. Could we find someone to run a second group for the younger ones? I can share my plans. Rachel",
+  "sample": {
+   "category": "Clubs",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "The debating club is full and its leader asks for someone to run a second group.",
+   "reply": "Hi Rachel,\n\nSix more wanting to join is a lovely problem to have. A second group for the younger students makes sense, and sharing your plans would really help whoever takes it on.\n\nI’ll ask the Heads of Department whether anyone has a free Thursday, and I’ll let you know what they say.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Ask the Heads of Department who could run a second debating group",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": []
+  }
+ },
+ {
+  "ref": "e27",
+  "from_name": "Hannah Seow",
+  "from_email": "hannah.seow@students.example.edu",
+  "subject": "Duke of Edinburgh club",
+  "body": "Hello, can I still join the Duke of Edinburgh award? I am in Year 10. Which day is it?\nHannah",
+  "sample": {
+   "category": "Clubs",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "A Year 10 student wants to join the Duke of Edinburgh’s Award.",
+   "reply": "Hi Hannah,\n\nI’m glad you want to try this. The Duke of Edinburgh’s Award is open to Year 10, and the group meets on Thursdays from 3.30pm to 4.30pm in the sports hall.\n\nYour family can sign you up through the Parent Portal, and Ben Archer will confirm if there’s a place. I’ll tell him you’re interested.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Tell Ben Archer that Hannah Seow would like to join the Duke of Edinburgh’s Award",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": [
+    {
+     "claim": "Open to Year 10",
+     "source": "School handbook",
+     "quote": "open to students in Year 10 and above"
+    }
+   ]
+  }
+ },
+ {
+  "ref": "e28",
+  "from_name": "Grace Lau",
+  "from_email": "g.lau@example.edu",
+  "subject": "English language support next term",
+  "body": "Hi, two students joining Year 8 in January are new to English. Could their first two weeks have extra English lessons in place of French? I would need the timetable changed. Grace",
+  "sample": {
+   "category": "English support",
+   "urgent": false,
+   "welfare_concern": "",
+   "summary": "The Head of English Language Support asks to swap French for extra English for two new Year 8 students.",
+   "reply": "Hi Grace,\n\nThanks for planning ahead for these two. Extra English in the first two weeks sounds sensible, and I can see why you’ve picked French.\n\nI’d like to check with Tomas Reyes first, so he knows what they’d miss. Could you send me the lessons you have in mind? Then we can look at the timetable together.\n\nKind regards,\nDeputy Head (Academic)",
+   "actions": [
+    {
+     "text": "Ask Tomas Reyes about two new Year 8 students missing French for two weeks",
+     "button": "none",
+     "topic": ""
+    },
+    {
+     "text": "Check the Year 8 timetable with Grace Lau",
+     "button": "none",
+     "topic": ""
+    }
+   ],
+   "sources": []
+  }
+ }
+]
