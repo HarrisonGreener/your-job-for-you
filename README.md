@@ -2,6 +2,10 @@
 
 AI helpers that do a Head of English's paperwork. They write it, you check it. **Nothing is ever sent until you approve it.**
 
+### [New here? Read the step-by-step guide](docs/guide.md)
+
+It shows you how to set the app up and where everything is, in plain words.
+
 **How it works.** It's an app on your computer that uses your own ChatGPT plan. There are 15 AI helpers, each with instructions for one part of the job. They look at your school files, write a draft and have it checked for mistakes. You then read it, change anything you like, and approve it or throw it away. It learns from the changes you make.
 
 ### Everything it does
@@ -86,6 +90,8 @@ It's one download. There's no code to run, no website to set up and nothing extr
 
 ## Set it up
 
+Not confident with computers? Use the [step-by-step guide](docs/guide.md) instead. It covers the same steps more slowly.
+
 ### 1. Download the app
 
 | Your device | How to get it |
@@ -120,8 +126,8 @@ The sample school is deleted as soon as you sign in. From then on you only see y
 3. Choose **Add files** and pick it.
 4. Do the same with **Staff** and **Timetable**, so it can arrange cover when a teacher is away.
 5. Add your handbook, policies and syllabus as Word, PDF or text files. The more you add, the better the drafts.
-7. Open **Schedule > Add your timetable** and add the timetable your school made. Check each line, choose how it repeats, then save.
-8. In **Settings > How your emails end**, add your name, job title and anything else you want at the end of replies.
+6. Open **Schedule > Add your timetable** and add the timetable your school made. Check each line, choose how it repeats, then save.
+7. In **Settings > How your emails end**, add your name, job title and anything else you want at the end of replies.
 
 **Tell it who's who.** In **Settings > Who's who**, type how teachers' and students' email addresses end, such as `school.edu` and `students.school.edu`. It then sorts every email by itself. Normal addresses, such as Gmail, count as parents, and other organisations go under Others. You can correct one person at any time.
 
