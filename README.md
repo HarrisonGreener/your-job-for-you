@@ -2,7 +2,23 @@
 
 AI helpers that do a Head of English's paperwork. They write it, you check it. **Nothing is ever sent until you approve it.**
 
+## [View it before you download](https://harrisongreener.github.io/your-job-for-you/)
+
+This opens the real app in your browser, on a computer or phone, with a made-up school. There's nothing to download or connect, and nothing is sent.
+
 ![The Emails page, with replies written and ready to check](docs/emails.jpg)
+
+<details><summary>More pictures</summary>
+
+**Marking an essay**
+
+![An essay with a suggested mark and a reason for each skill](docs/marking.jpg)
+
+**On a phone**
+
+<img src="docs/phone.jpg" width="280" alt="A reply to a complaint, ready to send from a phone">
+
+</details>
 
 It drafts replies to emails, marks work, plans what to teach again, creates worksheets with a marking rubric, and drafts the rest of the job: cover, reports, exam entries, meetings, a results review and more.
 
