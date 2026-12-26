@@ -47,6 +47,10 @@ export async function takeOlder(key) {
   saveOlder(D.older.filter(o => o.key !== key)); await flush();
   return D.inputs.find(i => i.key === x.key);
 }
-/** The start of up to three earlier emails from one person. Never anyone else's. */
-export const earlierFrom = (email, before = Infinity) => D.older.filter(x => low(x.email) === low(email) && x.at < before).sort((a, b) => b.at - a.at).slice(0, 3)
-  .map(x => ({ date: new Date(x.at).toLocaleDateString('en-CA', { timeZone: config.tz }), subject: x.subject, starts: x.snippet }));
+const start = (t, n) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n), dayOf = at => new Date(at).toLocaleDateString('en-CA', { timeZone: config.tz });
+/** What the user and one person last said to each other: up to three emails, with the reply where it was approved in this app. Never anyone else's. */
+export function earlierFrom(email, before = Infinity) {
+  const who = low(email), here = D.items.filter(i => i.agent === 'inbox' && i.action === 'send_email' && i.status === 'done' && low(i.meta.to) === who)
+    .map(i => ({ at: Number(i.meta.received ?? i.meta.at) || Date.parse(i.created), subject: i.title, starts: start(String(i.source ?? '').replace(/^From: .*\n(Subject: .*\n)?/, ''), 300), your_reply: start(i.draft, 400) }));
+  return [...here, ...D.older.filter(x => low(x.email) === who).map(x => ({ at: x.at, subject: x.subject, starts: x.snippet }))].filter(x => x.at < before).sort((a, b) => b.at - a.at).slice(0, 3).map(({ at, ...x }) => ({ date: dayOf(at), ...x }));
+}

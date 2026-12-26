@@ -61,7 +61,7 @@ You can see what an agent has learned, and make it forget, under **Settings > Yo
 
 **Sort older emails** runs on the computer and doesn't use ChatGPT. For each email it keeps the sender, date, subject and first 200 characters, for up to 2,000 emails. The rest is fetched only when the email is opened.
 
-When the same person writes again, the first lines of up to three of their older emails go to ChatGPT with the new one, with known names swapped out. Nobody else's emails are included. To stop this, choose **Empty this list**.
+When the same person writes again, the first lines of up to three earlier emails between them and the user go to ChatGPT with the new one, with known names swapped out. This includes replies approved in the app. Nobody else's emails are included, and neither are replies sent from Outlook or Gmail directly. **Empty this list** removes the older emails.
 
 ## Private notes
 

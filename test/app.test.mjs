@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { config } from '../js/config.js';
 import { routes, start } from '../js/api.js';
 import { school, parseCsv } from '../js/school.js';
-import { addInput, addItem, removeInputs, removeItems, D, getItem, listItems, openDb, setFiles } from '../js/db.js';
+import { addInput, addItem, removeInputs, removeItems, D, getItem, listItems, openDb, setFiles, updateItem } from '../js/db.js';
 import { agents, agentById } from '../js/agents.js';
 import * as R from '../js/runner.js';
 import { away, lessonKey, markAway, readAbsence } from '../js/absence.js';
@@ -684,4 +684,13 @@ test('older emails are sorted from both accounts without AI, and only get a repl
   assert.equal((await routes['older/read']({ key: 'gmail:g1' })).text, 'The whole email'); const got = await routes['older/reply']({ key: 'gmail:g1' }); const i = getItem(got.id); assert.deepEqual([i.status, i.meta.via, i.meta.threadId, i.meta.to], ['pending', 'gmail', 'tg1', 'low@gmail.com']); assert.ok(calls.every(c => c === 'GET'));
   assert.equal(routes.older({}).total, 100); assert.equal(routes.older({ q: 'mrs' }).total && routes.older({ q: 'mrs' }).found, 0);
   assert.ok(routes.people().some(p => p.email === 'a3@museum.org')); routes['older/clear'](); assert.equal(routes.older({}).total, 0);
+});
+
+test('a new reply is given what was said before, both sides, and only with that person', async t => {
+  real(t); t.after(() => { config.ai = false; }); const { earlierFrom } = await import('../js/older.js'); removeInputs(i => i.input === 'email'); removeItems(i => i.agent === 'inbox');
+  const old = (to, body, draft, status) => { const id = addItem({ agent: 'inbox', key: 'was' + to + status, action: 'send_email', title: 'Trip', summary: '', source: `From: P <${to}>\nSubject: Trip\n\n${body}`, draft, meta: { to, received: 5 } }); updateItem(id, { status }); };
+  old('pat@example.com', 'Can she go?', 'Yes, on Friday.', 'done'); old('pat@example.com', 'x', 'NEVERSENT', 'rejected'); old('kim@example.com', 'KIMSECRET', 'KIMREPLY', 'done');
+  assert.deepEqual(earlierFrom('Pat@example.com').map(x => [x.starts, x.your_reply]), [['Can she go?', 'Yes, on Friday.']]);
+  const sent = chatgpt(t, answer({ reply: 'Hello' }), { problems: [], corrected_text: '' }); addInput('email', 'talk1', { from_name: 'Pat', from_email: 'pat@example.com', subject: 'Trip', body: 'What time?' }); await R.runAgent('inbox');
+  const all = JSON.stringify(sent); assert.match(all, /Yes, on Friday/); assert.ok(!/KIMSECRET|KIMREPLY|NEVERSENT/.test(all));
 });

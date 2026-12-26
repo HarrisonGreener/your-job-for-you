@@ -37,6 +37,7 @@ It's set up for a private school in Singapore teaching GCSE and A-level. It foll
 - **New inbox.** All your emails in one list, newest first, with tabs for Urgent, Parents, Students, Staff and Others.
 - **New helpers:** homework timetable, learning support plans, option choices, and clubs and programmes.
 - **Roles for staff.** Choose a role for each teacher who emails you, and they go into the right department. Students and parents don't need one.
+- **Remembers earlier emails.** New replies take into account what you and that person said before.
 - **Sort older emails.** Put emails from up to a year ago into categories, without using ChatGPT.
 - **Outlook.** It now works with Outlook (Microsoft 365) as well as Gmail.
 - **Private notes.** Keep your own notes on each person. Only you see them.
@@ -61,6 +62,7 @@ Shows what needs you today, most important first, with your to-do list and what'
 - **Writes a calm reply to every email.** You edit it, then send it.
 - **Sorts them** into parents, students, staff and others, with urgent and worrying ones first.
 - **Keeps your private notes.** Choose **Add a private note** on any email, and it shows each time that person writes. It's never put in a reply or sent to ChatGPT.
+- **Remembers earlier emails with each person.** Before it writes a reply, it looks at up to three earlier emails between you, including replies you approved in the app. It never mixes in anyone else's emails.
 - **Sorts older emails too.** Under **Older**, it puts past emails into parents, students, staff and others. Search them, and ask for a reply to any of them.
 - **Shows them newest first,** like Gmail. Tabs at the top narrow the list to Urgent, Parents, Students, Staff or Others.
 - **Splits them by department.** Under **Students** or **Staff**, choose one such as Maths, Science or Learning support. You can move an email if it picks the wrong one.
@@ -247,7 +249,7 @@ Once your email is linked, the app only collects **new** emails: unread ones fro
 
 **Why it's worth doing**
 
-- **It gives replies some context.** When someone writes again, the app shows ChatGPT the first lines of up to three of their own older emails, so the reply fits what they said before.
+- **It gives replies some context.** When someone writes again, the app shows ChatGPT the first lines of up to three earlier emails between you, including replies you approved in the app. The new reply then fits what was said before. It never uses anyone else's emails.
 - **It learns who people are.** They appear in **Settings > Who's who**, so you can give teachers their role straight away.
 - **You can find old emails** by person, subject or word.
 
