@@ -66,11 +66,12 @@ The made-up school disappears and yours starts empty.
 
 **This step is harder, so ask your school's IT team for help.** Send them this link: [How to connect the email](https://github.com/HarrisonGreener/your-job-for-you#4-connect-your-school-email).
 
-They will give you two codes, called a **client ID** and a **client secret**. When you have them:
+They will give you two codes. When you have them:
 
 1. On **Home**, click **Connect email**. This opens **Your school email** in Settings.
-2. Paste in both codes and click **Connect Google**.
-3. Sign in with your school account and tick every box.
+2. Find the one your school uses, **Outlook** or **Gmail**, and paste in both codes under it.
+3. Click **Connect Outlook** or **Connect Google**.
+4. Sign in with your school account. For Outlook, click **Accept**. For Google, tick every box.
 
 **You can skip this and come back later.** Click **Emails**, then **Paste an email**. Copy the reply into your own email when it's ready.
 
@@ -245,6 +246,7 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 | **Approve** | Say yes to a draft. For an email, this sends it |
 | **CSV** | A simple kind of spreadsheet file. Excel and Google Sheets can both make one |
 | **Rubric** | The list of what earns marks in a piece of work |
-| **Client ID and client secret** | Two codes from Google that let the app read your school email. Keep the secret private |
+| **Application ID and directory ID** | Two codes from Microsoft that let the app link to your Outlook |
+| **Client ID and client secret** | Two codes from Google that let the app link to your Gmail. Keep the secret private |
 
 [Back to the main page](../README.md)

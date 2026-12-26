@@ -148,3 +148,5 @@ html[data-size=large]{--z:1.15}html[data-size=largest]{--z:1.3}body{zoom:var(--z
 @media(max-width:860px){.mover{flex-wrap:wrap}.mover select{flex:1 1 60%}}
 .person{align-items:flex-start}.person input{margin-top:6px;max-width:340px}.mover{flex-wrap:wrap}.mover input{flex:1 1 200px;min-width:0;width:auto}
 .note-box{margin-top:12px}.note-box textarea{width:100%;margin-top:6px}
+#email h4{margin-top:20px}code{overflow-wrap:anywhere}
+#email .form{margin-bottom:12px}

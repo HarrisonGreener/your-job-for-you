@@ -14,6 +14,20 @@
 - **Phone access** is off until it's turned on. The phone's link holds a secret key and only works on the same Wi-Fi. The connection is not encrypted, so use it only on trusted Wi-Fi. Turning phone access off cancels the link.
 - **To delete everything,** choose **Settings > Delete everything**.
 
+## What the app asks Microsoft for
+
+Register it as a **Mobile and desktop** app with the address `http://localhost/outlook/callback`. It signs in with PKCE and has no secret. The port changes, which Microsoft allows for `localhost`.
+
+| Delegated permission | Why |
+|---|---|
+| `Mail.Read` | Read unread inbox messages from the last 7 days, and check whether a reply was already sent |
+| `Mail.Send` | Send a reply after the user approves it |
+| `offline_access` | Stay signed in |
+
+The app can't change, move or delete email in Outlook. It doesn't ask for files, Teams, calendars or contacts. If sign-in asks for admin approval, open the app registration, go to **API permissions** and choose **Grant admin consent**.
+
+Disconnecting in the app deletes the sign-in from this computer. To cancel it at Microsoft too, remove the app at [myapps.microsoft.com](https://myapps.microsoft.com).
+
 ## What the app asks Google for
 
 Use a **Desktop app** client.

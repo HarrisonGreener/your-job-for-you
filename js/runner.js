@@ -10,7 +10,8 @@ import { sign, unsign } from './signature.js';
 import { closeAgenda, recordEvents } from './schedule.js';
 import { knownNames, pseudonymiser, welfareMatch } from './privacy.js';
 import { ask, QuotaError } from './ai.js';
-import { alreadyAnswered, createDoc, googleLinked, sendMail, sync } from './google.js';
+import { createDoc, googleLinked } from './google.js';
+import { answered, checkMail, mailLinked, send, sender } from './mail.js';
 
 export class UserError extends Error {}
 
@@ -202,9 +203,9 @@ async function execute(item) {
   if (item.action === 'acknowledge') return 'Marked as dealt with by you.';
   if (item.action === 'send_email') {
     if (sample) return `Sample mode: nothing was sent. This would go to ${m.to}.`;
-    if (!googleLinked()) return 'Copied for you to paste into your email. It was not sent from here.';
-    if (await alreadyAnswered(m)) throw new Error('This email has already been answered, perhaps from Gmail. Nothing was sent.');
-    await sendMail(m, item.draft);
+    if (!sender(m)) return 'Copied for you to paste into your email. It was not sent from here.';
+    if (await answered(m)) throw new Error('This email has already been answered, perhaps from your own email. Nothing was sent.');
+    await send(m, item.draft);
     return `Sent to ${m.to}.`;
   }
   if (item.action === 'record_mark') {
@@ -269,7 +270,7 @@ export async function tick() {
     for (const a of agents) {
       const row = agentRow(a.id), slot = dueSlot(a);
       if (!row.enabled || !slot || row.last_slot === slot || busy.has(a.id)) continue;
-      if (a.every === 'poll' && !synced && googleLinked()) { synced = true; await sync(); }
+      if (a.every === 'poll' && !synced && mailLinked()) { synced = true; await checkMail(); }
       setAgent(a.id, { last_slot: slot });
       if ((await runAgent(a.id)).quota) { setAgent(a.id, { last_slot: null }); restUntil = Date.now() + 30 * 60_000; break; }
     }

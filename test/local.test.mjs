@@ -166,3 +166,19 @@ test('starting with the computer is set up for each system, and can be undone', 
   await mac.on(); assert.match(readFileSync(file, 'utf8'), /A &amp; B\.app\/app<\/string><string>--background/); await mac.off(); assert.ok(!existsSync(file));
   await assert.rejects(startup({ can: true, platform: 'darwin', exe: '/private/AppTranslocation/x', home }).on(), /Applications/); assert.equal(startup().can, false);
 });
+test('Outlook is linked without a secret, keeps its newest sign-in, and can only read mail or send', async t => {
+  const seen = []; let scope = 'Mail.Read', n = 0, refuse = null;
+  const get = async (u, o = {}) => { u = String(u); seen.push([u, o]); if (u.endsWith('/token')) return refuse ? Response.json({ error: refuse }, { status: 400 }) : Response.json({ access_token: 'a' + ++n, refresh_token: 'r' + n, expires_in: 1, scope }); if (u.endsWith('/sendMail')) return new Response(null, { status: 202 }); return Response.json({ ok: 1 }); };
+  const { local, at } = await run(t, { outlookAt: { fetch: get } }), id = '11111111-2222-3333-4444-555555555555', tenant = '99999999-2222-3333-4444-555555555555', st = async () => (await local('status')).outlook;
+  assert.match((await local('outlook/client', { id: 'x' })).error, /application ID/); assert.match((await local('outlook/client', { id, tenant: '../evil' })).error, /directory ID/); await local('outlook/client', { id, tenant });
+  const go = async () => { const u = new URL((await local('outlook/signin', {})).url), p = Object.fromEntries(u.searchParams); assert.equal(u.origin + u.pathname, `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize`); assert.match(p.redirect_uri, /^http:\/\/localhost:\d+\/outlook\/callback$/); await fetch(`${p.redirect_uri.replace('localhost', '127.0.0.1')}?code=c&state=${p.state}`, { redirect: 'manual' }); return p; };
+  const p = await go(); assert.match((await st()).problem, /approve Mail.Read and Mail.Send/); assert.match(p.scope, /offline_access/); assert.ok(!/ReadWrite/.test(p.scope)); assert.equal(p.code_challenge_method, 'S256');
+  scope = 'https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/Mail.Send'; await go(); const s = await st(); assert.ok(s.linked && s.fresh); assert.ok(!seen.some(([, o]) => /client_secret/.test(String(o.body))));
+  const { lease } = await open(at, '1'), call = b => local('outlook/call', b, { lease }), G = 'https://graph.microsoft.com/v1.0/me';
+  assert.equal(JSON.parse((await call({ url: G + '/mailFolders/inbox/messages?x=1', headers: { prefer: 'p' } })).text).ok, 1); assert.equal(seen.at(-1)[1].headers.prefer, 'p'); assert.match(seen.at(-1)[1].headers.authorization, /^Bearer a/);
+  await call({ url: G + '/messages/1' }); assert.equal(new URLSearchParams(seen.at(-2)[1].body).get('refresh_token'), 'r3', 'uses the newest one');
+  assert.equal((await call({ url: G + '/sendMail', method: 'POST', body: 'x' })).code, 200); assert.equal((await local('outlook/call', { url: G + '/messages/1' })).code, 409);
+  for (const b of [{ url: 'https://evil.example/' }, { url: G + '/messages/1', method: 'DELETE' }, { url: G + '/messages/1', method: 'PATCH' }, { url: G + '/drive/root' }, { url: 'https://graph.microsoft.com/v1.0/users/x/messages/1' }, { url: G + '/messages/../../users/x' }]) assert.match((await call(b)).error ?? '', /not allowed/, JSON.stringify(b));
+  refuse = 'interaction_required'; const e = await call({ url: G + '/messages/1' }); assert.match(e.error, /sign in again/); assert.equal((await st()).linked, false);
+  refuse = null; await go(); await local('wipe', {}); assert.deepEqual([(await st()).linked, (await st()).ready], [false, false]);
+});

@@ -8,7 +8,7 @@ import { homedir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { chatgpt } from './chatgpt.mjs';
 import { background } from './background.mjs';
-import { google } from './google.mjs';
+import { google, outlook } from './google.mjs';
 import { startup } from './startup.mjs';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.csv': 'text/csv', '.json': 'application/json', '.txt': 'text/plain' };
@@ -38,10 +38,10 @@ const PRIVATE = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 const same = (a, b) => { a = Buffer.from(String(a)); b = Buffer.from(String(b)); return a.length === b.length && timingSafeEqual(a, b); };
 const fail = message => Object.assign(new Error(message), { shown: true });
 
-/** `root` holds the app's pages. `openai` and `googleAt` replace outside addresses in tests. */
-export function appServer({ root, dir = dataFolder(), version = '', openai = {}, googleAt = {}, address = wifi, quit = () => {}, login = startup(), idle = Number(process.env.YOUR_JOB_IDLE) || 120_000, every }) {
+/** `root` holds the app's pages. `openai`, `googleAt` and `outlookAt` replace outside addresses in tests. */
+export function appServer({ root, dir = dataFolder(), version = '', openai = {}, googleAt = {}, outlookAt = {}, address = wifi, quit = () => {}, login = startup(), idle = Number(process.env.YOUR_JOB_IDLE) || 120_000, every }) {
   const store = files(dir), record = name => ({ load: async () => JSON.parse(await store.read(name) ?? 'null'), save: x => store.write(name, JSON.stringify(x)) });
-  const ai = chatgpt({ ...record('chatgpt'), ...openai }), goog = google({ ...record('google'), ...googleAt });
+  const ai = chatgpt({ ...record('chatgpt'), ...openai }), goog = google({ ...record('google'), ...googleAt }), look = outlook({ ...record('outlook'), ...outlookAt });
   let seen = Date.now(), port;
 
   // One screen at a time. Each new one gets the next number, and saves from older ones are refused.
@@ -80,11 +80,11 @@ export function appServer({ root, dir = dataFolder(), version = '', openai = {},
     await new Promise(ok => { d.once('error', () => ok()); d.listen(openai.auth ? 0 : port, want, () => { door = d; at = `${want}:${d.address().port}`; ok(); }); });
   }
 
-  const status = async () => ({ ...await ai.status(), google: await goog.status(), phone: phoneState(), startup: { can: login.can, on: (await getStarts()).on, chosen: 'at' in starts } });
-  const back = path => `http://127.0.0.1:${port}/${path}/callback`;
+  const status = async () => ({ ...await ai.status(), google: await goog.status(), outlook: await look.status(), phone: phoneState(), startup: { can: login.can, on: (await getStarts()).on, chosen: 'at' in starts } });
+  const back = (path, host = '127.0.0.1') => `http://${host}:${port}/${path}/callback`;
   const shared = {
     'GET status': status, 'GET free': () => ({ free: !page || !!page.background }), 'POST ping': () => { if (page) page.pinged = Date.now(); },
-    'POST model': b => ai.choose(String(b.id)), 'POST ask': b => ai.ask(b), 'POST google/call': b => goog.call(b),
+    'POST model': b => ai.choose(String(b.id)), 'POST ask': b => ai.ask(b), 'POST google/call': b => goog.call(b), 'POST outlook/call': b => look.call(b),
   };
   // Signing in, deleting and phone access can only be done at the computer.
   const here = {
@@ -92,13 +92,15 @@ export function appServer({ root, dir = dataFolder(), version = '', openai = {},
     'GET hello': () => ({ app: 'your-job-for-you', version }), 'POST quit': () => { setTimeout(quit, 100); },
     'POST signin': async b => ({ url: await ai.signIn(back('auth'), b) }), 'POST signout': async () => ({ told: await ai.signOut() }),
     'POST google/client': b => goog.client(b), 'POST google/signin': async () => ({ url: await goog.signIn(back('google')) }), 'POST google/signout': () => goog.signOut(),
+    // Microsoft only lets the port change when the address says localhost.
+    'POST outlook/client': b => look.client(b), 'POST outlook/signin': async () => ({ url: await look.signIn(back('outlook', 'localhost')) }), 'POST outlook/signout': () => look.signOut(),
     'POST phone': async b => {
       phone = { on: !!b.on, key: b.on ? randomBytes(16).toString('base64url') : null }; await record('phone').save(phone); shut(); await watchPhone();
       if (b.on && !at) { phone = { on: false }; await record('phone').save(phone); throw fail('This computer is not on a home or office Wi-Fi, so a phone can\u2019t reach it.'); }
       return phoneState();
     },
     'POST startup': async b => { if (!login.can) throw fail('Only the downloaded app can do this.'); await (b.on ? login.on() : login.off()); starts = { on: !!b.on, at: Date.now() }; await record('startup').save(starts); },
-    'POST wipe': async () => { if (login.can) await login.off(); starts = null; const told = await ai.signOut(); await goog.signOut(); await store.remove([...KEYS, 'chatgpt', 'google', 'phone', 'startup']); ai.clear(); goog.clear(); phone = { on: false }; shut(); return { told }; },
+    'POST wipe': async () => { if (login.can) await login.off(); starts = null; const told = await ai.signOut(); await goog.signOut(); await look.signOut(); await store.remove([...KEYS, 'chatgpt', 'google', 'outlook', 'phone', 'startup']); ai.clear(); goog.clear(); look.clear(); phone = { on: false }; shut(); return { told }; },
   };
   const body = async q => { const parts = []; let size = 0; for await (const c of q) { if ((size += c.length) > MAX) throw fail('That is too big to save.'); parts.push(c); } return Buffer.concat(parts).toString(); };
 
@@ -109,14 +111,14 @@ export function appServer({ root, dir = dataFolder(), version = '', openai = {},
       s.setHeader('x-content-type-options', 'nosniff'); s.setHeader('x-frame-options', 'DENY'); s.setHeader('referrer-policy', 'no-referrer');
       if (!(onPhone ? [at] : [`localhost:${port}`, `127.0.0.1:${port}`]).includes(q.headers.host)) return s.writeHead(403).end();
       const url = new URL(q.url, 'http://localhost'), path = decodeURIComponent(url.pathname).slice(1);
-      const who = !onPhone && q.method === 'GET' && { 'auth/callback': ai, 'google/callback': goog }[path];
+      const who = !onPhone && q.method === 'GET' && { 'auth/callback': ai, 'google/callback': goog, 'outlook/callback': look }[path];
       if (who) { await who.callback(url.searchParams); return s.writeHead(302, { location: `http://localhost:${port}/#settings` }).end(); }
       if (path.startsWith('local/')) {
         // Other websites can't add this header without permission, which is never given. A phone must also send its key.
         const key = q.headers['x-your-job'] ?? ''; if (onPhone ? !phone?.on || !same(key, phone.key) : key !== '1') return json(403, { error: 'This phone is no longer connected. On your computer, open Settings and scan the code again.' });
         const name = path.slice(6), file = name.match(/^store\/(\w+)$/)?.[1], mine = Number(q.headers['x-lease']) === lease;
         if (name === 'open') return await open(s, url.searchParams.get('lease'));
-        if (!mine && (q.method === 'PUT' || name === 'google/call' || (name === 'ask' && q.headers['x-lease']))) return json(409, { error: 'The app is now open on another screen.' });
+        if (!mine && (q.method === 'PUT' || /^(google|outlook)\/call$/.test(name) || (name === 'ask' && q.headers['x-lease']))) return json(409, { error: 'The app is now open on another screen.' });
         if (KEYS.includes(file)) {
           if (q.method === 'GET') return s.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(await store.read(file) ?? 'null');
           if (q.method === 'PUT') { const text = await body(q); JSON.parse(text); await store.write(file, text); return json(200); }
@@ -130,7 +132,7 @@ export function appServer({ root, dir = dataFolder(), version = '', openai = {},
       s.writeHead(200, { 'content-type': `${TYPES[extname(file)] ?? 'application/octet-stream'}${file.endsWith('.png') ? '' : '; charset=utf-8'}`, 'cache-control': 'no-store' }).end(b);
     } catch (e) {
       if (s.headersSent) return s.end();
-      json(e.shown ? 400 : 500, { error: e.shown ? e.message : `Something went wrong in the app (${e.code ?? e.name}).`, quota: !!e.quota, limit: !!e.limit, signIn: !!e.signIn, google: !!e.google });
+      json(e.shown ? 400 : 500, { error: e.shown ? e.message : `Something went wrong in the app (${e.code ?? e.name}).`, quota: !!e.quota, limit: !!e.limit, signIn: !!e.signIn, google: !!e.google, outlook: !!e.outlook });
     }
   };
   const server = createServer(handler(false)); server.requestTimeout = 0;
@@ -138,7 +140,7 @@ export function appServer({ root, dir = dataFolder(), version = '', openai = {},
   return {
     listen: p => new Promise((ok, no) => { server.once('error', no); server.listen(p, '127.0.0.1', async () => { server.off('error', no); port = server.address().port; await watchPhone().catch(() => {}); if (login.can && (await getStarts()).on) login.on().catch(() => {}); ok(port); }); }),
     /** Whether nothing has used the app for a while. It waits much longer when a phone may come back. */
-    unused: () => !starts?.on && !page && !ai.waiting() && !goog.waiting() && Date.now() - seen > (phone?.on ? 24 * 60 : 30) * 60_000,
+    unused: () => !starts?.on && !page && !ai.waiting() && !goog.waiting() && !look.waiting() && Date.now() - seen > (phone?.on ? 24 * 60 : 30) * 60_000,
     close: () => { clearInterval(timer); worker.stop(); shut(); server.closeAllConnections(); return new Promise(r => server.close(r)); },
   };
 }

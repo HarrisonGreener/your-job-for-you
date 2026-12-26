@@ -1,6 +1,6 @@
 export const VERSION = 1;
 // `ai` is true while signed in with ChatGPT. The sign-in itself never reaches this page.
-export const config = { mode: 'sample', ai: false, limit: false, account: null, google: null, tz: 'Asia/Singapore' };
+export const config = { mode: 'sample', ai: false, limit: false, account: null, google: null, outlook: null, tz: 'Asia/Singapore' };
 
 /** Choices that belong to this device: name and edited instructions. */
 export const device = {};

@@ -21,7 +21,7 @@ export function whoIs(s, m) {
   if (s.staff.some(x => low(x.email) === at)) return { kind: 'staff', how: 'In your staff list', sure: true };
   if (s.students.some(x => low(x.student_email) === at)) return { kind: 'student', how: 'In your student list', sure: true };
   if (s.students.some(x => low(x.parent_email) === at)) return { kind: 'parent', how: 'Parent of a student on your list', sure: true };
-  if (m.kind && !m.key?.startsWith('gmail:')) return { kind: m.kind, how: 'You said so', sure: false };
+  if (m.kind && !/^(gmail|outlook):/.test(m.key)) return { kind: m.kind, how: 'You said so', sure: false };
   // Whichever ending fits most closely wins, so students.school.edu is not mistaken for school.edu.
   const given = setting('endings', {}), fits = who => endings(given[who]).filter(d => inside(domain, d)).sort((a, b) => b.length - a.length)[0]?.length ?? 0, t = fits('staff'), p = fits('student');
   if (t && !given.student) return STUDENT.test(domain) ? asStudent : byName(name); // only half of it was filled in, so it's still a guess

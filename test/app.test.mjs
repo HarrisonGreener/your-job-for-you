@@ -633,3 +633,24 @@ test('a private note is kept for one person and never reaches ChatGPT or a reply
   assert.ok(sent.length && !/ZEBRANOTE/.test(JSON.stringify(sent))); assert.ok(!/ZEBRANOTE/.test(JSON.stringify(listItems())));
   routes.note({ email: 'lee@school.sg', text: ' ' }); assert.ok(!('lee@school.sg' in routes.state().notes));
 });
+
+test('Outlook emails are read, and a reply goes only to the sender, from the account it came to', async t => {
+  real(t); t.after(() => { config.outlook = null; }); removeInputs(i => i.input === 'email'); removeItems(i => i.agent === 'inbox'); config.google = { linked: true }; config.outlook = { linked: true }; config.ai = true; const calls = []; let sent = [];
+  const mail = { 'A+/=': ['Pat Lee', 'pat@example.com', []], two: ['Shop', 'hi@shop.example', [{ name: 'List-Unsubscribe', value: '<x>' }]], three: ['Bank', 'no-reply@bank.example', []] };
+  const m = mock.method(globalThis, 'fetch', async (u, o) => {
+    const b = JSON.parse(o.body), json = x => Response.json({ json: true, text: JSON.stringify(x) });
+    if (u === '/local/ask') return reply(b.schema.properties.corrected_text ? { problems: [], corrected_text: '' } : answer({ reply: 'Dear Pat Lee,\n\nI will find out.', actions: [] }));
+    if (u !== '/local/outlook/call') return json({}); const url = new URL(b.url), id = decodeURIComponent(url.pathname.match(/messages\/(.+)$/)?.[1] ?? ''), q = url.searchParams; calls.push([b.method ?? 'GET', url.pathname, b]);
+    if (url.pathname.endsWith('/sendMail')) return Response.json({ json: false, text: '' });
+    if (url.pathname.includes('/sentitems/')) { assert.equal(q.get('$filter'), "conversationId eq 'conv''1'"); return json({ value: sent }); }
+    if (!id) { assert.match(q.get('$filter'), /^receivedDateTime ge \S+Z and isRead eq false$/); return json({ value: Object.entries(mail).map(([id, [name, address]]) => ({ id, conversationId: "conv'1", internetMessageId: '<m1>', subject: 'Trip', from: { emailAddress: { name, address } }, receivedDateTime: '2026-12-01T08:00:00Z' })) }); }
+    return json(q.get('$select') === 'body' ? { body: { contentType: 'html', content: '<p>When is the trip?</p>' } } : { internetMessageHeaders: mail[id][2] });
+  }); t.after(() => { m.mock.restore(); config.ai = false; });
+  const { checkMail } = await import('../js/mail.js'); assert.match(await checkMail(), /Outlook: 1 new, 2 newsletters/); assert.match(await checkMail(), /Outlook: 0 new/); await R.runAgent('inbox');
+  const [i] = listItems(x => x.agent === 'inbox'); assert.deepEqual([i.meta.via, i.meta.to, i.status], ['outlook', 'pat@example.com', 'pending']); assert.match(i.source, /When is the trip\?/); assert.ok(calls.every(c => c[0] === 'GET'), 'nothing is sent by itself');
+  assert.equal(routes.state().pending.find(x => x.id === i.id).sends, true);
+  config.outlook = null; assert.equal(routes.state().pending.find(x => x.id === i.id).sends, false, 'never sent from the other account'); config.outlook = { linked: true };
+  assert.equal(await R.approve(i.id, {}), 'Sent to pat@example.com.'); const out = calls.filter(c => c[0] === 'POST'); assert.equal(out.length, 1); assert.equal(out[0][2].headers['content-type'], 'text/plain');
+  const mime = Buffer.from(out[0][2].body, 'base64').toString(); assert.match(mime, /^To: pat@example\.com\r\n/); assert.match(mime, /In-Reply-To: <m1>/); assert.match(Buffer.from(mime.split('\r\n\r\n')[1], 'base64').toString(), /I will find out/);
+  const again = addItem({ agent: 'inbox', key: 'ol2', action: 'send_email', title: 't', summary: '', source: 'x', draft: 'Hi', meta: { ...i.meta } }); sent = [{ sentDateTime: '2026-12-02T08:00:00Z' }]; await assert.rejects(R.approve(again, {}), /already been answered/);
+});

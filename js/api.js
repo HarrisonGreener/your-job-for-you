@@ -18,7 +18,9 @@ import { approve, blocked, recordAway, reject, revise, runAgent, undoReject, Use
 import { loadFiles, SHEETS } from './files.js';
 import { instructions, isCustom, saveInstructions } from './instructions.js';
 import { addFile, blankSheet, loadSamples, parseCsv, removeFile, sampleSheet, school } from './school.js';
-import { googleLinked, sync } from './google.js';
+import { googleLinked } from './google.js';
+import { checkMail, mailLinked, sender } from './mail.js';
+import { outlookLinked } from './outlook.js';
 import { local } from './local.js';
 import * as store from './store.js';
 
@@ -57,8 +59,8 @@ export const routes = {
   state: () => ({
     rubrics: taskRubrics().map(({ id, title, course, year, criteria }) => ({ id, title, course, year, criteria })),
     title: device.title || 'Your Job For You', mode: config.mode, ai: config.ai, limit: config.limit, account: config.account, tz: config.tz, paused: setting('paused', false),
-    students: own() ? school().students.length : null, google: { ready: !!config.google?.ready, linked: googleLinked() }, phone: config.account?.phone ?? {}, startup: config.account?.startup ?? {},
-    pending: listItems(i => i.status === 'pending' || i.status === 'failed').sort((a, b) => (b.action === 'acknowledge') - (a.action === 'acknowledge') || (b.priority === 'urgent') - (a.priority === 'urgent') || a.id - b.id).map(withDept()),
+    students: own() ? school().students.length : null, google: { ready: !!config.google?.ready, linked: googleLinked() }, outlook: { ready: !!config.outlook?.ready, linked: outlookLinked() }, phone: config.account?.phone ?? {}, startup: config.account?.startup ?? {},
+    pending: listItems(i => i.status === 'pending' || i.status === 'failed').sort((a, b) => (b.action === 'acknowledge') - (a.action === 'acknowledge') || (b.priority === 'urgent') - (a.priority === 'urgent') || a.id - b.id).map(withDept()).map(i => i.action === 'send_email' ? { ...i, sends: !!sender(i.meta) } : i),
     notes: setting('private_notes', {}),
     roles: { ...Object.fromEntries(foundStaff(school(), listItems(i => i.agent === 'inbox')).map(x => [x.email, x.role])), ...setting('roles', {}), ...Object.fromEntries(school().staff.map(x => [x.email.toLowerCase(), x.role])) },
     done: listItems(kept).sort(newest).map(withDept()),
@@ -248,12 +250,16 @@ export const routes = {
   'google/client': async b => { await local('google/client', { body: { id: need(b.id, 'The client ID', 300), secret: need(b.secret, 'The client secret', 300) } }); return { go: (await local('google/signin')).url }; },
   'google/start': async () => ({ go: (await local('google/signin')).url }),
   /** Called once after connecting. */
-  'google/ready': async () => { log('Connected Google'); const m = await sync(); await runAgent('inbox'); await runAgent('marking'); return { message: `Connected. ${m}` }; },
+  'google/ready': async () => { log('Connected Google'); const m = await checkMail(); await runAgent('inbox'); await runAgent('marking'); return { message: `Connected. ${m}` }; },
   'google/stop': async () => { await local('google/signout'); await checkSignIn(); log('Disconnected Google'); return { message: 'Google disconnected.' }; },
+  'outlook/client': async b => { await local('outlook/client', { body: { id: need(b.id, 'The application ID', 100), tenant: String(b.tenant ?? '').trim().slice(0, 100) } }); return { go: (await local('outlook/signin')).url }; },
+  'outlook/start': async () => ({ go: (await local('outlook/signin')).url }),
+  'outlook/ready': async () => { log('Connected Outlook'); const m = await checkMail(); await runAgent('inbox'); return { message: `Connected. ${m}` }; },
+  'outlook/stop': async () => { await local('outlook/signout'); await checkSignIn(); log('Disconnected Outlook'); return { message: 'Outlook disconnected.' }; },
   phone: async b => { await local('phone', { body: { on: !!b.on } }); await checkSignIn(); log(b.on ? 'Turned on phone access' : 'Turned off phone access'); return { message: b.on ? '' : 'Phones can no longer open the app.' }; },
   check: async () => {
     let m = '';
-    if (googleLinked()) { m = await sync(); await runAgent('marking'); }
+    if (mailLinked()) { m = await checkMail(); if (googleLinked()) await runAgent('marking'); }
     const r = await runAgent('inbox', { manual: true });
     return { message: [m || (r.made ? `${r.made} new.` : own() ? 'Nothing new. Link your email in Settings, or paste one in.' : 'Nothing new. This is the made-up school.'), ...r.errors].join(' ') };
   },

@@ -123,7 +123,7 @@ function todo(t, showAbout) {
 const todosFor = i => S.todos.filter(t => t.item === i.id);
 
 function detail(i) {
-  const m = i.meta, e = edit(i.id), email = i.action === 'send_email', ack = i.action === 'acknowledge', marking = i.action === 'record_mark', copies = S.mode === 'real' && !S.google.linked;
+  const m = i.meta, e = edit(i.id), email = i.action === 'send_email', ack = i.action === 'acknowledge', marking = i.action === 'record_mark', copies = S.mode === 'real' && email && !i.sends;
   const draft = h('textarea.draft', { id: `d${i.id}`, value: e.draft ?? i.draft, oninput: x => e.draft = x.target.value });
   const total = h('span'), boxes = (m.marks ?? []).map((x, n) => h('input', { type: 'number', inputmode: 'numeric', min: 0, max: x.max, 'aria-label': `${x.name} mark`, value: (e.marks ?? m.marks.map(y => y.mark))[n], oninput() { e.marks = boxes.map(num); sum(); } }));
   const sum = () => total.textContent = m.marks ? `${boxes.reduce((a, b) => a + Number(b.value), 0)} out of ${m.marks.reduce((a, x) => a + x.max, 0)}` : '';
@@ -551,7 +551,7 @@ const VIEWS = {
     h('details', {}, h('summary', {}, 'Full activity log'), h('div.lines', {}, H.log.map(l => h('div.small', {}, h('strong', {}, l.event), ` ${agentName(l.agent)} ${when(l.at)}`, h('p.soft', {}, l.detail))))))];
   },
   settings() {
-    const g = S.google, now = document.documentElement.dataset.theme ?? 'auto';
+    const now = document.documentElement.dataset.theme ?? 'auto';
     return [h('h1', {}, 'Settings'),
       h('h2', {}, 'Look'),
       h('div.card', {}, h('h3', { id: 'size' }, 'Text size'), h('div.pick', { role: 'radiogroup', 'aria-labelledby': 'size' }, [['normal', 'Normal'], ['large', 'Large'], ['largest', 'Largest']].map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'size', value: v, checked: (document.documentElement.dataset.size ?? 'normal') === v, onchange() { if (v === 'normal') { localStorage.removeItem('your-job-size'); delete document.documentElement.dataset.size; } else { localStorage.setItem('your-job-size', v); document.documentElement.dataset.size = v; } } }), h('span', {}, t))))),
@@ -567,12 +567,8 @@ const VIEWS = {
           !onPhone && h('div.row', {}, h('a.btn', { href: 'check.html', target: '_blank' }, 'Test how good it is'), act('Sign out', 'Signing out', () => api('ai/stop')))]
         : [h('p', {}, 'Use the ChatGPT plan you already have. It works with Go, Plus, Pro and Business, and there is no extra charge from this app.'), onPhone ? h('p.soft', {}, COMPUTER) : h('p.small.soft', {}, 'You sign in on ChatGPT\u2019s own page. The app can\u2019t see your password or your chats.'),
           !onPhone && h('div.row', {}, chatgpt(), S.account.email && chatgpt('Use a different account', true))]),
-      h('div.card', { id: 'email' }, h('h3', {}, 'Your school email'), S.mode === 'sample' ? [h('p', {}, 'Links Gmail, Google Classroom and Google Docs. It stays off while you\u2019re looking at the made-up school.'), !onPhone && mine('email', 'Connect my school email')]
-        : g.linked ? [h('p', {}, 'Connected. New emails and handed-in work are collected every 10 minutes while the app is running.'), h('div.row', {}, act('Check Google now', 'Checking', () => api('check')), !onPhone && act('Disconnect', 'Disconnecting', () => api('google/stop')))]
-        : onPhone ? h('p', {}, COMPUTER)
-        : g.ready ? [h('p', {}, 'Sign in once to link Gmail, Google Classroom and Google Docs.'), act('Connect Google', 'Opening Google', () => api('google/start'), 'main')]
-        : [h('p', {}, 'One sign-in links Gmail, Google Classroom and Google Docs. Your school\u2019s IT team may need to do the first part. You can skip this and paste emails in instead.'), h('details', {}, h('summary', {}, 'How to get a client ID (once, about 10 minutes)'), googleSteps()),
-          h('div.form', {}, field('gid', 'Client ID'), field('gsecret', 'Client secret', { type: 'password' })), act('Connect Google', 'Opening Google', () => api('google/client', { id: val('gid').trim(), secret: val('gsecret').trim() }), 'main')]),
+      h('div.card', { id: 'email' }, h('h3', {}, 'Your school email'), S.mode === 'sample' ? [h('p', {}, 'Works with Outlook and Gmail. It stays off while you\u2019re looking at the made-up school.'), !onPhone && mine('email', 'Connect my school email')]
+        : [!S.outlook.linked && !S.google.linked && h('p', {}, 'Choose the one your school uses. You can skip this and paste emails in instead.'), outlookCard(), googleCard()]),
       h('div.card', { id: 'lists' }, h('h3', {}, 'Your lists'), S.mode === 'sample'
         ? [h('p', {}, 'Your students, staff and timetable. You\u2019re looking at a made-up school, so switch to your own to add them. You can come back.'), mine('lists', 'Add my lists')]
         : [h('p', {}, S.students ? `You\u2019ve added ${plural(S.students, 'student')}.` : 'Add your students first. Everything else can wait.'), h('p.small.soft', {}, 'Get the blank list, fill it in with Google Sheets or Excel, save it as CSV, then choose Add list.'),
@@ -654,18 +650,35 @@ function render() {
   $('main').replaceChildren(h('div.page' + (wide ? '.wide' : ''), {}, S.mode === 'sample' && h('p.note', {}, h('strong', {}, 'This is sample data. '), 'The school, people and emails are made up, and nothing is really sent.', S.account.preview ? [' Changes are forgotten when you close the page. ', link(GUIDE, 'Download the app')] : name !== 'home' && [' ', h('a', { href: '#home' }, 'See the setup steps')]), note && h('p.note', {}, note), limit, VIEWS[name](arg, sub)));
 }
 /** Whoever sets the app up does this once. School IT may have to. */
+const outlookSteps = () => h('ol', {},
+  h('li', {}, 'Open ', link('https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade', 'App registrations'), ' at Microsoft with a school account and choose New registration. If this is blocked, ask your school\u2019s IT team.'),
+  h('li', {}, 'Type any name, choose the single tenant option, then Register.'),
+  h('li', {}, 'Under Authentication, add the platform Mobile and desktop applications, with this address: ', h('code', {}, 'http://localhost/outlook/callback')),
+  h('li', {}, 'Under API permissions, add the Microsoft Graph delegated permissions Mail.Read and Mail.Send. IT can approve them for you there.'),
+  h('li', {}, 'On the Overview page, copy the Application (client) ID and the Directory (tenant) ID, and paste them below. No secret is needed.'));
+/** One email account. Either can be linked, or both. */
+const outlookCard = () => { const o = S.outlook; return [h('h4', {}, 'Outlook'), o.linked ? [h('p', {}, 'Connected. New emails are collected every 10 minutes while the app is running.'), h('div.row', {}, act('Check now', 'Checking', () => api('check')), !onPhone && act('Disconnect Outlook', 'Disconnecting', () => api('outlook/stop')))]
+  : onPhone ? h('p', {}, COMPUTER)
+  : [h('p', {}, 'For schools that use Microsoft 365. It reads new emails, and sends a reply only when you approve it. Your IT team may need to do the first part.'), o.ready && act('Connect Outlook', 'Opening Microsoft', () => api('outlook/start'), 'main'),
+    h('details', { open: !o.ready }, h('summary', {}, o.ready ? 'Change the IDs' : 'Add the two IDs'), h('details', {}, h('summary', {}, 'How to get them (once, about 10 minutes)'), outlookSteps()),
+      h('div.form', {}, field('oid', 'Application (client) ID'), field('otenant', 'Directory (tenant) ID')), act(o.ready ? 'Save and connect' : 'Connect Outlook', 'Opening Microsoft', () => api('outlook/client', { id: val('oid').trim(), tenant: val('otenant').trim() }), o.ready ? '' : 'main'))]]; };
 const googleSteps = () => h('ol', {},
   h('li', {}, 'Open ', link('https://console.cloud.google.com/projectcreate', 'Google Cloud'), ' with your school account and create a project. If this is blocked, ask your school\u2019s IT team.'),
   h('li', {}, 'Turn on ', link('https://console.cloud.google.com/apis/library/gmail.googleapis.com', 'Gmail'), ', ', link('https://console.cloud.google.com/apis/library/classroom.googleapis.com', 'Classroom'), ' and ', link('https://console.cloud.google.com/apis/library/drive.googleapis.com', 'Drive'), '. Choose Enable on each page.'),
   h('li', {}, 'Open ', link('https://console.cloud.google.com/auth/overview', 'Google Auth platform'), ', choose Get started and fill in the form. For Audience choose Internal. If you can\u2019t, choose External and add your own address under Test users. Google then asks you to sign in again every 7 days.'),
   h('li', {}, 'Open ', link('https://console.cloud.google.com/auth/clients', 'Clients'), ' and choose Create client, then Desktop app, then Create.'),
   h('li', {}, 'Copy the client ID and the client secret, and paste them below.'));
+const googleCard = () => { const g = S.google; return [h('h4', {}, 'Gmail'), g.linked ? [h('p', {}, 'Connected. New emails and handed-in work are collected every 10 minutes while the app is running.'), h('div.row', {}, act('Check Google now', 'Checking', () => api('check')), !onPhone && act('Disconnect', 'Disconnecting', () => api('google/stop')))]
+  : onPhone ? h('p', {}, COMPUTER)
+  : g.ready ? [h('p', {}, 'Sign in once to link Gmail, Google Classroom and Google Docs.'), act('Connect Google', 'Opening Google', () => api('google/start'), 'main')]
+  : [h('p', {}, 'One sign-in links Gmail, Google Classroom and Google Docs. Your school\u2019s IT team may need to do the first part.'), h('details', {}, h('summary', {}, 'Add the client ID and secret'), h('details', {}, h('summary', {}, 'How to get them (once, about 10 minutes)'), googleSteps()),
+    h('div.form', {}, field('gid', 'Client ID'), field('gsecret', 'Client secret', { type: 'password' })), act('Connect Google', 'Opening Google', () => api('google/client', { id: val('gid').trim(), secret: val('gsecret').trim() }), 'main'))]]; };
 /** What is left to do before the app is working with the user's own school. */
 function setup() {
   if (S.account.preview) return null; // the note at the top already has the download link
   const real = S.mode === 'real', steps = [
     ['Sign in with ChatGPT', 'Uses the plan you already have.', S.ai, () => chatgpt()],
-    ['Connect your school email', 'Links Gmail, Classroom and Docs. Or skip this and paste emails in.', S.google.linked, () => real ? h('a.btn', { href: '#settings/email' }, 'Connect email') : mine('email', 'Connect email')],
+    ['Connect your school email', 'Works with Outlook and Gmail. Or skip this and paste emails in.', S.google.linked || S.outlook.linked, () => real ? h('a.btn', { href: '#settings/email' }, 'Connect email') : mine('email', 'Connect email')],
     ['Add your lists', 'Students first, then staff and their timetable.', real && S.students > 0, () => real ? h('a.btn', { href: '#settings/lists' }, 'Add lists') : mine('lists', 'Add lists')],
     ['Say who\u2019s who', 'Type how your school\u2019s emails end. Then give each teacher who emails you their role.', !!(S.endings.staff || S.endings.student), () => real && h('a.btn', { href: '#settings/who' }, 'Add endings')],
   ];
@@ -730,8 +743,8 @@ try {
   await claim();
  await start({ failed: () => leaving || toast('Your latest change could not be saved. This computer may be out of space.') });
  await go(); toPlace();
- const problem = S.account.problem || S.account.google.problem; if (problem) toast(problem);
- if (S.account.google.fresh && S.mode === 'real') api('google/ready').then(r => { toast(r.message); return refresh(true); }).catch(e => toast(e.message));
+ const problem = S.account.problem || S.account.google.problem || S.account.outlook.problem; if (problem) toast(problem);
+ if ((S.account.google.fresh || S.account.outlook.fresh) && S.mode === 'real') api(S.account.google.fresh ? 'google/ready' : 'outlook/ready').then(r => { toast(r.message); return refresh(true); }).catch(e => toast(e.message));
  if (S.account.fresh) { const r = await api('ai/ready'); if (r.reload) { leaving = true; welcome(r); await new Promise(() => {}); } if (r.first) welcome(); }
  addEventListener('pagehide', () => { if (!leaving) flush().catch(() => {}); });
  const work = () => leaving ? null : tick().then(() => refresh());

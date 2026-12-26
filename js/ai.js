@@ -24,6 +24,6 @@ export async function ask({ system, input, schema }) {
 /** Asks who is signed in and which models the plan has. */
 export async function checkSignIn() {
   const s = await local('status', { method: 'GET' });
-  config.ai = s.signedIn; config.account = s; config.google = s.google;
+  config.ai = s.signedIn; config.account = s; config.google = s.google; config.outlook = s.outlook;
   return s;
 }

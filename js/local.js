@@ -14,7 +14,7 @@ export async function local(path, { method = 'POST', body } = {}) {
   try { r = await fetch(`${base}/local/${path}`, { method, headers: { ...headers(), ...(body !== undefined && { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) }); }
   catch { throw new LocalError(UNREACHABLE); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new LocalError(j.error ?? 'Something went wrong in the app.'), { quota: j.quota, limit: j.limit, signIn: j.signIn, google: j.google });
+  if (!r.ok) throw Object.assign(new LocalError(j.error ?? 'Something went wrong in the app.'), { quota: j.quota, limit: j.limit, signIn: j.signIn, google: j.google, outlook: j.outlook });
   return j;
 }
 /**

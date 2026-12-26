@@ -36,6 +36,7 @@ It's set up for a private school in Singapore teaching GCSE and A-level. It foll
 - **New inbox.** All your emails in one list, newest first, with tabs for Urgent, Parents, Students, Staff and Others.
 - **New helpers:** homework timetable, learning support plans, option choices, and clubs and programmes.
 - **Roles for staff.** Choose a role for each teacher who emails you, and they go into the right department. Students and parents don't need one.
+- **Outlook.** It now works with Outlook (Microsoft 365) as well as Gmail.
 - **Private notes.** Keep your own notes on each person. Only you see them.
 - **School rules built in:** reminders about school email hours, complaints, and tests that count.
 
@@ -156,7 +157,7 @@ This opens the real app in your browser, on a computer or phone, with a made-up 
 
 - A Windows or Mac computer
 - A ChatGPT Go, Plus, Pro or Business plan
-- A school Google account (only if you want it to read your email). Outlook isn't supported yet, but you can paste emails in
+- A school Outlook or Google account, only if you want it to read your email. You can paste emails in instead
 
 It's one download. There's no code to run, no website to set up and nothing extra to pay.
 
@@ -193,7 +194,27 @@ The sample school is deleted as soon as you sign in. From then on you only see y
 
 ### 4. Connect your school email
 
-Email links to this app, not to ChatGPT. One sign-in covers Gmail, Google Classroom and Google Docs.
+Email links to this app, not to ChatGPT. Use Outlook or Gmail, whichever your school has. You can link both, and each reply goes from the account the email came to.
+
+#### If your school uses Outlook
+
+**First, get two IDs from Microsoft.** You do this once, and it takes about 10 minutes. Your school's IT team will probably need to do it.
+
+1. Open [App registrations](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade) with a school account and choose **New registration**.
+2. Type any name. Choose the **single tenant** option, then **Register**.
+3. Open **Authentication** and add the platform **Mobile and desktop applications**. Use this address: `http://localhost/outlook/callback`
+4. Open **API permissions** and add two **Microsoft Graph** delegated permissions: `Mail.Read` and `Mail.Send`. If your school needs an admin to approve apps, choose **Grant admin consent**.
+5. On the **Overview** page, copy the **Application (client) ID** and the **Directory (tenant) ID**. No secret is needed.
+
+**Then link it in the app.**
+
+1. On the Home page, choose **Connect email**. This opens **Settings > Your school email**.
+2. Under **Outlook**, paste in the two IDs, then choose **Connect Outlook**.
+3. Sign in on Microsoft's own page and choose **Accept**.
+
+#### If your school uses Gmail
+
+One sign-in covers Gmail, Google Classroom and Google Docs.
 
 **First, get a client ID from Google.** You do this once, and it takes about 10 minutes. Your school's IT team may need to do it.
 
@@ -206,7 +227,7 @@ Email links to this app, not to ChatGPT. One sign-in covers Gmail, Google Classr
 **Then link it in the app.**
 
 1. On the Home page, choose **Connect email**. This opens **Settings > Your school email**.
-2. Paste in the client ID and client secret, then choose **Connect Google**.
+2. Under **Gmail**, paste in the client ID and client secret, then choose **Connect Google**.
 3. Sign in and tick every box.
 
 Can't choose **Internal**? Choose **External** and add your own address under **Test users**. Google will then ask you to sign in again every 7 days.
@@ -273,7 +294,7 @@ While your computer is on, the app does all of this by itself. It only writes dr
 
 **Every 10 minutes**
 
-1. Collects unread emails from Gmail and handed-in Google Docs from Classroom. Newsletters and automatic messages are left alone.
+1. Collects unread emails from Outlook or Gmail, and handed-in Google Docs from Classroom. Newsletters and automatic messages are left alone.
 2. Works out whether each email is from a parent, student, teacher or someone else.
 3. Looks for worrying words and puts those emails at the top at once, even before a reply is written.
 4. Writes a reply, lists what you need to do, and adds anything you're invited to to your schedule. Nobody is told you're coming until you send the reply.
@@ -333,13 +354,15 @@ If the computer was off, it catches up once when it's next on. If your ChatGPT p
 - **It can make mistakes.** Read everything before you approve it, and don't rely on it to spot welfare concerns.
 - **It uses your ChatGPT plan's limits.** If you reach them, drafts wait until they reset.
 - **Get your school's permission** before you add real students. Many schools have an AI policy. It may say which AI tools are allowed, that student information can't go into others, and that AI can't help with final tests or complaints. Check yours first.
-- **Email works with Gmail only.** If your school uses Outlook, choose **Paste an email** instead.
+- **Outlook links email only.** It can't collect work from Teams or save to OneDrive. Add students' work in **Mark work**. Google also links Classroom and Docs.
 
 ## If something goes wrong
 
 | Problem | What to do |
 |---|---|
 | The phone can't connect | Check that the computer is on and awake, the app has been opened, and both use the same Wi-Fi. Then scan the code again. |
+| Microsoft says it needs admin approval | Ask IT to [approve the two permissions](docs/privacy.md#what-the-app-asks-microsoft-for). |
+| Microsoft says the address doesn't match | Check that `http://localhost/outlook/callback` was added under **Mobile and desktop applications**, not **Web**. |
 | Google says the app is blocked | Ask IT to [mark the client ID as trusted](docs/privacy.md#what-the-app-asks-google-for). |
 | A document has no text | It may be a scan or photo. Paste the text instead. |
 | You want to start again | Choose **Settings > Delete everything**. |

@@ -3,7 +3,7 @@ import { addInput, flush, hasInput, log } from './db.js';
 import { local } from './local.js';
 import { school } from './school.js';
 
-const toBase64 = text => { let s = ''; for (const b of new TextEncoder().encode(text)) s += String.fromCharCode(b); return btoa(s); };
+export const toBase64 = text => { let s = ''; for (const b of new TextEncoder().encode(text)) s += String.fromCharCode(b); return btoa(s); };
 const toUrl = b64 => b64.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 const fromBase64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)));
 
@@ -22,18 +22,20 @@ async function pages(url, key) {
   return all;
 }
 
+export const htmlText = t => t.replace(/<(style|script)[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 export function plainBody(p) {
   if (p.mimeType === 'text/plain' && p.body?.data) return fromBase64(p.body.data);
   for (const x of p.parts ?? []) { const t = plainBody(x); if (t) return t; }
   if (p.mimeType === 'text/html' && p.body?.data)
-    return fromBase64(p.body.data).replace(/<(style|script)[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    return htmlText(fromBase64(p.body.data));
   return '';
 }
 
 /** Newsletters and automatic messages, which nobody expects a reply to. */
-const AUTOMATIC = /^(list-unsubscribe|list-id|auto-submitted|precedence)$/i, NO_REPLY = /(?:no|do-?not)[-_.]?reply|mailer-daemon|postmaster|notifications?@/i;
+export const AUTOMATIC = /^(list-unsubscribe|list-id|auto-submitted|precedence)$/i, NO_REPLY = /(?:no|do-?not)[-_.]?reply|mailer-daemon|postmaster|notifications?@/i;
+export const knownPeople = s => new Set([...s.students.flatMap(x => [x.parent_email, x.student_email]), ...s.staff.map(x => x.email)].filter(Boolean).map(x => x.toLowerCase()));
 async function syncMail(s) {
-  const people = new Set([...s.students.flatMap(x => [x.parent_email, x.student_email]), ...s.staff.map(x => x.email)].filter(Boolean).map(x => x.toLowerCase()));
+  const people = knownPeople(s);
   const q = encodeURIComponent('is:unread in:inbox newer_than:7d');
   const wanted = ['From', 'List-Unsubscribe', 'List-Id', 'Auto-Submitted', 'Precedence'].map(x => `&metadataHeaders=${x}`).join('');
   let added = 0, skipped = 0;
