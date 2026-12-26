@@ -1,7 +1,7 @@
 import { addDocs, getExpert, levelOf, listExperts, removeDoc, recommend, removeExpert, saveExpert, startAgain, wrongLevel, YEARS } from './experts.js';
 import { checkSignIn } from './ai.js';
 import { config, daysUntil, device, schoolNow, useDevice, VERSION } from './config.js';
-import { addInput, addTodo, agentRow, D, flush, getItem, listInputs, listItems, listLog, log, openDb, openTodos, removeInputs, saveDevice, setAgent, setFiles, setSetting, setting, taskRubrics, tickTodo, updateItem } from './db.js';
+import { addInput, addTodo, agentRow, D, flush, getItem, listInputs, listItems, listLog, log, openDb, openTodos, removeInputs, saveDevice, saveOlder, setAgent, setFiles, setSetting, setting, taskRubrics, tickTodo, updateItem } from './db.js';
 import { addExample, canBeExample, closeness, corrections, forget, habits, listExamples, removeExample } from './learn.js';
 import { knownNames } from './privacy.js';
 import { ending, saveEnding } from './signature.js';
@@ -21,6 +21,7 @@ import { addFile, blankSheet, loadSamples, parseCsv, removeFile, sampleSheet, sc
 import { googleLinked } from './google.js';
 import { checkMail, mailLinked, sender } from './mail.js';
 import { outlookLinked } from './outlook.js';
+import { older, PERIODS, readOlder, sortOlder, takeOlder } from './older.js';
 import { local } from './local.js';
 import * as store from './store.js';
 
@@ -41,8 +42,10 @@ const cell = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = `'${v}`
 /** Approved work stays in its tab until it's moved to History, or for 30 days. */
 const kept = i => i.status === 'done' && !i.filed && Date.now() - Date.parse(i.decided) < 30 * 864e5;
 /** Adds the subject each item belongs to, for the screens. */
+/** Staff found among older emails, once the user has given them a role. */
+const olderStaff = s => { const roles = setting('roles', {}), known = new Set([...s.staff.map(x => x.email.toLowerCase()), ...listInputs('email').map(m => m.from_email.toLowerCase())]), seen = new Map(); for (const x of D.older) { const at = x.email.toLowerCase(); if (roles[at] && !known.has(at)) seen.set(at, { name: x.name, email: at, role: roles[at] }); } return [...seen.values()]; };
 /** The school's lists, plus staff the app has met in the user's emails. */
-const withFound = (s = school()) => ({ ...s, staff: [...s.staff, ...foundStaff(s, listItems(i => i.agent === 'inbox'), setting('roles', {}))] });
+const withFound = (s = school()) => ({ ...s, staff: [...s.staff, ...foundStaff(s, listItems(i => i.agent === 'inbox'), setting('roles', {})), ...olderStaff(s)] });
 const withDept = (s = withFound()) => i => ({ ...i, dept: deptOf(i, s) });
 const newest = (a, b) => b.decided.localeCompare(a.decided);
 const savedMoved = n => `Saved.${n ? ` ${n === 1 ? '1 email' : `${n} emails`} moved. If a waiting reply no longer fits, ask for a rewrite.` : ''}`;
@@ -61,7 +64,7 @@ export const routes = {
     title: device.title || 'Your Job For You', mode: config.mode, ai: config.ai, limit: config.limit, account: config.account, tz: config.tz, paused: setting('paused', false),
     students: own() ? school().students.length : null, google: { ready: !!config.google?.ready, linked: googleLinked() }, outlook: { ready: !!config.outlook?.ready, linked: outlookLinked() }, phone: config.account?.phone ?? {}, startup: config.account?.startup ?? {},
     pending: listItems(i => i.status === 'pending' || i.status === 'failed').sort((a, b) => (b.action === 'acknowledge') - (a.action === 'acknowledge') || (b.priority === 'urgent') - (a.priority === 'urgent') || a.id - b.id).map(withDept()).map(i => i.action === 'send_email' ? { ...i, sends: !!sender(i.meta) } : i),
-    notes: setting('private_notes', {}),
+    notes: setting('private_notes', {}), older: D.older.length,
     roles: { ...Object.fromEntries(foundStaff(school(), listItems(i => i.agent === 'inbox')).map(x => [x.email, x.role])), ...setting('roles', {}), ...Object.fromEntries(school().staff.map(x => [x.email.toLowerCase(), x.role])) },
     done: listItems(kept).sort(newest).map(withDept()),
     endings: setting('endings', {}), away: away(school()), teachers: school().staff.map(x => x.name), subjects: departments(withFound()), departments: departmentNames(school()), supported: supported(school()), clubs: clubs(school()), options: optionCounts(school()), courses: [...new Set(school().courses.map(c => c.course).filter(Boolean))], ending: ending(), hours: hours(), quiet: quietUntil(), todos: openTodos().map(t => t.button === 'create_work' ? { ...t, suggest: recommend({ topic: t.topic, text: t.text, email: emailFor(t.item), students: school().students }) } : t), humanOnly, today: schoolNow().date, schedule: schedule(school()), asks: asks(school()), agenda: agenda(), pdf: { ...PLAIN, ...setting('pdf_style', {}) }, timetable: timetable(), repeats: repeats(), calendar: schedule(school(), 60), free: Object.fromEntries([15, 30, 60].map(n => [n, freeTimes(n, schedule(school()))])),
@@ -86,6 +89,7 @@ export const routes = {
   people: () => {
     const s = school(), marks = setting('people', {}), seen = new Map();
     for (const m of listInputs('email').reverse()) { const at = m.from_email.toLowerCase(); if (!seen.has(at)) { const { kind, how } = whoIs(s, m); seen.set(at, { email: at, name: m.from_name, kind, how, marked: !!marks[at] }); } }
+    for (const x of [...D.older].sort((a, b) => b.at - a.at)) { const at = x.email.toLowerCase(); if (!seen.has(at)) { const { kind, how } = whoIs(s, { from_email: at, subject: x.subject, body: x.snippet }); seen.set(at, { email: at, name: x.name, kind, how, marked: !!marks[at] }); } }
     for (const [email, kind] of Object.entries(marks)) if (!seen.has(email)) seen.set(email, { email, name: '', kind, how: 'You marked them', marked: true });
     const listed = new Map(s.staff.map(x => [x.email.toLowerCase(), x.role])), roles = setting('roles', {}), met = new Map(foundStaff(s, listItems(i => i.agent === 'inbox'), roles).map(x => [x.email, x]));
     // Staff come first, and those without a role before the rest, because that's what is left to do.
@@ -257,6 +261,21 @@ export const routes = {
   'outlook/ready': async () => { log('Connected Outlook'); const m = await checkMail(); await runAgent('inbox'); return { message: `Connected. ${m}` }; },
   'outlook/stop': async () => { await local('outlook/signout'); await checkSignIn(); log('Disconnected Outlook'); return { message: 'Outlook disconnected.' }; },
   phone: async b => { await local('phone', { body: { on: !!b.on } }); await checkSignIn(); log(b.on ? 'Turned on phone access' : 'Turned off phone access'); return { message: b.on ? '' : 'Phones can no longer open the app.' }; },
+  older: b => older(withFound(), b),
+  /** Reads one page of old emails and says whether there are more. The screen keeps asking until there are none. */
+  'older/sort': async b => {
+    if (!own()) throw new UserError('This is the made-up school. Connect your own email to sort your older emails.');
+    if (!mailLinked()) throw new UserError('Connect your email in Settings first.');
+    if (!PERIODS.includes(Number(b.days))) throw new UserError('Choose how far back to go.');
+    return sortOlder({ days: Number(b.days), next: b.next }, school());
+  },
+  'older/read': b => readOlder(b.key),
+  'older/reply': async b => {
+    if (!config.ai) throw new UserError('Sign in with ChatGPT first, so it can write a reply.');
+    const input = await takeOlder(b.key), r = await runAgent('inbox', { manual: true }), i = listItems(x => x.agent === 'inbox' && x.key === `email:${input.id}`)[0];
+    return { id: i?.id, message: i ? 'The reply is ready to check.' : r.errors[0] ?? 'Added. The reply will be ready soon.' };
+  },
+  'older/clear': () => { saveOlder([]); return { message: 'The list is empty. Your emails themselves are untouched.' }; },
   check: async () => {
     let m = '';
     if (mailLinked()) { m = await checkMail(); if (googleLinked()) await runAgent('marking'); }

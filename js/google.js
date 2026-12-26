@@ -53,6 +53,21 @@ async function syncMail(s) {
   }
   return `${added} new${skipped ? `, ${skipped} newsletters or automatic messages left alone` : ''}`;
 }
+const G = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
+const headOf = (m, n) => m.payload.headers?.find(x => x.name.toLowerCase() === n)?.value ?? '';
+const senderOf = from => { const email = (from.match(/<([^<>]+)>\s*$/)?.[1] ?? from).trim(); return { email, name: from.replace(/<[^>]*>\s*$/, '').replace(/"/g, '').trim() || email }; };
+/** One page of old emails for the Older tab: only the headings and first lines, a few at a time. */
+export async function olderGmail(s, { days, at, skip }) {
+  const people = knownPeople(s), q = encodeURIComponent(`in:inbox newer_than:${days}d`), list = await call(`${G}?maxResults=100&q=${q}${at ? `&pageToken=${encodeURIComponent(at)}` : ''}`);
+  const ids = (list.messages ?? []).map(m => m.id).filter(id => !skip(`gmail:${id}`)), items = [], want = ['From', 'Subject', 'List-Unsubscribe', 'List-Id', 'Auto-Submitted', 'Precedence'].map(x => `&metadataHeaders=${x}`).join('');
+  while (ids.length) items.push(...(await Promise.all(ids.splice(0, 8).map(async id => {
+    const m = await call(`${G}/${id}?format=metadata${want}`), { email, name } = senderOf(headOf(m, 'from'));
+    if (!email || !people.has(email.toLowerCase()) && (NO_REPLY.test(email) || m.payload.headers.some(h => AUTOMATIC.test(h.name) && !/^no$/i.test(h.value)))) return null;
+    return { key: `gmail:${id}`, name, email, subject: headOf(m, 'subject'), snippet: htmlText((m.snippet ?? '').replace(/&#39;/g, "'").replace(/&quot;/g, '"')), at: Number(m.internalDate), threadId: m.threadId, unread: !!m.labelIds?.includes('UNREAD') };
+  }))).filter(Boolean));
+  return { items, next: list.nextPageToken ?? null };
+}
+export async function readGmail(id) { const m = await call(`${G}/${encodeURIComponent(id)}?format=full`); return { body: plainBody(m.payload).trim(), threadId: m.threadId, messageId: headOf(m, 'message-id') }; }
 async function syncWork() {
   const C = 'https://classroom.googleapis.com/v1/courses';
   let added = 0, skipped = 0;

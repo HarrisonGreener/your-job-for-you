@@ -1,6 +1,7 @@
 import { lastFeedback, listInputs, listItems, taskRubrics, setting } from './db.js';
 import { config, daysUntil, schoolNow } from './config.js';
 import { matchRubric, matchTaskRubric } from './school.js';
+import { earlierFrom } from './older.js';
 import { whoIs } from './people.js';
 import { corrections, examplesFor } from './learn.js';
 import { getExpert, levelOf, levelWarnings, reading, yearIn } from './experts.js';
@@ -98,13 +99,14 @@ export const agents = [
     collect: s => listInputs('email').map(m => {
       const { kind: from, how, sure } = whoIs(s, m), at = m.from_email.toLowerCase();
       // Only a parent, a student or a known colleague gets any student's records, never a guess or an outsider.
-      const about = s.students.filter(x => from === 'parent' ? x.parent_email?.toLowerCase() === at : from === 'student' ? x.student_email?.toLowerCase() === at : from === 'staff' && sure && `${m.subject} ${m.body}`.includes(x.name));
+      const earlier = earlierFrom(at, m.received ?? undefined), about = s.students.filter(x => from === 'parent' ? x.parent_email?.toLowerCase() === at : from === 'student' ? x.student_email?.toLowerCase() === at : from === 'staff' && sure && `${m.subject} ${m.body}`.includes(x.name));
       const person = from === 'staff' && (s.staff.find(x => x.email.toLowerCase() === at) ?? { name: m.from_name, role: setting('roles', {})[at] });
       return {
         key: `email:${m.id}`, from, title: m.subject || '(no subject)', names: [m.from_name, ...(CLUB.test(`${m.subject} ${m.body}`) ? s.clubs.map(c => c.leader).filter(Boolean) : [])], text: `${m.subject}\n${m.body}`,
         facts: `From: ${m.from_name} <${m.from_email}>\nSubject: ${m.subject}\n\n${m.body}`,
         payload: {
           email: { from: m.from_name, subject: m.subject, body: m.body, ...(m.received && { sent_on: new Date(m.received).toLocaleDateString('en-CA', { timeZone: config.tz }) }) },
+          ...(earlier.length && { earlier_emails: earlier }),
           sender: { type: from, ...(person?.role && { role: person.role }) },
           [from === 'student' ? 'this_student' : 'students_concerned']: about.map(({ name, year, class: c, teacher, course, target, latest }) => ({ name, year, class: c, teacher, course, target_percent: target, latest_percent: latest })),
           ...(from === 'staff' && { curriculum_plan: s.curriculum, cover_needed: s.cover }),

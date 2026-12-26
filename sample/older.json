@@ -1,0 +1,12 @@
+[
+ {"days": 9, "name": "Deepa Menon", "email": "deepa.menon@example.com", "subject": "Arjun's Macbeth homework", "body": "Hello,\n\nArjun found the last Macbeth homework hard. Is there a guide he could use at home?\n\nThank you,\nDeepa Menon"},
+ {"days": 11, "name": "Samir Das", "email": "s.das@example.edu", "subject": "Maths homework days", "body": "Hi,\n\nCould maths homework move to Mondays for Year 10? Tuesdays are very full.\n\nSamir"},
+ {"days": 14, "name": "Karen Tan", "email": "karen.tan@example.com", "subject": "Reading list", "body": "Dear Ms Carter,\n\nThank you for the reading list. Mei Lin has started the first book.\n\nKaren Tan"},
+ {"days": 17, "name": "Chloe Lim", "email": "chloe.lim@students.example.edu", "subject": "Coursework question", "body": "Hi Miss,\n\nCan my English coursework compare two poems and a novel?\n\nChloe"},
+ {"days": 20, "name": "Helen Foster", "email": "h.foster@example.edu", "subject": "Science practicals", "body": "Hi,\n\nThe new biology practical list is ready for you to look at.\n\nHelen"},
+ {"days": 24, "name": "Sarah Hughes", "email": "sarah.hughes@example.com", "subject": "Oliver and extra time", "body": "Hello,\n\nWho should I speak to about Oliver's exam arrangements?\n\nSarah Hughes"},
+ {"days": 29, "name": "City Museum", "email": "visits@museum.example.org", "subject": "Your history visit", "body": "Hello,\n\nThis confirms that we have received your request for a history visit in the spring.\n\nThe visits team"},
+ {"days": 33, "name": "Nadia Rahim", "email": "n.rahim@example.edu", "subject": "Support plan reviews", "body": "Hi,\n\nThree learning support plans are due for review next month.\n\nNadia"},
+ {"days": 41, "name": "Arjun Menon", "email": "arjun.menon@students.example.edu", "subject": "Maths club", "body": "Hi,\n\nIs maths club still on this week?\n\nArjun"},
+ {"days": 52, "name": "Wei Lim", "email": "wei.lim@example.com", "subject": "University choices", "body": "Dear Ms Carter,\n\nChloe is thinking about English at university. When is the next talk?\n\nWei Lim"}
+]

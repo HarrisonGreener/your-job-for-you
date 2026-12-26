@@ -199,6 +199,8 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 | Make work easier to use for a student with learning support | Tick **Adapt it for learning support** when you ask for the work |
 | See how one department is doing | **Departments**, then choose it |
 | Use my school's own departments and exam boards | **Settings > Your lists**, then **Courses** |
+| Sort emails from before you had the app | **Emails > Older**, then **Sort older emails**. This is recommended |
+| Find an old email | **Emails > Older**, then type in the search box |
 | Keep a note about someone that only you see | Open their email, then **Add a private note** |
 | See which clubs need sorting out | **Clubs and programmes** |
 | Plan a session for a club | **Clubs and programmes**, then **Plan a session** next to the club |

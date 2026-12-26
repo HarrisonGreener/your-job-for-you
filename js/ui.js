@@ -38,7 +38,7 @@ function icon(n) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICONS[n]); s.append(p); return s;
 }
-let S, H, F, P, last = '', timer, courses = [], ins = {};
+let S, H, F, P, O, last = '', timer, courses = [], ins = {};
 const phone = matchMedia('(max-width:860px)');
 const edits = new Map(); // unsaved changes, kept while the page refreshes
 const edit = id => edits.get(id) ?? edits.set(id, {}).get(id);
@@ -454,6 +454,33 @@ const arrived = i => Number(i.meta.received ?? i.meta.at) || Date.parse(i.create
 const shortTime = i => { const d = new Date(arrived(i)), day = x => x.toLocaleDateString('en-CA', { timeZone: S.tz }); return day(d) === S.today ? d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: S.tz }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: S.tz }); };
 const senderOf = i => i.source?.match(/^From: (.*?) </)?.[1] ?? i.meta.to ?? '';
 /** Buttons that show one subject's emails at a time. Left out when there is only one. */
+let old = { kind: '', dept: '', q: '', most: 50 }, oldDays = '90', sorting = '';
+/** Older emails, sorted by who sent them. Changing a filter only redraws the list, so typing in the box isn't interrupted. */
+function olderPage() {
+  const show = async change => { old = { ...old, most: 50, ...change }; const mine = old, got = await api('older', old); if (mine !== old) return; O = got; $('#older')?.replaceChildren(...parts()); };
+  const real = S.mode === 'real', can = S.google.linked || S.outlook.linked;
+  const sort = async () => {
+    let next = null, added = 0, r; const days = oldDays;
+    try { do { r = await api('older/sort', { days, next }); next = r.next; added += r.added; sorting = `Sorting. ${plural(r.total, 'email')} so far. Keep this page open.`; const s = $('#sorting'); if (s) s.textContent = sorting; } while (next); } finally { sorting = ''; }
+    return { message: `${plural(added, 'older email')} sorted.${r.full ? ' The list is full, so the oldest were left out.' : ''}` };
+  };
+  const one = x => h('details', { async ontoggle(e) { const box = e.target.querySelector('.text'); if (!e.target.open || box.dataset.got) return; box.dataset.got = '1'; try { box.textContent = (await api('older/read', { key: x.key })).text; } catch (y) { delete box.dataset.got; box.textContent = y.message; } } },
+    h('summary', {}, h('span.grow', {}, h('strong', {}, x.name), ` ${x.subject || '(no subject)'}`, h('span.small.soft', {}, `${new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: S.tz })}${x.dept ? `, ${x.dept}` : ''}`)), x.worry && h('span.tag.red', {}, 'Please read')),
+    h('div.text', {}, 'Opening'), h('div.row.mover', {}, h('label', { for: 'ow' + x.key }, 'From a'), whoPicker('ow' + x.key, x.email.toLowerCase(), x.kind)),
+    h('div.row.block', {}, act('Write a reply', 'Writing', async () => { const r = await api('older/reply', { key: x.key }); if (r.id) location.hash = 'emails/' + r.id; return r; })), noteBox('on' + x.key, x.email.toLowerCase()));
+  const parts = () => [
+    h('div.seg', { role: 'group', 'aria-label': 'Who they are from' }, [['', 'All'], ...KINDS].map(([k, t]) => h('button.pill' + (k === old.kind ? '.on' : ''), { type: 'button', 'aria-pressed': String(k === old.kind), onclick: () => show({ kind: k, dept: '' }) }, t, h('b', {}, String(k ? O.counts[k] : O.total))))),
+    O.depts.length > 1 && h('div.form', {}, h('div', {}, h('label', { for: 'old-dept' }, 'Subject'), h('select', { id: 'old-dept', onchange: e => show({ dept: e.target.value }) }, h('option', { value: '' }, 'All subjects'), O.depts.map(([d, n]) => h('option', { value: d, selected: d === old.dept }, `${d} (${n})`))))),
+    h('div.card.lines.block', {}, O.items.length ? O.items.map(one) : O.total ? 'No emails match.' : 'Nothing here yet.'),
+    O.found > O.items.length && h('button', { type: 'button', onclick: () => show({ most: old.most + 50 }) }, `Show more (${O.found - O.items.length} left)`)].filter(Boolean);
+  return [h('h1', {}, 'Older emails'), h('p.soft', {}, 'Emails from before, sorted into parents, students, staff and others. No reply is written unless you ask for one.'),
+    h('div.tabs', { role: 'group', 'aria-label': 'Which emails to show' }, MAIL_TABS.map(([k, t]) => h('a', { href: k === 'all' ? '#emails' : '#emails/' + k }, t)), h('a.on', { href: '#emails/older', 'aria-current': 'true' }, 'Older')),
+    h('div.card.block', {}, h('h3', {}, 'Sort older emails'), h('p', {}, 'Recommended after you connect your email. It learns who people are, and gives new replies some background. Sorting doesn\u2019t use ChatGPT.'),
+      !real ? h('p.small.soft', {}, 'This is the made-up school, so these are examples.') : !can ? h('p', {}, h('a', { href: '#settings/email' }, 'Connect your email first')) : [
+        h('div.form', {}, h('div', {}, h('label', { for: 'old-days' }, 'How far back'), h('select', { id: 'old-days', disabled: !!sorting, onchange: e => { oldDays = e.target.value; e.target.blur(); } }, [['30', '30 days'], ['90', '3 months'], ['365', '1 year']].map(([v, t]) => h('option', { value: v, selected: v === oldDays }, t))))),
+        h('p.small.soft', { id: 'sorting', role: 'status' }, sorting), h('div.row', {}, !sorting && act('Sort older emails', 'Sorting', sort, 'main'), O.total > 0 && !sorting && act('Empty this list', 'Emptying', () => api('older/clear')))]),
+    O.total > 0 && h('input', { id: 'old-q', type: 'search', placeholder: 'Search older emails', 'aria-label': 'Search older emails', value: old.q, oninput: e => show({ q: e.target.value }) }), h('div.block', { id: 'older' }, parts())];
+}
 function deptPick(kind, all, on) {
   const names = [...S.departments, 'Whole school'].filter(d => all.some(i => i.dept === d)); if (names.length < 2) return null;
   const to = d => e => { e.preventDefault(); mailDept = { ...mailDept, [kind]: d }; if (location.hash === `#emails/${kind}`) render(); else location.hash = `emails/${kind}`; };
@@ -504,12 +531,13 @@ const VIEWS = {
   },
   /** Every email in one list, newest first, with tabs to narrow it down. */
   emails(arg, sub) {
+    if (arg === 'older') return olderPage();
     const mail = queue(isMail), every = [...S.pending, ...S.done].filter(isMail), open = every.find(i => i.id === Number(arg));
     if (MAIL_TABS.some(k => k[0] === arg)) mailTab = arg; else if (!open || !onTab(open, mailTab)) mailTab = 'all';
     const tab = mailTab, all = every.filter(i => onTab(i, tab)), split = !['all', 'urgent'].includes(tab); if (open && mailDept[tab] && open.dept !== mailDept[tab] || !all.some(i => i.dept === mailDept[tab])) mailDept[tab] = '';
     const only = split ? mailDept[tab] ?? '' : '';
     return inbox(i => isMail(i) && onTab(i, tab) && (!only || i.dept === only), arg, sub, { title: 'Emails', newest: true, back: tab === 'all' ? '#emails' : '#emails/' + tab,
-      tabs: h('div.tabs', { role: 'group', 'aria-label': 'Which emails to show' }, MAIL_TABS.map(([k, t]) => { const n = mail.filter(i => onTab(i, k)).length; return h('a' + (k === tab ? '.on' : ''), { href: k === 'all' ? '#emails' : '#emails/' + k, 'aria-current': k === tab && 'true' }, t, n > 0 && h('b', {}, String(n))); })), extra: split && deptPick(tab, all, only), intro: ['Newest first. Read the reply, change anything you like, then send. ', h('a', { href: '#agents/inbox' }, 'Paste an email')], empty: tab === 'urgent' ? 'Nothing urgent. You\u2019re up to date.' : 'No emails waiting. New ones appear here with a reply already written.', button: act('Check now', 'Checking', () => api('check')) });
+      tabs: h('div.tabs', { role: 'group', 'aria-label': 'Which emails to show' }, MAIL_TABS.map(([k, t]) => { const n = mail.filter(i => onTab(i, k)).length; return h('a' + (k === tab ? '.on' : ''), { href: k === 'all' ? '#emails' : '#emails/' + k, 'aria-current': k === tab && 'true' }, t, n > 0 && h('b', {}, String(n))); }), h('a', { href: '#emails/older' }, 'Older')), extra: split && deptPick(tab, all, only), intro: ['Newest first. Read the reply, change anything you like, then send. ', h('a', { href: '#agents/inbox' }, 'Paste an email')], empty: tab === 'urgent' ? 'Nothing urgent. You\u2019re up to date.' : 'No emails waiting. New ones appear here with a reply already written.', button: act('Check now', 'Checking', () => api('check')) });
   },
   ...Object.fromEntries(Object.keys(AREAS).filter(k => k !== 'emails').map(k => [k, (arg, sub) => area(k, arg, sub)])),
   schedule(arg, sub) {
@@ -682,6 +710,7 @@ function setup() {
     ['Add your lists', 'Students first, then staff and their timetable.', real && S.students > 0, () => real ? h('a.btn', { href: '#settings/lists' }, 'Add lists') : mine('lists', 'Add lists')],
     ['Say who\u2019s who', 'Type how your school\u2019s emails end. Then give each teacher who emails you their role.', !!(S.endings.staff || S.endings.student), () => real && h('a.btn', { href: '#settings/who' }, 'Add endings')],
   ];
+  if (S.google.linked || S.outlook.linked) steps.push(['Sort your older emails', 'Recommended. It learns who people are and gives replies some background.', S.older > 0, () => h('a.btn', { href: '#emails/older' }, 'Sort them')]);
   if (steps.every(s => s[2])) return;
   return h('section.card.setup', {}, h('h3', {}, real ? 'Finish setting up' : 'Make it yours'), h('p.soft', {}, real ? 'Your own work appears as you finish these steps.' : 'Look around first if you like. The sample data is deleted when you sign in or connect your own school, and yours fills up as you follow these steps.', onPhone && ` ${COMPUTER}`),
     h('ol', {}, steps.map(([t, about, done, button], n) => h('li' + (done ? '.done' : ''), {}, h('b', { 'aria-hidden': 'true' }, done ? '\u2713' : String(n + 1)), h('div.grow', {}, h('strong', {}, t), h('p.small.soft', {}, done ? 'Done' : about)), !done && !onPhone && button()))));
@@ -703,6 +732,7 @@ async function refresh(force) {
   const fresh = await api('state'), sig = JSON.stringify(fresh);
   if (view()[0] === 'settings') [F, P] = [await api('files'), await api('people')];
   if (view()[0] === 'history') H = await api('history');
+  if (view()[0] === 'emails' && view()[1] === 'older') O = await api('older', old);
   if (!force && (sig === last || /TEXTAREA|INPUT|SELECT/.test(document.activeElement?.tagName))) return;
   // Leave a half-filled form alone on background refreshes.
   if (!force && [...document.querySelectorAll('.form input:not([type=checkbox]),.form textarea')].some(x => x.value !== x.defaultValue && x.id !== 'f-title')) return;

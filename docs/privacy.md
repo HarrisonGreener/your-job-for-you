@@ -20,7 +20,7 @@ Register it as a **Mobile and desktop** app with the address `http://localhost/o
 
 | Delegated permission | Why |
 |---|---|
-| `Mail.Read` | Read unread inbox messages from the last 7 days, and check whether a reply was already sent |
+| `Mail.Read` | Read unread inbox messages from the last 7 days, and check whether a reply was already sent. Reads up to a year of inbox messages only if the user chooses **Sort older emails** |
 | `Mail.Send` | Send a reply after the user approves it |
 | `offline_access` | Stay signed in |
 
@@ -34,7 +34,7 @@ Use a **Desktop app** client.
 
 | Permission | Why |
 |---|---|
-| `gmail.readonly` | Read unread inbox messages from the last 7 days |
+| `gmail.readonly` | Read unread inbox messages from the last 7 days, or up to a year if the user chooses **Sort older emails** |
 | `gmail.send` | Send a reply after the user approves it |
 | `classroom.courses.readonly`, `classroom.rosters.readonly`, `classroom.coursework.students.readonly` | Find work handed in to the user's own classes |
 | `drive.readonly` | Read the Google Docs that students attach |
@@ -56,6 +56,12 @@ Work handed in through Classroom is read only if it's a Google Doc. For Word or 
 - **PDFs** are made on your computer.
 
 You can see what an agent has learned, and make it forget, under **Settings > Your agents**.
+
+## Older emails
+
+**Sort older emails** runs on the computer and doesn't use ChatGPT. For each email it keeps the sender, date, subject and first 200 characters, for up to 2,000 emails. The rest is fetched only when the email is opened.
+
+When the same person writes again, the first lines of up to three of their older emails go to ChatGPT with the new one, with known names swapped out. Nobody else's emails are included. To stop this, choose **Empty this list**.
 
 ## Private notes
 

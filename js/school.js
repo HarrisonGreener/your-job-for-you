@@ -1,6 +1,6 @@
 import { addDocs, saveExpert } from './experts.js';
 import { config, schoolNow } from './config.js';
-import { addInput, addPast, D, listItems, saveAgenda, saveExamples, saveSchedule, setFiles, setSetting, setting } from './db.js';
+import { addInput, addPast, D, listItems, saveAgenda, saveExamples, saveSchedule, setFiles, setSetting, setting, saveOlder } from './db.js';
 import { originals, SHEETS } from './files.js';
 
 export function parseCsv(text) {
@@ -70,6 +70,7 @@ export function loadSamples() {
   if (!listItems().length && !D.experts.length) for (const { docs, ...x } of JSON.parse(originals['sample/extras.json']).experts) addDocs(saveExpert(x).id, docs);
   for (const kind of ['email', 'work', 'request'])
     for (const [n, x] of JSON.parse(originals[`sample/${kind}.json`]).entries()) addInput(kind, `sample:${x.ref}`, x.expert ? { ...x, expert: D.experts.find(e => e.name === x.expert)?.id ?? null } : kind === 'email' ? { ...x, at: Date.now() - (n * 53 + 9) * 6e4 } : x);
+  if (!listItems().length && !D.older.length) saveOlder(JSON.parse(originals['sample/older.json']).map(({ days, ...x }, n) => ({ ...x, key: `old:${n}`, at: Date.now() - days * 864e5 - n * 37e5, via: 'sample', snippet: x.body.replace(/\s+/g, ' ').slice(0, 200) })));
   if (!setting('timetable')) setSetting('timetable', JSON.parse(originals['sample/my-week.json']));
   if (!listItems().length) {
     const x = JSON.parse(originals['sample/extras.json']); saveExamples(x.examples.map(e => ({ ...e, id: ++D.seq }))); saveAgenda(x.agenda.map(a => ({ ...a, id: ++D.seq, item: null, done: false })));

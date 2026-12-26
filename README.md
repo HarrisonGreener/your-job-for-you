@@ -5,6 +5,7 @@ AI helpers that do the paperwork of a **Deputy Head (Academic)**, across every s
 ### Try it or set it up
 
 - **[Look around the demo](https://harrisongreener.github.io/your-job-for-you/).** Nothing to download, on a computer or phone. The school is made up and nothing is sent.
+- **[Read about the app (PDF)](docs/about.pdf).** Two pages on what it does and how to start. Easy to print or share.
 - **[Read the step-by-step guide](docs/guide.md).** It covers setup and where everything is, in plain words.
 - **[Download the app](#set-it-up)**
 
@@ -36,6 +37,7 @@ It's set up for a private school in Singapore teaching GCSE and A-level. It foll
 - **New inbox.** All your emails in one list, newest first, with tabs for Urgent, Parents, Students, Staff and Others.
 - **New helpers:** homework timetable, learning support plans, option choices, and clubs and programmes.
 - **Roles for staff.** Choose a role for each teacher who emails you, and they go into the right department. Students and parents don't need one.
+- **Sort older emails.** Put emails from up to a year ago into categories, without using ChatGPT.
 - **Outlook.** It now works with Outlook (Microsoft 365) as well as Gmail.
 - **Private notes.** Keep your own notes on each person. Only you see them.
 - **School rules built in:** reminders about school email hours, complaints, and tests that count.
@@ -59,6 +61,7 @@ Shows what needs you today, most important first, with your to-do list and what'
 - **Writes a calm reply to every email.** You edit it, then send it.
 - **Sorts them** into parents, students, staff and others, with urgent and worrying ones first.
 - **Keeps your private notes.** Choose **Add a private note** on any email, and it shows each time that person writes. It's never put in a reply or sent to ChatGPT.
+- **Sorts older emails too.** Under **Older**, it puts past emails into parents, students, staff and others. Search them, and ask for a reply to any of them.
 - **Shows them newest first,** like Gmail. Tabs at the top narrow the list to Urgent, Parents, Students, Staff or Others.
 - **Splits them by department.** Under **Students** or **Staff**, choose one such as Maths, Science or Learning support. You can move an email if it picks the wrong one.
 - **Lists what you need to do** from each one.
@@ -234,6 +237,22 @@ One sign-in covers Gmail, Google Classroom and Google Docs.
 
 Can't choose **Internal**? Choose **External** and add your own address under **Test users**. Google will then ask you to sign in again every 7 days.
 
+#### Then sort your older emails (recommended)
+
+Once your email is linked, the app only collects **new** emails: unread ones from the last 7 days, then anything that arrives. To bring in older ones:
+
+1. Open **Emails > Older**.
+2. Choose how far back to go: 30 days, 3 months or 1 year.
+3. Choose **Sort older emails** and keep the page open until it finishes.
+
+**Why it's worth doing**
+
+- **It gives replies some context.** When someone writes again, the app shows ChatGPT the first lines of up to three of their own older emails, so the reply fits what they said before.
+- **It learns who people are.** They appear in **Settings > Who's who**, so you can give teachers their role straight away.
+- **You can find old emails** by person, subject or word.
+
+Sorting doesn't use ChatGPT, and it doesn't write or send anything. It keeps up to 2,000 emails, and only the first lines of each. You can empty the list at any time, and your real emails aren't touched.
+
 Don't want to link email? Skip this step and use **Paste an email** instead.
 
 ### 5. Add your lists
@@ -296,7 +315,7 @@ While your computer is on, the app does all of this by itself. It only writes dr
 
 **Every 10 minutes**
 
-1. Collects unread emails from Outlook or Gmail, and handed-in Google Docs from Classroom. Newsletters and automatic messages are left alone.
+1. Collects unread emails from the last 7 days from Outlook or Gmail, and handed-in Google Docs from Classroom. Newsletters and automatic messages are left alone.
 2. Works out whether each email is from a parent, student, teacher or someone else.
 3. Looks for worrying words and puts those emails at the top at once, even before a reply is written.
 4. Writes a reply, lists what you need to do, and adds anything you're invited to to your schedule. Nobody is told you're coming until you send the reply.

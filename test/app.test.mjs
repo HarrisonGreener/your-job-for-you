@@ -654,3 +654,34 @@ test('Outlook emails are read, and a reply goes only to the sender, from the acc
   const mime = Buffer.from(out[0][2].body, 'base64').toString(); assert.match(mime, /^To: pat@example\.com\r\n/); assert.match(mime, /In-Reply-To: <m1>/); assert.match(Buffer.from(mime.split('\r\n\r\n')[1], 'base64').toString(), /I will find out/);
   const again = addItem({ agent: 'inbox', key: 'ol2', action: 'send_email', title: 't', summary: '', source: 'x', draft: 'Hi', meta: { ...i.meta } }); sent = [{ sentDateTime: '2026-12-02T08:00:00Z' }]; await assert.rejects(R.approve(again, {}), /already been answered/);
 });
+
+test('older emails are sorted from both accounts without AI, and only get a reply when asked', async t => {
+  const O = await import('../js/older.js'), { saveOlder, D } = await import('../js/db.js'), had = D.older; saveOlder([]);
+  real(t); t.after(() => { config.outlook = null; config.ai = false; saveOlder(had); }); removeInputs(i => i.input === 'email'); removeItems(i => i.agent === 'inbox');
+  setFiles({ 'staff.csv': 'name,role,email\nSam Das,Head of Maths,s.das@school.sg', 'students.csv': 'name,year,class,student_email,parent_email\nBen Low,10,10C,s1234567@school.sg,low@gmail.com' });
+  config.google = { linked: true }; config.outlook = { linked: true }; const asked = [], calls = [], day = 864e5, ago = n => Date.now() - n * day;
+  const g = { g1: ['Mrs Low <low@gmail.com>', 'Trip', 40, []], g2: ['Shop <hi@shop.example>', 'Sale', 41, [{ name: 'List-Id', value: 'x' }]], g3: ['Mrs Low <low@gmail.com>', 'New', 1, []] };
+  const m = mock.method(globalThis, 'fetch', async (u, o) => {
+    const b = JSON.parse(o.body), json = x => Response.json({ json: true, text: JSON.stringify(x) });
+    if (u === '/local/ask') { asked.push(JSON.stringify(b)); return reply(b.schema.properties.corrected_text ? { problems: [], corrected_text: '' } : answer({ reply: 'Dear Mrs Low,\n\nThank you.', actions: [] })); }
+    const url = new URL(b.url), q = url.searchParams; calls.push(b.method ?? 'GET');
+    if (u === '/local/google/call') {
+      const id = url.pathname.match(/messages\/(\w+)/)?.[1]; if (!id) return json(url.pathname.endsWith('/messages') ? q.get('pageToken') ? { messages: [{ id: 'g2' }, { id: 'g3' }] } : { messages: [{ id: 'g1' }], nextPageToken: 'p2' } : {});
+      const [from, subject, days, more] = g[id]; return json({ threadId: 't' + id, internalDate: String(ago(days)), snippet: 'It&#39;s about the trip', labelIds: id === 'g3' ? ['UNREAD'] : [], payload: { mimeType: 'text/plain', body: { data: Buffer.from('The whole email').toString('base64url') }, headers: [{ name: 'From', value: from }, { name: 'Subject', value: subject }, { name: 'Message-ID', value: '<m>' }, ...more] } });
+    }
+    const row = (id, address, subject, n) => ({ id, conversationId: 'c', subject, from: { emailAddress: { name: 'N ' + id, address } }, receivedDateTime: new Date(ago(n)).toISOString(), bodyPreview: id === 'o3' ? 'I want to kill myself' : 'Hello', isRead: true });
+    if (q.get('$skip') === '0') return json({ value: [row('o1', 's.das@school.sg', 'Homework', 20), row('o2', 'no-reply@bank.example', 'x', 21), ...Array.from({ length: 98 }, (_, n) => row('f' + n, 'a' + n + '@museum.org', 'Visit', 30))] });
+    return json({ value: [row('o3', 's1234567@school.sg', 'Help', 60)] });
+  }); t.after(() => m.mock.restore());
+  let next = null, pages = 0; do { const x = await routes['older/sort']({ days: 90, next }); next = x.next; pages++; } while (next && pages < 9);
+  assert.equal(pages, 4); const all = routes.older({}); assert.equal(all.total, 101); assert.deepEqual(all.counts, { parent: 1, student: 1, staff: 1, other: 98 });
+  assert.equal(asked.length, 0, 'sorting never uses ChatGPT'); assert.equal(listItems(i => i.agent === 'inbox').length, 0); assert.ok(calls.every(c => c === 'GET'));
+  assert.equal(routes.older({ kind: 'staff' }).items[0].dept, 'Maths'); assert.equal(routes.older({ kind: 'student' }).items[0].worry, true); assert.equal(routes.older({ q: 'mrs trip' }).items[0].snippet, "It's about the trip"); assert.equal(all.items.length, 50);
+  assert.equal((await routes['older/sort']({ days: 90, next: null })).added, 0, 'never twice'); await assert.rejects(async () => routes['older/sort']({ days: 5 }), /how far back/);
+  // Context: a new email from the same person, and nobody else's
+  assert.deepEqual(O.earlierFrom('LOW@gmail.com').map(x => x.subject), ['Trip']); config.ai = true;
+  addInput('email', 'ctx1', { from_name: 'Mrs Low', from_email: 'low@gmail.com', subject: 'Again', body: 'Any news?' }); await R.runAgent('inbox'); assert.match(asked[0], /earlier_emails/); assert.match(asked[0], /about the trip/); assert.ok(!/Homework|kill/.test(asked[0].match(/earlier_emails.{0,300}/)[0]));
+  assert.equal((await routes['older/read']({ key: 'gmail:g1' })).text, 'The whole email'); const got = await routes['older/reply']({ key: 'gmail:g1' }); const i = getItem(got.id); assert.deepEqual([i.status, i.meta.via, i.meta.threadId, i.meta.to], ['pending', 'gmail', 'tg1', 'low@gmail.com']); assert.ok(calls.every(c => c === 'GET'));
+  assert.equal(routes.older({}).total, 100); assert.equal(routes.older({ q: 'mrs' }).total && routes.older({ q: 'mrs' }).found, 0);
+  assert.ok(routes.people().some(p => p.email === 'a3@museum.org')); routes['older/clear'](); assert.equal(routes.older({}).total, 0);
+});

@@ -2,7 +2,7 @@ import { config, device } from './config.js';
 import * as store from './store.js';
 
 // One school's work. The sample and the real school are stored apart, so a made-up item can never reach a real parent.
-const blank = () => ({ seq: 0, inputs: [], items: [], log: [], agents: {}, marks: [], rubrics: [], examples: [], experts: [], schedule: [], unscheduled: [], agenda: [], todos: [], settings: {}, files: null });
+const blank = () => ({ seq: 0, inputs: [], older: [], items: [], log: [], agents: {}, marks: [], rubrics: [], examples: [], experts: [], schedule: [], unscheduled: [], agenda: [], todos: [], settings: {}, files: null });
 export let D = blank();
 let keep = false, timer, onError = () => {};
 const copy = x => x && structuredClone(x), now = () => new Date().toISOString();
@@ -66,6 +66,7 @@ export function addInput(kind, key, value) {
   D.inputs.push(copy({ ...value, id: ++D.seq, input: kind, key })); save(); return 1;
 }
 export function removeInputs(test) { D.inputs = D.inputs.filter(x => !test(x)); save(); }
+export function saveOlder(list) { D.older = list; save(); }
 export const hasInput = key => D.inputs.some(x => x.key === key);
 export const listInputs = kind => copy(D.inputs.filter(x => x.input === kind));
 /** Rubrics written for one piece of work and approved. The id is the approved item's id. */
