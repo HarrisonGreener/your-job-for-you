@@ -692,5 +692,6 @@ test('a new reply is given what was said before, both sides, and only with that 
   old('pat@example.com', 'Can she go?', 'Yes, on Friday.', 'done'); old('pat@example.com', 'x', 'NEVERSENT', 'rejected'); old('kim@example.com', 'KIMSECRET', 'KIMREPLY', 'done');
   assert.deepEqual(earlierFrom('Pat@example.com').map(x => [x.starts, x.your_reply]), [['Can she go?', 'Yes, on Friday.']]);
   const sent = chatgpt(t, answer({ reply: 'Hello' }), { problems: [], corrected_text: '' }); addInput('email', 'talk1', { from_name: 'Pat', from_email: 'pat@example.com', subject: 'Trip', body: 'What time?' }); await R.runAgent('inbox');
+  const made = listItems(i => i.agent === 'inbox' && i.status === 'pending')[0]; assert.deepEqual(made.meta.earlier.map(x => x.your_reply), ['Yes, on Friday.'], 'the draft remembers what it was given'); assert.deepEqual(routes.earlier({ email: 'kim@example.com' }).map(x => x.your_reply), ['KIMREPLY']); assert.deepEqual(routes.earlier({ email: 'nobody@example.com' }), []);
   const all = JSON.stringify(sent); assert.match(all, /Yes, on Friday/); assert.ok(!/KIMSECRET|KIMREPLY|NEVERSENT/.test(all));
 });

@@ -114,7 +114,7 @@ export const agents = [
           ...(CLUB.test(`${m.subject} ${m.body}`) && s.clubs.length && { clubs: clubs(s).map(({ flags, places, signed_up, ...c }) => ({ ...c, ...(from === 'staff' ? { places, signed_up, to_sort_out: flags } : places != null && signed_up != null && { full: signed_up >= places }) })) }),
           ...(OPTION.test(`${m.subject} ${m.body}`) && s.courses.length && { courses_offered: s.courses }),
         },
-        email: { to: m.from_email, subject: /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`, threadId: m.threadId, messageId: m.messageId, received: m.received, via: m.key?.match(/^(gmail|outlook):/)?.[1], ...(m.at && { at: m.at }) }, kids: from === 'parent' ? [...new Set(about.map(x => x.name))] : [],
+        email: { to: m.from_email, subject: /^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`, threadId: m.threadId, messageId: m.messageId, received: m.received, via: m.key?.match(/^(gmail|outlook):/)?.[1], ...(m.at && { at: m.at }), earlier }, kids: from === 'parent' ? [...new Set(about.map(x => x.name))] : [],
         person, known: sure, how, body: m.body, sample: m.sample, sent: schoolNow(m.received ? new Date(m.received) : undefined).date,
       };
     }),

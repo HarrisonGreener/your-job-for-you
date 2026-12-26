@@ -21,7 +21,7 @@ import { addFile, blankSheet, loadSamples, parseCsv, removeFile, sampleSheet, sc
 import { googleLinked } from './google.js';
 import { checkMail, mailLinked, sender } from './mail.js';
 import { outlookLinked } from './outlook.js';
-import { older, PERIODS, readOlder, sortOlder, takeOlder } from './older.js';
+import { earlierFrom, older, PERIODS, readOlder, sortOlder, takeOlder } from './older.js';
 import { local } from './local.js';
 import * as store from './store.js';
 
@@ -116,6 +116,8 @@ export const routes = {
     return { message: !role ? 'Role removed.' : dept ? `Saved. They\u2019re now under ${dept}.` : 'Saved.', moved };
   },
   /** The user's own note about someone. It's only ever shown in the app, so nothing that writes to ChatGPT or sends an email may read it. */
+  /** What the next reply to someone would be given about earlier emails. Exactly what goes to ChatGPT, before names are swapped out. */
+  earlier: b => earlierFrom(need(b.email, 'The email address', 200)),
   note: b => {
     const email = need(b.email, 'The email address', 200).toLowerCase(), text = String(b.text ?? '').trim().slice(0, 4000), { [email]: old, ...rest } = setting('private_notes', {});
     setSetting('private_notes', text ? { ...rest, [email]: text } : rest);

@@ -37,7 +37,7 @@ It's set up for a private school in Singapore teaching GCSE and A-level. It foll
 - **New inbox.** All your emails in one list, newest first, with tabs for Urgent, Parents, Students, Staff and Others.
 - **New helpers:** homework timetable, learning support plans, option choices, and clubs and programmes.
 - **Roles for staff.** Choose a role for each teacher who emails you, and they go into the right department. Students and parents don't need one.
-- **Remembers earlier emails.** New replies take into account what you and that person said before.
+- **Remembers earlier emails.** New replies take into account what you and that person said before, and you can see what was used.
 - **Sort older emails.** Put emails from up to a year ago into categories, without using ChatGPT.
 - **Outlook.** It now works with Outlook (Microsoft 365) as well as Gmail.
 - **Private notes.** Keep your own notes on each person. Only you see them.
@@ -63,6 +63,7 @@ Shows what needs you today, most important first, with your to-do list and what'
 - **Sorts them** into parents, students, staff and others, with urgent and worrying ones first.
 - **Keeps your private notes.** Choose **Add a private note** on any email, and it shows each time that person writes. It's never put in a reply or sent to ChatGPT.
 - **Remembers earlier emails with each person.** Before it writes a reply, it looks at up to three earlier emails between you, including replies you approved in the app. It never mixes in anyone else's emails.
+- **Shows you what it remembered.** Open an email and choose **Earlier emails the AI used** to see exactly what it was given. You can also look anyone up in **Settings > Who's who**.
 - **Sorts older emails too.** Under **Older**, it puts past emails into parents, students, staff and others. Search them, and ask for a reply to any of them.
 - **Shows them newest first,** like Gmail. Tabs at the top narrow the list to Urgent, Parents, Students, Staff or Others.
 - **Splits them by department.** Under **Students** or **Staff**, choose one such as Maths, Science or Learning support. You can move an email if it picks the wrong one.
