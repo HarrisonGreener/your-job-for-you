@@ -153,7 +153,8 @@
      "name": "Year 7 skills and vocabulary.pdf",
      "text": "What Year 7 should be able to do\n\nReading: find information, retrieve a short quotation, say what a word suggests.\nWriting: plan with a simple grid, write in paragraphs, vary sentence openings.\nSpeaking: read aloud clearly and give one reason for an opinion.\n\nKey words for the year\nsimile, metaphor, personification, alliteration, stanza, narrator, setting, character, evidence\n\nLength of tasks\nReading passages: 150 to 300 words. Written answers: one to three sentences, building to one paragraph. Extended writing: up to 300 words with a planning step."
     }
-   ]
+   ],
+   "course": "English"
   },
   {
    "name": "Year 8 Science",
@@ -166,7 +167,8 @@
      "name": "Year 8 science plan.pdf",
      "text": "Year 8 Science: what we teach\n\nTerm 1: Cells and organs\nParts of a cell, tissues and organs, using a microscope.\n\nTerm 2: Forces and motion\nBalanced and unbalanced forces, speed, distance and time graphs. Students calculate speed using speed = distance divided by time, in metres per second.\nFinal task: plan and write up a fair test with a trolley.\n\nTerm 3: Mixtures\nDissolving, filtering and evaporation.\n\nKey words\nforce, newton, friction, speed, distance, graph, variable, fair test"
     }
-   ]
+   ],
+   "course": "Science"
   },
   {
    "name": "GCSE English Literature",
@@ -179,6 +181,22 @@
     {
      "name": "GCSE Literature curriculum.pdf",
      "text": "GCSE English Literature: what we teach\n\nYear 10, Term 1: An Inspector Calls\nResponsibility, class and generations. How Priestley presents Mr Birling, Sheila and the Inspector. Stage directions and dramatic irony.\n\nYear 10, Term 2: Power and conflict in Macbeth\nAmbition, kingship, guilt and the supernatural. How Macbeth and Lady Macbeth change. Soliloquy, imagery of blood and sleep.\nAssessment: one timed essay.\n\nYear 11, Term 1: Poetry anthology\nComparing how two poets present an idea.\n\nYear 11, Term 2: Revision\nTimed essays on every text. Unseen poetry."
+    }
+   ],
+   "course": "English Literature"
+  },
+  {
+   "name": "GCSE English Language",
+   "course": "English Language",
+   "years": [
+    10,
+    11
+   ],
+   "notes": "Always include a short plan and a check list before students write.",
+   "docs": [
+    {
+     "name": "GCSE Language curriculum.pdf",
+     "text": "GCSE English Language: what we teach\n\nPersuasive writing\nStudents write letters, speeches and articles that persuade a named audience. They learn to choose a clear view, order their reasons and answer the other side. They practise openings, linking words and a strong ending.\n\nDescriptive writing\nStudents describe a place or a moment. They choose a few exact details and vary their sentences.\n\nReading unseen texts\nStudents read two short texts, find evidence and compare the writers’ views."
     }
    ]
   },
@@ -194,7 +212,8 @@
      "name": "A-level Literature curriculum.pdf",
      "text": "A-level English Literature: what we teach\n\nYear 12, Term 1: Frankenstein\nNarrative frames, isolation, ambition and the Gothic. Reading short pieces of criticism and arguing with them.\n\nYear 12, Term 2: Comparing poetry\nForm, voice and structure across a selection of poems.\n\nYear 13, Term 1: Coursework\nA comparative essay on two texts, with the student’s own question.\n\nYear 13, Term 2: Revision\nUnseen prose and full timed papers."
     }
-   ]
+   ],
+   "course": "English Literature"
   }
  ]
 }

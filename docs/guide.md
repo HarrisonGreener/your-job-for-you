@@ -105,20 +105,18 @@ Do the same for **Staff** and **Timetable** when you have time. Those let the ap
 
 **To type it in yourself:** click **Type it in** instead. Fill in the day, times, class and room, and click **Add a line** for each lesson. Then do steps 5 and 6.
 
-### Step 7: Add an expert for each year group
+### Step 7: Give the experts your curriculum
 
-An **expert** makes worksheets, homework and quizzes for one year group. You give it that year's curriculum, and it reads it before it makes anything.
+An **expert** makes worksheets, homework and quizzes for one course and year, such as Year 8 Geography. They're already there for every course in every year. Each one needs your curriculum, so that its work follows what you teach.
 
 1. Click **Create work**, then **Experts** at the top.
-2. Click **Add an expert**.
-3. Tick the year group. You can give it a name, such as **Year 7 Science**.
-4. In the last box, add anything it should always do, such as "Always include a word bank". You can leave this empty.
-5. Click **Add expert**.
-6. Click **Add PDFs or other files** and choose that year's curriculum, schemes of work and good examples. You can choose several at once.
+2. Choose the year.
+3. Click a subject.
+4. Click **Add PDFs or other files** and choose that class's curriculum.
 
-For Years 1 to 6, open **Primary years** first.
+You only need to do this once for each one. Start with the classes you need most, and add the others when you're ready. Years 10 and 11 share an expert for each GCSE, and so do Years 12 and 13 for each A-level.
 
-Do this again for each year group. Years 10 and 11 can share an expert, and so can Years 12 and 13.
+**To make some work,** click **Create work**, choose the year, then choose the subject. That expert takes over.
 
 **From an email:** when a teacher asks for work, click **Create it** on their email. If the class, student or topic makes it clear, the right expert is already chosen and it says why. You can change it.
 
@@ -193,8 +191,8 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 
 | I want to... | Do this |
 |---|---|
-| Make a worksheet | **Create work > New**. Choose the expert for that year, say what you need and click **Write it** |
-| Add or update a year group's curriculum | **Create work > Experts**, then open the expert |
+| Make a worksheet | **Create work > New**. Choose the year and the subject, say what you need and click **Write it** |
+| Add or update a class's curriculum | **Create work > Experts**. Choose the year, then open the subject |
 | Give every expert the same instructions | **Create work > Experts > Instructions every expert follows** |
 | Make work easier to use for a student with learning support | Tick **Adapt it for learning support** when you ask for the work |
 | See how one department is doing | **Departments**, then choose it |
@@ -249,7 +247,7 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 | Word | What it means |
 |---|---|
 | **Agent** | One of the 19 AI helpers. Each does one part of the job |
-| **Expert** | A helper that makes work for one year group, using the documents you gave it |
+| **Expert** | A helper that makes work for one course and year, using the documents you gave it |
 | **Approve** | Say yes to a draft. For an email, this sends it |
 | **CSV** | A simple kind of spreadsheet file. Excel and Google Sheets can both make one |
 | **Rubric** | The list of what earns marks in a piece of work |

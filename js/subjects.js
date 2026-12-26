@@ -61,7 +61,7 @@ export function departments(s) {
 }
 /** Students with a support plan, soonest review first. */
 export const supported = s => s.support.filter(x => x.name).map(x => ({ ...x, dept: supportDept(x), year: yearIn(`Year ${x.year}`) ?? x.year })).sort((a, b) => (a.review_date || '9').localeCompare(b.review_date || '9'));
-const inYears = (years, y) => !y || !/\d/.test(years ?? '') || String(years).split(/[,;&]|\band\b/).some(p => { const [a, b = a] = p.match(/\d+/g)?.map(Number) ?? []; return y >= a && y <= b; });
+export const inYears = (years, y) => !y || !/\d/.test(years ?? '') || String(years).split(/[,;&]|\band\b/).some(p => { const [a, b = a] = p.match(/\d+/g)?.map(Number) ?? []; return y >= a && y <= b; });
 /** The school's own record of a course for that year, such as which exam board it follows. The longest matching name wins. */
 export const courseFor = (s, text, year) => { const t = low(text); return s.courses.filter(c => c.course && has(t, low(c.course)) && inYears(c.years, year)).sort((a, b) => b.course.length - a.course.length)[0]; };
 /** Every club, with anything that needs sorting out. */

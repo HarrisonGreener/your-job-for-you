@@ -53,15 +53,15 @@ const tidyRubric = (rubric = []) => rubric.map((c, i, all) => ({
 
 /** Shown in the made-up school when someone asks for work, so they can see each step. ChatGPT writes the real thing. */
 function exampleWork(q, year, x, read) {
-  const old = year >= 12, exam = year >= 10 && !old, topic = q.topic, key = topic.toLowerCase().match(/[a-z]{5,}/g) ?? [];
+  const old = year >= 12, exam = year >= 10 && !old, writing = /english|literature|drama/i.test(`${x?.course ?? ''} ${x?.name ?? q.course}`), topic = q.topic, key = topic.toLowerCase().match(/[a-z]{5,}/g) ?? [];
   const from = read?.docs.map(d => ({ name: d.name, text: d.text.split(/\n\n+/).find(p => key.some(k => p.toLowerCase().includes(k))) })).find(d => d.text);
-  const tasks = old ? ['Write one sentence that sums up your view.', 'Choose two short passages that support it and one that challenges it.', 'Explain how form or structure shapes the reader\u2019s response in one of them.', 'Write a paragraph that argues with a different reading.']
+  const tasks = !writing ? [`Write down three things you already know about ${topic}.`, 'Give one example, and explain it to a partner.', 'Answer a question on this step by step. Show how you got there.', old || exam ? 'Give a reason for and against, then decide which is stronger.' : 'Write one question you still have. How could you find out?'] : old ? ['Write one sentence that sums up your view.', 'Choose two short passages that support it and one that challenges it.', 'Explain how form or structure shapes the reader\u2019s response in one of them.', 'Write a paragraph that argues with a different reading.']
     : exam ? ['List three things you already know.', 'Find two short quotations that would help you answer a question on this.', 'Choose one word from a quotation. What does it suggest, and why might the writer have chosen it?', 'Plan an essay in five minutes, then write the first paragraph.']
     : ['Talk to a partner. What do you already know?', 'Find or think of one good example. Write it down.', 'Finish this sentence: "This makes me picture... because..."', 'Write three sentences of your own. Use one word from the word bank.'];
   return {
     summary: x ? `An example made by ${x.name} for Year ${year}.${from ? ` It used "${from.name}".` : ''}` : `An example for Year ${year}.`,
     document: `${topic}\nYear ${year} ${q.type.toLowerCase()}\n\nName:                         Date:\n\n${tasks.map((t, n) => `${n + 1}. ${t} (${n === 3 ? 4 : 2} marks)`).join('\n\n')}`,
-    teacher_notes: `This is an example, so you can see how it works. ChatGPT writes the real one once you sign in.${from ? `\n\nWhat the expert found in "${from.name}"\n${from.text}` : ''}${x?.notes ? `\n\nWhat you told it to always do\n${x.notes}` : ''}`,
+    teacher_notes: `This is an example, so you can see how it works. ChatGPT writes the real one once you sign in.${from ? `\n\nWhat the expert found in "${from.name}"\n${from.text}` : ''}${x?.notes ? `\n\nWhat it always does\n${x.notes}` : ''}`,
     checks: [], rubric: [{ code: 'R1', name: 'Finding and choosing', max: 4, bands: '3-4: chooses well and says why. 1-2: makes a simple choice.' }, { code: 'R2', name: 'Explaining and writing', max: 6, bands: '5-6: clear and developed. 3-4: clear in places. 1-2: a simple attempt.' }],
   };
 }

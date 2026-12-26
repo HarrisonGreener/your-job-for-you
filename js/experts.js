@@ -29,28 +29,63 @@ export function levelWarnings(year, text) {
 const tidy = (t, max) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 export const MAX_TEXT = 400_000; const ROOM = 1_500_000;
 export const listExperts = () => D.experts.map(({ docs, ...x }) => ({ ...x, docs: docs.map(({ id, name, text, cut, added }) => ({ id, name, size: text.length, cut: !!cut, added })) }));
-export const getExpert = id => D.experts.find(x => x.id === Number(id));
+/** What makes work good in each subject. An expert starts with this, and the user can change it. */
+const CRAFT = [
+  [/english|literature|language arts/i, 'Use a short extract where it helps. Ask for evidence from the text and how the writer\u2019s choices work. Include some of the students\u2019 own writing.'],
+  [/math|statistic/i, 'Start with one worked example. Move from practice to problems with words, then one that needs reasoning. Check every answer, and show full working in the teacher notes.'],
+  [/computer|computing|artificial intelligence/i, 'Mix explaining with doing. Include reading code or tracing steps before writing any. Test every piece of code by hand and give the expected output.'],
+  [/science|biology|chemistry|physics/i, 'Link ideas to a practical or something real. Use correct units and keywords. Include reading data, and list the safety points for any practical.'],
+  [/geography/i, 'Use a named place, and a map, graph or figures described in words. Ask for causes, effects and a judgement.'],
+  [/history|politic/i, 'Give a source or a clear account to work from. Ask about cause, change and how far students agree. Use correct dates, and show more than one view.'],
+  [/econom|business/i, 'Use a short real-life case. Include a calculation or a diagram described in words, then ask for a judgement with reasons.'],
+  [/psycholog/i, 'Name the study or theory, and separate what was found from what it might mean. Handle sensitive topics with care.'],
+  [/mandarin|chinese|french|spanish|language/i, 'Cover reading, writing, listening or speaking. Give the vocabulary first, with English meanings. Build from words to sentences, and keep grammar at this level.'],
+  [/\bart\b|art and design/i, 'Give a practical task with an artist or technique to study. Ask students to explain their choices. List the materials.'],
+  [/design|technology/i, 'Start from a user or a problem. Cover research, design, making and testing. List materials and safety points.'],
+  [/drama|theatre/i, 'Include something to perform, and time to discuss it. Ask how voice, movement and staging affect an audience.'],
+  [/music/i, 'Combine listening, playing and composing. Use the correct musical words, and give choices for different instruments.'],
+  [/physical|\bpe\b|sport/i, 'Say what space and kit is needed. Include a warm-up, a version for different abilities, and safety points. For theory, use examples from sport.'],
+  [/pshm?e|wellbeing/i, 'Keep it calm and respectful. Use made-up examples, never ask students to share private things, and say where they can get help.'],
+];
+export const craftFor = course => CRAFT.find(([re]) => re.test(course))?.[1] ?? 'Use clear steps, a real-life example, and time for students to explain their thinking.';
+const same = (a, b) => String(a) === String(b);
+export const autoId = (course, years, programme) => `a:${programme ? 'p' : 'c'}:${years.join('-')}:${course}`;
+export const isAuto = id => /^a:[cp]:[\d-]+:./.test(String(id));
+/** The name of a ready-made expert, such as "Year 8 Geography" or "GCSE Geography". */
+export function autoName(id) {
+  const [, kind, y, ...rest] = String(id).split(':'), years = y.split('-').map(Number), course = rest.join(':'), plain = course.replace(/^(I?GCSE|A[- ]level)\s+/i, '');
+  return kind === 'c' && years[0] >= 10 ? `${years[0] >= 12 ? 'A-level' : 'GCSE'} ${plain}` : `Year ${years.join(' and ')} ${course}`;
+}
+function auto(id) {
+  if (!isAuto(id)) return undefined;
+  const [, , y, ...rest] = id.split(':'), years = y.split('-').map(Number), course = rest.join(':').slice(0, 80); if (!years.every(n => YEARS.includes(n))) return undefined;
+  return { id, name: autoName(id), years, course, notes: craftFor(course), docs: [] };
+}
+export const getExpert = id => D.experts.find(x => same(x.id, id)) ?? auto(id);
+/** A ready-made expert is stored the first time it's changed. */
+const keep = id => { const x = getExpert(id); if (x && !D.experts.includes(x)) saveExperts([...D.experts, x]); return D.experts.find(e => same(e.id, id)); };
 /** Returns what's wrong, or the expert's id. */
-export function saveExpert({ id, name, years, notes }) {
+export function saveExpert({ id, name, years, notes, course }) {
+  if (isAuto(id)) { const x = keep(id); if (!x) return { problem: 'That expert no longer exists.' }; saveExperts(D.experts.map(e => e === x ? { ...x, notes: String(notes ?? '').trim().slice(0, 4000) } : e)); return { id }; }
   const list = [...new Set((years ?? []).map(Number))].filter(y => YEARS.includes(y)).sort((a, b) => a - b);
   if (!list.length) return { problem: 'Choose at least one year.' };
   if (new Set(list.map(levelOf)).size > 1) return { problem: 'Those years study at different levels. Make a separate expert for each level, so that nobody gets work meant for another year.' };
   const title = tidy(name, 60) || `Year ${list.join(' and ')}`;
-  if (D.experts.some(x => x.id !== Number(id) && x.name.toLowerCase() === title.toLowerCase())) return { problem: 'There is already an expert with that name.' };
-  const old = getExpert(id), x = { docs: [], ...old, id: old?.id ?? ++D.seq, name: title, years: list, notes: String(notes ?? '').trim().slice(0, 4000) };
+  if (D.experts.some(x => !same(x.id, id) && x.name.toLowerCase() === title.toLowerCase())) return { problem: 'There is already an expert with that name.' };
+  const old = getExpert(id), x = { docs: [], ...old, id: old?.id ?? ++D.seq, name: title, years: list, ...(course && { course }), notes: String(notes ?? '').trim().slice(0, 4000) };
   saveExperts(old ? D.experts.map(e => e === old ? x : e) : [...D.experts, x]); return { id: x.id };
 }
-export const removeExpert = id => saveExperts(D.experts.filter(x => x.id !== Number(id)));
+export const removeExpert = id => saveExperts(D.experts.filter(x => !same(x.id, id)));
 /** Adds documents for an expert to read. One with the same name, or the one named by `old`, is replaced and never read again. */
 export function addDocs(id, files, old) {
-  const x = getExpert(id); if (!x) return 'That expert no longer exists.';
+  const x = keep(id); if (!x) return 'That expert no longer exists.';
   const names = new Set(files.map(f => f.name)), docs = [...x.docs.filter(d => !names.has(d.name) && d.id !== Number(old)), ...files.map(f => ({ id: ++D.seq, name: tidy(f.name, 150), text: String(f.text).slice(0, MAX_TEXT), cut: !!f.cut || f.text.length > MAX_TEXT, added: new Date().toISOString() }))];
   if (docs.reduce((a, d) => a + d.text.length, 0) > ROOM) return 'That\u2019s too much for one expert. Remove a document, or make another expert.';
   saveExperts(D.experts.map(e => e === x ? { ...x, docs } : e));
 }
-export function removeDoc(id, doc) { const x = getExpert(id); if (x) saveExperts(D.experts.map(e => e === x ? { ...x, docs: x.docs.filter(d => d.id !== Number(doc)) } : e)); }
+export function removeDoc(id, doc) { const x = keep(id); if (x) saveExperts(D.experts.map(e => e === x ? { ...x, docs: x.docs.filter(d => d.id !== Number(doc)) } : e)); }
 /** Clears everything an expert has read, and what it picked up from changes to its earlier work. Its name, years and notes stay. */
-export const startAgain = id => saveExperts(D.experts.map(e => e.id === Number(id) ? { ...e, docs: [], since: D.seq } : e));
+export const startAgain = id => saveExperts(D.experts.map(e => same(e.id, id) ? { ...e, docs: [], since: D.seq } : e));
 
 const COMMON = new Set('about above after again also because been before being between both could does each english example from have here into know level make more most must need only other over pupils should some student students such task than that their them then there these they this those through topic unit using very were what when where which while will with work worksheet would year your'.split(' '));
 const words = t => [...new Set((String(t).toLowerCase().match(/[\p{L}']{4,}/gu) ?? []).map(w => w.replace(/'s$/, '').replace(/s$/, '')))].filter(w => !COMMON.has(w));
@@ -59,8 +94,14 @@ const yearsIn = t => [...new Set([...String(t ?? '').matchAll(/\bYear\s*(1[0-3]|
  * Who should make the work an email asks for, when the email makes that plain. Returns null if it doesn't.
  * Looks for one year or class, then for students it names, then for a topic that only one expert has documents about.
  */
-export function recommend({ topic, text, email, students = [] }) {
-  const knows = year => { const all = D.experts.filter(x => x.years.includes(year)); return { expert: all.length === 1 ? all[0].id : null, year }; };
+export function recommend({ topic, text, email, students = [], ready = [] }) {
+  // Within a year: the course it names, then the one whose documents cover the topic, then the only one there is.
+  const knows = year => {
+    const all = [...D.experts, ...ready].filter(x => x.years.includes(year)), one = list => list.length === 1 ? list[0].id : null, want = words(topic);
+    const names = t => { const hit = all.filter(x => x.course && new RegExp(`(?<![\\p{L}])${x.course.replace(/^(I?GCSE|A[- ]level)\s+/i, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu').test(t)), most = Math.max(...hit.map(x => x.course.length)); return one(hit.filter(x => x.course.length === most)); };
+    const covers = want.length ? D.experts.filter(x => x.years.includes(year) && (has => want.every(w => has.has(w)))(new Set(words(x.docs.map(d => d.text).join(' '))))) : [];
+    return { expert: names(`${topic ?? ''} ${text ?? ''}`) ?? names(String(email ?? '')) ?? one(covers) ?? one(all), year };
+  };
   for (const t of [`${topic ?? ''} ${text ?? ''}`, email]) { const y = yearsIn(t); if (y.length === 1) return { ...knows(y[0]), why: `it\u2019s for Year ${y[0]}` }; if (y.length) return null; }
   const low = String(email ?? '').toLowerCase(), named = students.filter(s => s.name && low.includes(s.name.toLowerCase())), y = [...new Set(named.map(s => yearIn(`Year ${s.year}`) ?? yearIn(s.class)).filter(Boolean))];
   if (y.length === 1) return { ...knows(y[0]), why: `${named[0].name} is in Year ${y[0]}` }; if (y.length) return null;

@@ -37,6 +37,7 @@ It's set up for a private school in Singapore teaching GCSE and A-level. It foll
 - **New inbox.** All your emails in one list, newest first, with tabs for Urgent, Parents, Students, Staff and Others.
 - **New helpers:** homework timetable, learning support plans, option choices, and clubs and programmes.
 - **Roles for staff.** Choose a role for each teacher who emails you, and they go into the right department. Students and parents don't need one.
+- **An expert for every course in every year.** Choose the year and the subject, and the right one takes over.
 - **A page for each person.** See their past emails and which ones the AI used. New replies take them into account.
 - **Sort older emails.** Put emails from up to a year ago into categories, without using ChatGPT.
 - **Outlook.** It now works with Outlook (Microsoft 365) as well as Gmail.
@@ -77,12 +78,13 @@ Shows what needs you today, most important first, with your to-do list and what'
 
 ### Create work
 - **Makes** worksheets, homework, essay questions, reading tasks, quizzes, practice papers and revision guides, each with teacher notes.
-- **Works for every subject.** Choose the subject, or let the expert decide.
+- **Works for every subject** your school teaches.
 - **Adapts work for learning support.** Tick one box to get shorter steps, key words and worked examples, with the same aim.
 - **Always comes with a marking rubric.** Every piece of work for students gets one, including cover lessons and follow-up tasks. The app won't let you approve work without it.
 - **Keeps rubrics in their own tab.** Open **Create work > Rubrics** to find them by year group and download each one as its own PDF. Each rubric is written for the year the work is for, so a Year 7 rubric uses Year 7 skills and words.
 - **Checks the rubric too.** It tells you if any mark has no description.
-- **Experts for each year group.** Add one for any year from Year 1 to Year 13 and give it that year's curriculum PDFs. It reads them before it makes anything, and never reads another expert's documents.
+- **An expert for every course in every year,** from Year 1 to Year 13. Choose the year, then the subject, and that expert makes the work. They come from your own list of courses, and each one starts with teaching advice for its subject.
+- **Each expert learns your curriculum.** Give it that class's PDFs once. It reads them before it makes anything, and never reads another expert's documents. Until you do, it can still make work, but it warns you that the work isn't based on your curriculum.
 - **Keeps the level right.** It refuses requests such as GCSE work for Year 7, and warns you if finished work mentions another year or level.
 - **Picks the expert for you** when an email asks for work and makes the year, student or topic clear.
 - **Easy to update.** Replace a document when the curriculum changes, and the old one is forgotten straight away.
@@ -267,7 +269,7 @@ Don't want to link email? Skip this step and use **Paste an email** instead.
    More lists are optional: **Courses** (your departments and exam boards), **Clubs**, **Options** (GCSE and A-level choices), **Homework** and **Support**.
 5. Under **Handbook, policies and syllabus**, choose **Add files** and add yours as Word, PDF or text files. The app follows them, so add your parent handbook and your homework, assessment, behaviour, complaints and AI policies. The more you add, the better the drafts.
 6. Upload your timetable: open **Schedule**, choose **Upload your timetable (PDF)**, then **Upload a PDF or other file**. Check each line, choose how it repeats, then save. You can choose **Type it in** instead.
-7. Add an expert for each year group: open **Create work > Experts**, choose **Add an expert**, tick the year, then add that year's curriculum PDFs.
+7. Give the experts your curriculum: open **Create work > Experts**, choose a year, open a subject, then add that class's PDFs. Start with the classes you need most.
 8. In **Settings > How your emails end**, add your name, job title and anything else you want at the end of replies.
 
 **Tell it who's who.** In **Settings > Who's who**, type how teachers' and students' email addresses end, such as `school.edu` and `students.school.edu`. It then sorts every email by itself. Normal addresses, such as Gmail, count as parents, and other organisations go under Others. You can correct one person at any time.

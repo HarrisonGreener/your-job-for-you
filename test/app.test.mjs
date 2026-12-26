@@ -44,7 +44,7 @@ test('every agent runs on the sample school and has its own instructions', async
 });
 test('running again does not repeat work', async () => { for (const a of agents) assert.equal((await R.runAgent(a.id)).made, 0, a.id); });
 test('the made-up school shows the whole way from an email to finished work', async () => {
-  const todo = routes.state().todos.find(x => x.button === 'create_work' && x.suggest?.expert); assert.ok(todo, 'an email recommends an expert'); assert.equal(routes.state().experts.find(x => x.id === todo.suggest.expert).name, 'GCSE English Literature'); assert.equal(todo.suggest.year, 11);
+  const todo = routes.state().todos.find(x => x.button === 'create_work' && x.suggest?.expert); assert.ok(todo, 'an email recommends an expert'); assert.equal(routes.state().experts.find(x => x.id === todo.suggest.expert).name, 'GCSE English Language'); assert.equal(todo.suggest.year, 11);
   const seven = routes.state().experts.find(x => x.years.includes(7)); await routes.add({ kind: 'request', type: 'Worksheet', topic: 'Similes in nature poetry', year: 7, expert: seven.id });
   const i = newest(); assert.match(i.written_by, /Example answer/); assert.match(i.draft, /Year 7/); assert.match(i.meta.teacher_notes, /Poetry about nature/); assert.match(i.meta.teacher_notes, /word bank/); assert.equal(i.meta.rubric.reduce((a, c) => a + c.max, 0), 10); assert.deepEqual(i.meta.warnings, []);
   await assert.rejects(routes.add({ kind: 'email', from_name: 'x' }), /Sign in/);
@@ -698,4 +698,17 @@ test('a new reply is given what was said before, both sides, and only with that 
   assert.equal(made.meta.earlier.length, 6, 'the draft remembers what it was given'); assert.deepEqual(made.meta.earlier.map(x => x.key), seen.map(x => x.key));
   const p = routes['person/emails']({ email: 'pat@example.com' }); assert.deepEqual([p.name, p.messages.length, p.messages[0].text, p.messages[0].status], ['Pat', 13, 'What time?', 'pending']); assert.equal(p.messages.filter(x => x.used).length, 6); assert.equal(p.messages.find(x => x.key === 'worry').worry, true); assert.equal(p.messages.find(x => x.reply).reply, 'Yes, on Friday.'); assert.ok(!/KIM/.test(JSON.stringify(p)));
   assert.deepEqual(routes['person/emails']({ email: 'nobody@example.com' }).messages, []);
+});
+
+test('there is an expert for every course in every year', async t => {
+  real(t); const X = await import('../js/experts.js'), { readyExperts } = await import('../js/ready.js'), old = D.experts; t.after(() => { D.experts = old; config.ai = false; }); D.experts = [];
+  for (const y of X.YEARS) { const all = readyExperts([]).filter(x => x.years.includes(y)); assert.ok(all.length >= 10, 'Year ' + y); assert.equal(new Set(all.map(x => x.course)).size, all.length); assert.ok(all.every(x => X.getExpert(x.id).notes && X.getExpert(x.id).years.every(z => X.levelOf(z) === X.levelOf(y)))); }
+  setFiles({ 'courses.csv': 'course,department,years,exam_board,type\nGeography,Humanities,7-11,Cambridge,option\nA-level Geography,Humanities,12-13,,\nPSHE,Skills,7-13,,programme\nLatin: Reading,Languages,8,,' });
+  const list = () => routes.state().ready, name = y => list().filter(x => x.years.includes(y)).map(x => X.autoName(x.id)); assert.deepEqual(name(8), ['Year 8 Geography', 'Year 8 PSHE', 'Year 8 Latin: Reading']); assert.deepEqual(name(10), ['GCSE Geography', 'Year 10 and 11 PSHE']); assert.deepEqual(name(13), ['A-level Geography', 'Year 12 and 13 PSHE']); assert.ok(name(3).includes('Year 3 Maths'), 'years the list leaves out get the usual subjects');
+  const id = list().find(x => x.years[0] === 8 && x.course === 'Geography').id, sent = chatgpt(t, { summary: 's', document: 'Rivers', teacher_notes: 'n', checks: [], rubric: [{ code: 'R1', name: 'a', max: 4, bands: '1-4' }], sources: [], unsupported: [] }, undefined), before = list().length; config.ai = true;
+  assert.equal(D.experts.length, 0, 'nothing is stored until it is changed'); routes['expert/docs']({ id, files: [{ name: 'g.pdf', text: 'GEODOC rivers and coasts' }] }); assert.equal(D.experts.length, 1); assert.equal(list().length, before - 1, 'never listed twice');
+  await routes.add({ kind: 'request', type: 'Worksheet', topic: 'Rivers', expert: id, year: 8 }); assert.match(sent[0].input, /GEODOC/); assert.match(sent[0].input, /named place/); assert.match(sent[0].input, /Geography/); assert.equal(newest().meta.expert.name, 'Year 8 Geography');
+  await assert.rejects(routes.add({ kind: 'request', type: 'Worksheet', topic: 'Rivers', expert: id, year: 9 }), /only makes work for Year 8/); await assert.rejects(routes.add({ kind: 'request', type: 'Quiz', topic: 'x', expert: 'a:c:99:Magic', year: 8 }), /no longer exists/);
+  routes['expert/save']({ id, notes: 'MYNOTE' }); assert.equal(X.getExpert(id).notes, 'MYNOTE'); assert.equal(X.getExpert(id).docs.length, 1); routes['expert/remove']({ id }); assert.equal(D.experts.length, 0); assert.equal(X.getExpert(id).docs.length, 0); assert.equal(list().length, before);
+  const say = (topic, email) => X.recommend({ topic, text: '', email, ready: list() }); assert.equal(say('Coasts', 'A Geography worksheet for Year 8').expert, id); assert.deepEqual([say('Coasts', 'For Year 8 please').expert, say('Coasts', 'For Year 8 please').year], [null, 8], 'not guessed when several could do it');
 });

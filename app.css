@@ -155,3 +155,4 @@ html[data-size=large]{--z:1.15}html[data-size=largest]{--z:1.3}body{zoom:var(--z
 .past{padding:8px 0;overflow-wrap:anywhere}.past+.past{border-top:1px solid var(--line)}.past p{margin:2px 0}
 #older details:first-child,#person details:first-child{border-top:0;margin-top:0}#older details,#person details{margin-top:8px}#person summary{gap:10px}#person summary .grow{min-width:0;overflow-wrap:anywhere;color:var(--ink);font-weight:400}#person summary .small{display:block}#person .tag{white-space:nowrap}
 .card>.note-box:only-child{border-top:0;margin-top:0}#person details>p{margin:10px 0 4px}
+.foot{align-self:flex-end}.maker>div+div{margin-top:6px}
