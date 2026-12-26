@@ -36,6 +36,7 @@ It's set up for a private school in Singapore teaching GCSE and A-level. It foll
 - **New inbox.** All your emails in one list, newest first, with tabs for Urgent, Parents, Students, Staff and Others.
 - **New helpers:** homework timetable, learning support plans, option choices, and clubs and programmes.
 - **Roles for staff.** Choose a role for each teacher who emails you, and they go into the right department. Students and parents don't need one.
+- **Private notes.** Keep your own notes on each person. Only you see them.
 - **School rules built in:** reminders about school email hours, complaints, and tests that count.
 
 ## What it does
@@ -56,6 +57,7 @@ Shows what needs you today, most important first, with your to-do list and what'
 ### Emails
 - **Writes a calm reply to every email.** You edit it, then send it.
 - **Sorts them** into parents, students, staff and others, with urgent and worrying ones first.
+- **Keeps your private notes.** Choose **Add a private note** on any email, and it shows each time that person writes. It's never put in a reply or sent to ChatGPT.
 - **Shows them newest first,** like Gmail. Tabs at the top narrow the list to Urgent, Parents, Students, Staff or Others.
 - **Splits them by department.** Under **Students** or **Staff**, choose one such as Maths, Science or Learning support. You can move an email if it picks the wrong one.
 - **Lists what you need to do** from each one.

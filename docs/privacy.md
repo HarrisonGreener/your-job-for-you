@@ -42,3 +42,7 @@ Work handed in through Classroom is read only if it's a Google Doc. For Word or 
 - **PDFs** are made on your computer.
 
 You can see what an agent has learned, and make it forget, under **Settings > Your agents**.
+
+## Private notes
+
+Notes you add about a person stay in the app on your computer. You can also see them on a phone you've linked. They're never put in a reply or sent to ChatGPT.

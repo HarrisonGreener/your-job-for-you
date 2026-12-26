@@ -18,5 +18,5 @@ test('connecting ChatGPT deletes the whole made-up school', async t => {
   await start(); assert.equal(config.mode, 'sample'); await runAgent('inbox'); await flush(); assert.ok(made().length > 0, 'it was saved to begin with');
   const r = await routes['ai/ready'](); assert.ok(r.reload && r.discard); await new Promise(x => setTimeout(x, 400)); assert.deepEqual(made(), []);
   await start(); assert.equal(config.mode, 'real'); assert.equal(listItems().length, 0); const s = routes.state();
-  assert.deepEqual([s.pending, s.done, s.todos, s.away, routes.people(), routes.history().items], [[], [], [], [], [], []]); assert.equal(s.students, 0); assert.deepEqual(made(), []);
+  assert.deepEqual([s.pending, s.done, s.todos, s.away, routes.people(), routes.history().items, Object.keys(s.notes)], [[], [], [], [], [], [], []]); assert.equal(s.students, 0); assert.deepEqual(made(), []);
 });

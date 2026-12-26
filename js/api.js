@@ -59,6 +59,7 @@ export const routes = {
     title: device.title || 'Your Job For You', mode: config.mode, ai: config.ai, limit: config.limit, account: config.account, tz: config.tz, paused: setting('paused', false),
     students: own() ? school().students.length : null, google: { ready: !!config.google?.ready, linked: googleLinked() }, phone: config.account?.phone ?? {}, startup: config.account?.startup ?? {},
     pending: listItems(i => i.status === 'pending' || i.status === 'failed').sort((a, b) => (b.action === 'acknowledge') - (a.action === 'acknowledge') || (b.priority === 'urgent') - (a.priority === 'urgent') || a.id - b.id).map(withDept()),
+    notes: setting('private_notes', {}),
     roles: { ...Object.fromEntries(foundStaff(school(), listItems(i => i.agent === 'inbox')).map(x => [x.email, x.role])), ...setting('roles', {}), ...Object.fromEntries(school().staff.map(x => [x.email.toLowerCase(), x.role])) },
     done: listItems(kept).sort(newest).map(withDept()),
     endings: setting('endings', {}), away: away(school()), teachers: school().staff.map(x => x.name), subjects: departments(withFound()), departments: departmentNames(school()), supported: supported(school()), clubs: clubs(school()), options: optionCounts(school()), courses: [...new Set(school().courses.map(c => c.course).filter(Boolean))], ending: ending(), hours: hours(), quiet: quietUntil(), todos: openTodos().map(t => t.button === 'create_work' ? { ...t, suggest: recommend({ topic: t.topic, text: t.text, email: emailFor(t.item), students: school().students }) } : t), humanOnly, today: schoolNow().date, schedule: schedule(school()), asks: asks(school()), agenda: agenda(), pdf: { ...PLAIN, ...setting('pdf_style', {}) }, timetable: timetable(), repeats: repeats(), calendar: schedule(school(), 60), free: Object.fromEntries([15, 30, 60].map(n => [n, freeTimes(n, schedule(school()))])),
@@ -107,6 +108,12 @@ export const routes = {
     if (role) setSetting('people', { ...setting('people', {}), [email]: 'staff' });
     const moved = resort(m => m.from_email.toLowerCase() === email), dept = role && deptIn(role, school().courses);
     return { message: !role ? 'Role removed.' : dept ? `Saved. They\u2019re now under ${dept}.` : 'Saved.', moved };
+  },
+  /** The user's own note about someone. It's only ever shown in the app, so nothing that writes to ChatGPT or sends an email may read it. */
+  note: b => {
+    const email = need(b.email, 'The email address', 200).toLowerCase(), text = String(b.text ?? '').trim().slice(0, 4000), { [email]: old, ...rest } = setting('private_notes', {});
+    setSetting('private_notes', text ? { ...rest, [email]: text } : rest);
+    return { message: text ? 'Private note saved.' : 'Private note removed.' };
   },
   endings: b => {
     const clean = Object.fromEntries(['staff', 'student'].map(k => [k, endings(String(b[k] ?? '').slice(0, 500))])), all = [...clean.staff, ...clean.student];

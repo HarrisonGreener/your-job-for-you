@@ -626,3 +626,10 @@ test('a role given to someone who emailed puts them in their department, and goe
   assert.ok(routes.state().subjects.find(x => x.name === 'Maths').people.some(p => p.name === 'Lee Poe')); assert.equal(routes.state().roles['r.ong@school.sg'], 'Teacher of English');
   routes.person({ email: 'l.poe@school.sg', kind: 'parent' }); assert.ok(!('l.poe@school.sg' in routes.state().roles)); assert.throws(() => routes.role({ email: 'x', role: 'Head' }), /whole/);
 });
+
+test('a private note is kept for one person and never reaches ChatGPT or a reply', async t => {
+  real(t); removeInputs(i => i.input === 'email'); removeItems(i => i.agent === 'inbox'); routes.note({ email: 'Lee@school.sg', text: 'ZEBRANOTE prefers a call' }); assert.equal(routes.state().notes['lee@school.sg'], 'ZEBRANOTE prefers a call');
+  addInput('email', 'note1', { from_name: 'Lee Poe', from_email: 'lee@school.sg', subject: 'Hall', body: 'Is it free?' }); const sent = chatgpt(t, answer({ reply: 'Hi Lee' }), { problems: [], corrected_text: '' }); await R.runAgent('inbox');
+  assert.ok(sent.length && !/ZEBRANOTE/.test(JSON.stringify(sent))); assert.ok(!/ZEBRANOTE/.test(JSON.stringify(listItems())));
+  routes.note({ email: 'lee@school.sg', text: ' ' }); assert.ok(!('lee@school.sg' in routes.state().notes));
+});

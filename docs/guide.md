@@ -195,6 +195,7 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 | Make work easier to use for a student with learning support | Tick **Adapt it for learning support** when you ask for the work |
 | See how one department is doing | **Departments**, then choose it |
 | Use my school's own departments and exam boards | **Settings > Your lists**, then **Courses** |
+| Keep a note about someone that only you see | Open their email, then **Add a private note** |
 | See which clubs need sorting out | **Clubs and programmes** |
 | Plan a session for a club | **Clubs and programmes**, then **Plan a session** next to the club |
 | See who still has to choose their options | **Settings > Your lists**, add the **Options** list, then **Planning > Options > Run now** |
