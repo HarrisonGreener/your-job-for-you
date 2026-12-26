@@ -201,7 +201,8 @@ Most tabs have two parts. **To approve** is waiting for you. **Approved** is wha
 | Use my school's own departments and exam boards | **Settings > Your lists**, then **Courses** |
 | Sort emails from before you had the app | **Emails > Older**, then **Sort older emails**. This is recommended |
 | Find an old email | **Emails > Older**, then type in the search box |
-| See what the AI remembers about someone | Open their email, then **Earlier emails the AI used**. Or look them up in **Settings > Who's who** |
+| See everything someone has sent you | Open one of their emails, then **See all their emails**. Or look them up in **Settings > Who's who** |
+| See which past emails the AI used for a reply | Open the email, then **Earlier emails the AI used** |
 | Keep a note about someone that only you see | Open their email, then **Add a private note** |
 | See which clubs need sorting out | **Clubs and programmes** |
 | Plan a session for a club | **Clubs and programmes**, then **Plan a session** next to the club |

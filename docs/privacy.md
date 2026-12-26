@@ -59,9 +59,9 @@ You can see what an agent has learned, and make it forget, under **Settings > Yo
 
 ## Older emails
 
-**Sort older emails** runs on the computer and doesn't use ChatGPT. For each email it keeps the sender, date, subject and first 200 characters, for up to 2,000 emails. The rest is fetched only when the email is opened.
+**Sort older emails** runs on the computer and doesn't use ChatGPT. For each email it keeps the sender, date, subject and first 200 characters, for up to 2,000 emails. The rest is fetched only when the email is opened, or when it's used as background for a new reply. In that case up to 1,000 characters are kept.
 
-When the same person writes again, the first lines of up to three earlier emails between them and the user go to ChatGPT with the new one, with known names swapped out. This includes replies approved in the app. Nobody else's emails are included, and neither are replies sent from Outlook or Gmail directly. The user can see what was used by opening an email and choosing **Earlier emails the AI used**. That copy stays with the draft. **Empty this list** removes the older emails from the list, but not copies already kept with a draft.
+When the same person writes again, the start of up to six earlier emails between them and the user goes to ChatGPT with the new one, with known names swapped out. That's up to 600 characters of each email and 500 of each reply. Emails that look like a worry about someone's safety are left out, but that check can miss some. This includes replies approved in the app. Nobody else's emails are included, and neither are replies sent from Outlook or Gmail directly. The user can see what was used by opening an email and choosing **Earlier emails the AI used**. That copy stays with the draft. **Empty this list** removes the older emails from the list, but not copies already kept with a draft.
 
 ## Private notes
 

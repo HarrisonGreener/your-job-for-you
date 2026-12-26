@@ -680,18 +680,22 @@ test('older emails are sorted from both accounts without AI, and only get a repl
   assert.equal((await routes['older/sort']({ days: 90, next: null })).added, 0, 'never twice'); await assert.rejects(async () => routes['older/sort']({ days: 5 }), /how far back/);
   // Context: a new email from the same person, and nobody else's
   assert.deepEqual(O.earlierFrom('LOW@gmail.com').map(x => x.subject), ['Trip']); config.ai = true;
-  addInput('email', 'ctx1', { from_name: 'Mrs Low', from_email: 'low@gmail.com', subject: 'Again', body: 'Any news?' }); await R.runAgent('inbox'); assert.match(asked[0], /earlier_emails/); assert.match(asked[0], /about the trip/); assert.ok(!/Homework|kill/.test(asked[0].match(/earlier_emails.{0,300}/)[0]));
+  addInput('email', 'ctx1', { from_name: 'Mrs Low', from_email: 'low@gmail.com', subject: 'Again', body: 'Any news?' }); await R.runAgent('inbox'); assert.match(asked[0], /earlier_emails/); assert.match(asked[0], /The whole email/, 'reads more of an old email before replying'); assert.equal(D.older.find(x => x.key === 'gmail:g1').text, 'The whole email'); assert.ok(!/Homework|kill/.test(asked[0].match(/earlier_emails.{0,300}/)[0]));
   assert.equal((await routes['older/read']({ key: 'gmail:g1' })).text, 'The whole email'); const got = await routes['older/reply']({ key: 'gmail:g1' }); const i = getItem(got.id); assert.deepEqual([i.status, i.meta.via, i.meta.threadId, i.meta.to], ['pending', 'gmail', 'tg1', 'low@gmail.com']); assert.ok(calls.every(c => c === 'GET'));
   assert.equal(routes.older({}).total, 100); assert.equal(routes.older({ q: 'mrs' }).total && routes.older({ q: 'mrs' }).found, 0);
   assert.ok(routes.people().some(p => p.email === 'a3@museum.org')); routes['older/clear'](); assert.equal(routes.older({}).total, 0);
 });
 
 test('a new reply is given what was said before, both sides, and only with that person', async t => {
-  real(t); t.after(() => { config.ai = false; }); const { earlierFrom } = await import('../js/older.js'); removeInputs(i => i.input === 'email'); removeItems(i => i.agent === 'inbox');
-  const old = (to, body, draft, status) => { const id = addItem({ agent: 'inbox', key: 'was' + to + status, action: 'send_email', title: 'Trip', summary: '', source: `From: P <${to}>\nSubject: Trip\n\n${body}`, draft, meta: { to, received: 5 } }); updateItem(id, { status }); };
-  old('pat@example.com', 'Can she go?', 'Yes, on Friday.', 'done'); old('pat@example.com', 'x', 'NEVERSENT', 'rejected'); old('kim@example.com', 'KIMSECRET', 'KIMREPLY', 'done');
-  assert.deepEqual(earlierFrom('Pat@example.com').map(x => [x.starts, x.your_reply]), [['Can she go?', 'Yes, on Friday.']]);
-  const sent = chatgpt(t, answer({ reply: 'Hello' }), { problems: [], corrected_text: '' }); addInput('email', 'talk1', { from_name: 'Pat', from_email: 'pat@example.com', subject: 'Trip', body: 'What time?' }); await R.runAgent('inbox');
-  const made = listItems(i => i.agent === 'inbox' && i.status === 'pending')[0]; assert.deepEqual(made.meta.earlier.map(x => x.your_reply), ['Yes, on Friday.'], 'the draft remembers what it was given'); assert.deepEqual(routes.earlier({ email: 'kim@example.com' }).map(x => x.your_reply), ['KIMREPLY']); assert.deepEqual(routes.earlier({ email: 'nobody@example.com' }), []);
-  const all = JSON.stringify(sent); assert.match(all, /Yes, on Friday/); assert.ok(!/KIMSECRET|KIMREPLY|NEVERSENT/.test(all));
+  real(t); t.after(() => { config.ai = false; saveOlder([]); }); const { earlierFrom } = await import('../js/older.js'), { saveOlder } = await import('../js/db.js'); saveOlder([]); removeInputs(i => i.input === 'email'); removeItems(i => i.agent === 'inbox');
+  const old = (to, body, draft, status, title = 'Trip', received = 5) => { const id = addItem({ agent: 'inbox', key: 'was' + to + title + status, action: 'send_email', title, summary: '', source: `From: P <${to}>\nSubject: ${title}\n\n${body}`, draft, meta: { to, received } }); updateItem(id, { status }); };
+  old('pat@example.com', 'Can she go?', 'Yes, on Friday.', 'done'); old('pat@example.com', 'Second thoughts', 'NEVERSENT', 'rejected'); old('kim@example.com', 'KIMSECRET', 'KIMREPLY', 'done');
+  saveOlder([...Array.from({ length: 9 }, (_, n) => ({ key: 'o' + n, email: 'PAT@example.com', name: 'Pat', subject: 'News ' + n, snippet: 'Something else', at: 1000 + n, via: 'gmail' })), { key: 'worry', email: 'pat@example.com', name: 'Pat', subject: 'Trip', snippet: 'I want to kill myself', at: 2000, via: 'gmail' }]);
+  const seen = earlierFrom('Pat@example.com', { subject: 'Re: trip', body: 'What time?' });
+  assert.equal(seen.length, 6); assert.deepEqual(seen.filter(x => x.subject === 'Trip').map(x => x.your_reply), ['Yes, on Friday.', undefined], 'the same topic comes first, however old'); assert.ok(seen.some(x => x.subject === 'News 8')); assert.ok(!/kill|NEVERSENT|KIM/.test(JSON.stringify(seen)));
+  const sent = chatgpt(t, answer({ reply: 'Hello' }), { problems: [], corrected_text: '' }); addInput('email', 'talk1', { from_name: 'Pat', from_email: 'pat@example.com', subject: 'Trip', body: 'What time?\n\nOn Fri, 1 May 2026 at 10:00, Head <h@school.sg> wrote:\n> OLDQUOTE', received: 9000 }); await R.runAgent('inbox');
+  const all = JSON.stringify(sent), made = listItems(i => i.agent === 'inbox' && i.status === 'pending')[0]; assert.match(all, /Yes, on Friday/); assert.ok(!/KIMSECRET|KIMREPLY|NEVERSENT|kill myself/.test(all));
+  assert.equal(made.meta.earlier.length, 6, 'the draft remembers what it was given'); assert.deepEqual(made.meta.earlier.map(x => x.key), seen.map(x => x.key));
+  const p = routes['person/emails']({ email: 'pat@example.com' }); assert.deepEqual([p.name, p.messages.length, p.messages[0].text, p.messages[0].status], ['Pat', 13, 'What time?', 'pending']); assert.equal(p.messages.filter(x => x.used).length, 6); assert.equal(p.messages.find(x => x.key === 'worry').worry, true); assert.equal(p.messages.find(x => x.reply).reply, 'Yes, on Friday.'); assert.ok(!/KIM/.test(JSON.stringify(p)));
+  assert.deepEqual(routes['person/emails']({ email: 'nobody@example.com' }).messages, []);
 });

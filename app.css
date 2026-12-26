@@ -151,5 +151,7 @@ html[data-size=large]{--z:1.15}html[data-size=largest]{--z:1.3}body{zoom:var(--z
 #email h4{margin-top:20px}code{overflow-wrap:anywhere}
 #email .form{margin-bottom:12px}
 .pill{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--soft);font-weight:600;font-size:15px}.pill.on{border-color:var(--blue);color:var(--blue);background:var(--wash)}.pill b{font-size:13px}#older{display:grid;gap:14px}#older>*{margin:0}#older summary .grow{min-width:0;overflow-wrap:anywhere;color:var(--ink,inherit);font-weight:400}#older summary .small{display:block}
-#old-q{margin-top:16px}#older details:first-child{border-top:0;margin-top:0}#older details{margin-top:8px}
+#old-q{margin-top:16px}
 .past{padding:8px 0;overflow-wrap:anywhere}.past+.past{border-top:1px solid var(--line)}.past p{margin:2px 0}
+#older details:first-child,#person details:first-child{border-top:0;margin-top:0}#older details,#person details{margin-top:8px}#person summary{gap:10px}#person summary .grow{min-width:0;overflow-wrap:anywhere;color:var(--ink);font-weight:400}#person summary .small{display:block}#person .tag{white-space:nowrap}
+.card>.note-box:only-child{border-top:0;margin-top:0}#person details>p{margin:10px 0 4px}

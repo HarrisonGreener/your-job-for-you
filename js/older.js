@@ -31,7 +31,7 @@ const sorted = (x, s) => {
 export function older(s, { kind = '', dept = '', q = '', most = 50 } = {}) {
   const all = D.older.map(x => sorted(x, s)), words = low(q).split(/\s+/).filter(Boolean), mine = all.filter(x => !kind || x.kind === kind), depts = Map.groupBy(mine.filter(x => x.dept), x => x.dept);
   const hits = mine.filter(x => (!dept || x.dept === dept) && words.every(w => low(`${x.name} ${x.email} ${x.subject} ${x.snippet}`).includes(w))).sort((a, b) => b.at - a.at);
-  return { total: all.length, counts: Object.fromEntries(['parent', 'student', 'staff', 'other'].map(k => [k, all.filter(x => x.kind === k).length])), depts: [...depts].map(([name, x]) => [name, x.length]).sort((a, b) => b[1] - a[1]), found: hits.length, items: hits.slice(0, most).map(({ body, ...x }) => x) };
+  return { total: all.length, counts: Object.fromEntries(['parent', 'student', 'staff', 'other'].map(k => [k, all.filter(x => x.kind === k).length])), depts: [...depts].map(([name, x]) => [name, x.length]).sort((a, b) => b[1] - a[1]), found: hits.length, items: hits.slice(0, most).map(({ body, text, ...x }) => x) };
 }
 const find = key => { const x = D.older.find(x => x.key === key); if (!x) throw new Error('That email is no longer in the list.'); return x; };
 async function whole(x) {
@@ -48,9 +48,40 @@ export async function takeOlder(key) {
   return D.inputs.find(i => i.key === x.key);
 }
 const start = (t, n) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n), dayOf = at => new Date(at).toLocaleDateString('en-CA', { timeZone: config.tz });
-/** What the user and one person last said to each other: up to three emails, with the reply where it was approved in this app. Never anyone else's. */
-export function earlierFrom(email, before = Infinity) {
-  const who = low(email), here = D.items.filter(i => i.agent === 'inbox' && i.action === 'send_email' && i.status === 'done' && low(i.meta.to) === who)
-    .map(i => ({ at: Number(i.meta.received ?? i.meta.at) || Date.parse(i.created), subject: i.title, starts: start(String(i.source ?? '').replace(/^From: .*\n(Subject: .*\n)?/, ''), 300), your_reply: start(i.draft, 400) }));
-  return [...here, ...D.older.filter(x => low(x.email) === who).map(x => ({ at: x.at, subject: x.subject, starts: x.snippet }))].filter(x => x.at < before).sort((a, b) => b.at - a.at).slice(0, 3).map(({ at, ...x }) => ({ date: dayOf(at), ...x }));
+/** What someone wrote themselves, without the older messages an email program copies underneath. */
+const own = t => String(t ?? '').replace(/\r\n/g, '\n').split(/\n\s*(?:On [^\n]{5,160}(?:\n[^\n]{0,80})?wrote:|-{3,} ?Original Message|_{10,}|From: [^\n]+\n(?:Sent|Date): )/i)[0].trim();
+const words = t => new Set((low(t).match(/[\p{L}\d]{4,}/gu) ?? []).filter(x => !COMMON.has(x)));
+const COMMON = new Set('about after again also been before best cannot could dear does email from have hello help here just kind know like many more much need only other please regards school should some than thank thanks that their them then there they this today very want week well were what when where which will with would year your'.split(' '));
+const topic = t => low(t).replace(/^((re|fw|fwd)\s*:\s*)+/, '');
+/** Every email the app has from one person, newest first, with the reply where the user approved one. */
+export function everything(email) {
+  const who = low(email), items = D.items.filter(i => i.agent === 'inbox'), mine = D.inputs.filter(m => m.input === 'email' && low(m.from_email) === who), keys = new Set(mine.map(m => `email:${m.id}`));
+  const row = (i, x) => ({ ...x, ...(i && { item: i.id, status: i.status, ...(i.status === 'done' && i.action === 'send_email' && { reply: i.draft }) }), worry: !!(i?.meta.welfare || welfareMatch(`${x.subject}\n${x.text}`, 'email')) });
+  return [
+    ...mine.map(m => { const i = items.find(i => i.key === `email:${m.id}`); return row(i, { key: `email:${m.id}`, at: Number(m.received ?? m.at) || Date.parse(i?.created) || Date.now(), subject: m.subject, text: own(m.body), name: m.from_name }); }),
+    ...items.filter(i => low(i.meta.to) === who && !keys.has(i.key)).map(i => row(i, { key: i.key, at: Number(i.meta.received ?? i.meta.at) || Date.parse(i.created), subject: i.title, text: own(String(i.source ?? '').replace(/^From: .*\n(Subject: .*\n)?/, '')) })),
+    ...D.older.filter(x => low(x.email) === who).map(x => row(null, { key: x.key, at: x.at, subject: x.subject, text: x.text ?? x.snippet, first: x.snippet, name: x.name, older: true })),
+  ].sort((a, b) => b.at - a.at);
+}
+/** The past emails that best explain a new one: up to four on the same topic, then the latest, six in all. Worries about someone's safety stay with the user. */
+export function earlierFrom(email, { before = Infinity, skip, subject = '', body = '' } = {}) {
+  const all = everything(email).filter(x => x.key !== skip && x.at < before && !x.worry), about = words(`${topic(subject)} ${own(body).slice(0, 600)}`);
+  const score = x => (topic(subject) && topic(x.subject) === topic(subject) ? 10 : 0) + [...words(`${topic(x.subject)} ${(x.first ?? x.text).slice(0, 300)}`)].filter(t => about.has(t)).length;
+  const same = all.map(x => [score(x), x]).filter(([n]) => n >= 2).sort((a, b) => b[0] - a[0] || b[1].at - a[1].at).slice(0, 4).map(([, x]) => x);
+  return [...same, ...all.filter(x => !same.includes(x))].slice(0, 6).sort((a, b) => b.at - a.at).map(x => ({ key: x.key, date: dayOf(x.at), subject: x.subject, they_wrote: start(x.text, 600), ...(x.reply && { your_reply: start(x.reply, 500) }) }));
+}
+export const pastFor = m => earlierFrom(m.from_email, { before: Number(m.received ?? m.at) || undefined, skip: `email:${m.id}`, subject: m.subject, body: m.body });
+/** Before a reply is written, fetches a little more of the older emails it will be given. If that fails, the first lines are used. */
+export async function readPast() {
+  let got = 0;
+  for (const m of D.inputs.filter(m => m.input === 'email' && !D.items.some(i => i.key === `email:${m.id}` && !(i.meta.welfare && i.status === 'pending')))) for (const { key } of pastFor(m)) {
+    const x = D.older.find(x => x.key === key); if (!x || x.text !== undefined || !linked().includes(x.via)) continue;
+    try { const text = own((await whole(x)).body).slice(0, 1000); if (text) { x.text = text; got++; } } catch { /* the first lines will do */ }
+  }
+  if (got) { saveOlder([...D.older]); await flush(); }
+}
+/** The page about one person. */
+export function person(s, email) {
+  const messages = everything(email), last = messages[0], used = new Set(D.items.filter(i => i.agent === 'inbox' && low(i.meta.to) === low(email)).flatMap(i => (i.meta.earlier ?? []).map(x => x.key)));
+  return { email: low(email), name: messages.find(x => x.name)?.name ?? '', kind: whoIs(s, { from_email: low(email), subject: last?.subject ?? '', body: last?.text ?? '' }).kind, messages: messages.map(({ first, name, ...x }) => ({ ...x, used: used.has(x.key) })) };
 }

@@ -1,7 +1,7 @@
 import { lastFeedback, listInputs, listItems, taskRubrics, setting } from './db.js';
 import { config, daysUntil, schoolNow } from './config.js';
 import { matchRubric, matchTaskRubric } from './school.js';
-import { earlierFrom } from './older.js';
+import { pastFor, readPast } from './older.js';
 import { whoIs } from './people.js';
 import { corrections, examplesFor } from './learn.js';
 import { getExpert, levelOf, levelWarnings, reading, yearIn } from './experts.js';
@@ -96,17 +96,18 @@ export const agents = [
       actions: list(obj({ text: S, button: { type: 'string', enum: ['none', 'create_work'] }, topic: S })),
       absence: obj({ away: { type: 'boolean' }, from: S, to: S, lessons: list(obj({ date: S, period: S, class: S, topic: S, text: S })) }),
       events: list(obj({ title: S, date: S, start: S, end: S, place: S, change: { type: 'string', enum: ['new', 'moved', 'cancelled'] } })), next_meeting: S, wants_to_meet: { type: 'boolean' } }),
+    prepare: readPast,
     collect: s => listInputs('email').map(m => {
       const { kind: from, how, sure } = whoIs(s, m), at = m.from_email.toLowerCase();
       // Only a parent, a student or a known colleague gets any student's records, never a guess or an outsider.
-      const earlier = earlierFrom(at, m.received ?? undefined), about = s.students.filter(x => from === 'parent' ? x.parent_email?.toLowerCase() === at : from === 'student' ? x.student_email?.toLowerCase() === at : from === 'staff' && sure && `${m.subject} ${m.body}`.includes(x.name));
+      const earlier = pastFor(m), about = s.students.filter(x => from === 'parent' ? x.parent_email?.toLowerCase() === at : from === 'student' ? x.student_email?.toLowerCase() === at : from === 'staff' && sure && `${m.subject} ${m.body}`.includes(x.name));
       const person = from === 'staff' && (s.staff.find(x => x.email.toLowerCase() === at) ?? { name: m.from_name, role: setting('roles', {})[at] });
       return {
         key: `email:${m.id}`, from, title: m.subject || '(no subject)', names: [m.from_name, ...(CLUB.test(`${m.subject} ${m.body}`) ? s.clubs.map(c => c.leader).filter(Boolean) : [])], text: `${m.subject}\n${m.body}`,
         facts: `From: ${m.from_name} <${m.from_email}>\nSubject: ${m.subject}\n\n${m.body}`,
         payload: {
           email: { from: m.from_name, subject: m.subject, body: m.body, ...(m.received && { sent_on: new Date(m.received).toLocaleDateString('en-CA', { timeZone: config.tz }) }) },
-          ...(earlier.length && { earlier_emails: earlier }),
+          ...(earlier.length && { earlier_emails: earlier.map(({ key, ...x }) => x) }),
           sender: { type: from, ...(person?.role && { role: person.role }) },
           [from === 'student' ? 'this_student' : 'students_concerned']: about.map(({ name, year, class: c, teacher, course, target, latest }) => ({ name, year, class: c, teacher, course, target_percent: target, latest_percent: latest })),
           ...(from === 'staff' && { curriculum_plan: s.curriculum, cover_needed: s.cover }),

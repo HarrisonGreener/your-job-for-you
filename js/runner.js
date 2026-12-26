@@ -116,6 +116,7 @@ export async function runAgent(id, { manual = false } = {}) {
   try {
     const why = blocked();
     const s = school();
+    if (!why) await agent.prepare?.();
     for (const job of agent.collect(s)) {
       const old = findItem(id, job.key), phrase = agent.kind === 'input' && welfareMatch(job.text, agent.input);
       let alert = old?.meta.welfare && old.status === 'pending' ? old.id : null; // still waiting for its draft
