@@ -63,7 +63,7 @@ New emails arrive every 10 minutes while the app is open, with a reply already d
 
 ## Make it yours
 
-In **Settings** you can change the name at the top and choose light or dark colours. To change how an agent works, open it under **Agents** and edit its instructions.
+In **Settings** you can change the name at the top and choose light or dark colours. To change how an agent works, choose **Your agents** there, open one and edit its instructions.
 
 The layout fits phone screens, but for safety the app only opens on the computer it runs on.
 
@@ -96,4 +96,4 @@ It uses a small amount of credit and writes a report you can read to `data/scena
 | "Did not accept the key" | Copy the key again. It starts with `sk-` |
 | "No credit left" | Add credit under Billing at platform.openai.com |
 | Google stopped working | Settings > Disconnect, then Connect Google again |
-| An agent does things you don't like | Open the agent and edit its instructions |
+| An agent does things you don't like | Settings > Your agents, open it and edit its instructions |

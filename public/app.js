@@ -59,7 +59,7 @@ function next(i) {
 function todo(t, showAbout) {
   return h('div.todo', {}, h('label', {}, h('input', { type: 'checkbox', async onchange(e) { try { await api('todo', { id: t.id, done: e.target.checked }); toast('Done.'); } catch (x) { toast(x.message); } setTimeout(() => refresh(true), 350); } }),
     h('span', {}, t.text, showAbout && t.about && h('small', {}, t.about))),
-    t.button === 'create_work' && h('a.btn', { href: '#agents/resources', onclick: () => prefill = { topic: t.topic, notes: t.text } }, 'Create it'));
+    t.button === 'create_work' && h('a.btn', { href: '#create', onclick: () => prefill = { topic: t.topic, notes: t.text } }, 'Create it'));
 }
 const todosFor = i => S.todos.filter(t => t.item === i.id);
 
@@ -126,8 +126,8 @@ const VIEWS = {
     const save = act('Add', 'Adding', async () => { const r = await api('todo', { text: add.value }); return r; });
     const tile = (href, i, t, sub, n) => h('a', { href }, icon(i), h('strong', {}, t), h('span', {}, sub), n > 0 && h('b', {}, String(n)));
     return [h('h1', {}, 'What do you need to do?'),
-      h('div.big', {}, tile('#agents/resources', 'create', 'Create work', 'Worksheets, homework, quizzes'), tile('#emails', 'emails', 'Read emails', 'Replies are already written', mail),
-        tile('#agents/marking', 'mark', 'Mark work', 'Get marks and feedback'), tile('#drafts', 'drafts', 'Check drafts', 'Marking, plans and reports', rest)),
+      h('div.big', {}, tile('#create', 'create', 'Create work', 'Worksheets, homework, quizzes'), tile('#emails', 'emails', 'Read emails', 'Replies are already written', mail),
+        tile('#mark', 'mark', 'Mark work', 'Get marks and feedback'), tile('#drafts', 'drafts', 'Check drafts', 'Marking, plans and reports', rest)),
       !S.ai && h('div.card.row.connect', {}, h('div.grow', {}, h('strong', {}, 'Connect ChatGPT\u2019s models'), h('p.small.soft', {}, 'You are seeing examples until you do.')), h('a.btn', { href: '#settings' }, 'Connect')),
       h('div.cols' + (urgent.length ? '' : '.one'), {}, urgent.length > 0 && h('section', {}, h('h2', {}, 'Urgent'), h('div.list', {}, urgent.slice(0, 3).map(i => listItem(i, false, true))), urgent.length > 3 && h('p.small.block', {}, h('a', { href: '#drafts' }, `${urgent.length - 3} more in your drafts`))),
       h('section', {}, h('h2', {}, 'Your to-do list'), h('div.card.todos', {}, S.todos.length ? S.todos.map(x => todo(x, true)) : h('p.soft', {}, 'Nothing to do. Requests from your emails appear here.'), h('div.row.add', {}, h('div.grow', {}, add), save)))),
@@ -137,23 +137,26 @@ const VIEWS = {
     const mail = queue(isMail), open = mail.find(i => i.id === Number(arg));
     const kind = open ? kindOf(open) : KINDS.some(k => k[0] === arg) ? arg : KINDS.find(k => mail.some(i => kindOf(i) === k[0]))?.[0] ?? 'parent';
     return inbox(mail.filter(i => kindOf(i) === kind), arg, { title: 'Emails', back: '#emails/' + kind,
-      tabs: h('div.tabs', { role: 'group', 'aria-label': 'Who the email is from' }, KINDS.map(([k, t]) => { const n = mail.filter(i => kindOf(i) === k).length; return h('a' + (k === kind ? '.on' : ''), { href: '#emails/' + k, 'aria-current': k === kind && 'true' }, t, n > 0 && h('b', {}, String(n))); })), intro: 'Read the reply, change anything you like, then send.', empty: 'No emails waiting. New ones appear here with a reply already written.', button: act('Check now', 'Checking', async () => { if (S.google.connected) await api('google/sync', {}); return api('run', { agent: 'inbox' }); }) });
+      tabs: h('div.tabs', { role: 'group', 'aria-label': 'Who the email is from' }, KINDS.map(([k, t]) => { const n = mail.filter(i => kindOf(i) === k).length; return h('a' + (k === kind ? '.on' : ''), { href: '#emails/' + k, 'aria-current': k === kind && 'true' }, t, n > 0 && h('b', {}, String(n))); })), intro: ['Read the reply, change anything you like, then send. ', h('a', { href: '#agents/inbox' }, 'Paste an email')], empty: 'No emails waiting. New ones appear here with a reply already written.', button: act('Check now', 'Checking', async () => { if (S.google.connected) await api('google/sync', {}); return api('run', { agent: 'inbox' }); }) });
   },
   drafts: id => inbox(queue(i => !isMail(i)), id, { title: 'Drafts', intro: 'Nothing is saved until you approve it.', empty: 'Nothing waiting for you.' }),
-  agents(id) {
+  create: () => VIEWS.agents('resources', { title: 'Create work', intro: 'Say what you need. You get the work, a marking rubric and teacher notes to check.' }),
+  mark: () => VIEWS.agents('marking', { title: 'Mark work', intro: 'Paste a piece of work. You get suggested marks and feedback to check.' }),
+  /** One agent, or all of them. `simple` is the everyday page, without the schedule and instructions. */
+  agents(id, simple) {
     const a = S.agents.find(x => x.id === id);
-    if (!a) return [h('h1', {}, 'Agents'), h('p.soft', {}, 'Each one does a different part of the job. Open one to use it or change how it works.'), GROUPS.map(([t, ids]) => [h('h2', {}, t), h('div.agents', {}, ids.map(x => agentCard(S.agents.find(y => y.id === x))))])];
+    if (!a) return [h('p', {}, h('a', { href: '#settings' }, 'Back to Settings')), h('h1', {}, 'Agents'), h('p.soft', {}, 'Each one does a different part of the job. Open one to use it or change how it works.'), GROUPS.map(([t, ids]) => [h('h2', {}, t), h('div.agents', {}, ids.map(x => agentCard(S.agents.find(y => y.id === x))))])];
     const F = a.input && FORMS[a.input](), mine = queue(i => i.agent === id);
     const box = h('textarea', { id: 'ins', value: ins.draft ?? ins.text ?? '', oninput: e => ins.draft = e.target.value });
-    return [h('p', {}, h('a', { href: '#agents' }, 'All agents')), h('h1', {}, a.name), h('p.soft', {}, a.does),
+    return [!simple && h('p', {}, h('a', { href: '#agents' }, 'All agents')), h('h1', {}, simple?.title ?? a.name), h('p.soft', {}, simple?.intro ?? a.does),
       a.blocked && h('ul.warn', {}, h('li', {}, a.blocked)),
       h('div.card.block', {}, F ? [h('h3', {}, F.title), h('div.form', {}, F.fields)] : [h('h3', {}, 'Do it now'), h('p.soft', {}, 'It looks at your school files and writes a new draft.')],
         F ? act(F.button, 'Working on it', async () => { const r = await api('add', { kind: a.input, ...F.data() }); for (const x of document.querySelectorAll('.form input:not([type=checkbox]),.form textarea')) x.value = ''; return r; }, 'main') : act('Run now', 'Working on it', () => api('run', { agent: id }), 'main')),
       mine.length > 0 && [h('h2', {}, 'Waiting for you'), h('div.list', {}, mine.map(i => listItem(i)))],
-      h('h2', {}, 'How it works'), h('div.card', {}, h('p', {}, `${often(a)}. Last worked ${when(a.last_run)}${a.last_result && a.last_result !== '0 new' ? ` (${a.last_result})` : ''}.`),
+      simple ? h('p.block.small', {}, h('a', { href: `#agents/${id}` }, 'Change how this works')) : [h('h2', {}, 'How it works'), h('div.card', {}, h('p', {}, `${often(a)}. Last worked ${when(a.last_run)}${a.last_result && a.last_result !== '0 new' ? ` (${a.last_result})` : ''}.`),
         h('label.check', {}, h('input', { type: 'checkbox', checked: !!a.enabled, onchange: async e => { await api('agent', { agent: id, enabled: e.target.checked }); refresh(true); } }), 'Work automatically'),
         h('details', { open: ins.draft != null }, h('summary', {}, 'Change its instructions'), h('label', { for: 'ins' }, 'What this agent is told to do'), box,
-          h('div.row.block', {}, act('Save instructions', 'Saving', async () => { const r = await api('instructions', { agent: id, text: box.value }); await loadIns(id); return r; }, 'main'), ins.custom && act('Restore original', 'Restoring', async () => { const r = await api('instructions', { agent: id }); await loadIns(id); return r; }))))];
+          h('div.row.block', {}, act('Save instructions', 'Saving', async () => { const r = await api('instructions', { agent: id, text: box.value }); await loadIns(id); return r; }, 'main'), ins.custom && act('Restore original', 'Restoring', async () => { const r = await api('instructions', { agent: id }); await loadIns(id); return r; }))))]];
   },
   history: () => [h('div.row', {}, h('h1.grow', {}, 'History'), h('a.btn', { href: '/api/marks.csv' }, 'Download marks')), h('p.soft', {}, 'Everything you have approved or rejected.'),
     h('div.card.lines.block', {}, H.items.length ? H.items.map(i => h('div', {}, h('div.row', {}, h('strong.grow', {}, i.title), h('span.tag' + (i.status === 'done' ? '' : '.gold'), {}, i.status === 'done' ? 'Approved' : 'Rejected')), h('p.small.soft', {}, `${agentName(i.agent)}, ${when(i.decided)}. ${i.result}`), i.draft && h('details', {}, h('summary', {}, 'Read it'), h('div.text', {}, i.draft)))) : 'Nothing yet.'),
@@ -181,6 +184,7 @@ const VIEWS = {
         : [h('p', {}, 'One sign-in links all three. The guide in docs/connect-google.md shows how to get these two codes.'), h('div.form', {}, field('gid', 'Client ID', { wide: true }), field('gsecret', 'Client secret', { type: 'password', wide: true })),
           h('div.row', {}, act('Save codes', 'Saving', () => api('google/details', { id: val('gid').trim(), secret: val('gsecret').trim() }), g.ready ? '' : 'main'), g.ready && act('Connect Google', 'Opening', async () => { location.href = (await api('google/start', {})).url; }, 'main'))]),
       h('h2', {}, 'Agents'),
+      h('div.card.row', {}, h('div.grow', {}, h('h3', {}, 'Your agents'), h('p.soft', {}, 'See what each one does, run it, or change its instructions.')), h('a.btn', { href: '#agents' }, 'Open')),
       h('div.card', {}, h('h3', {}, S.paused ? 'All agents are paused' : 'Agents are working'), h('p.soft', {}, S.paused ? 'Nothing runs by itself.' : 'They run to their schedules while this app is open.'), act(S.paused ? 'Start them again' : 'Pause all agents', 'Saving', () => api('pause', { paused: !S.paused }))),
       h('div.card', {}, h('h3', {}, 'What stays with you'), h('details', {}, h('summary', {}, 'Jobs the agents never do'), h('div.lines', {}, S.humanOnly.map(([a, b]) => h('div', {}, h('strong', {}, a), h('p.soft', {}, b))))))];
   },
@@ -190,8 +194,8 @@ async function loadIns(id) { ins = { id, ...await api('instructions?agent=' + id
 function render() {
   const [v, arg] = view(), mail = queue(isMail).length, name = VIEWS[v] ? v : 'home';
   document.title = S.title; $('.brand').textContent = S.title;
-  $('nav').replaceChildren(...[['home', 'Home'], ['emails', 'Emails', mail], ['drafts', 'Drafts', S.pending.length - mail], ['agents', 'Agents'], ['history', 'History'], ['settings', 'Settings']].map(([id, t, n]) =>
-    h('a' + (id === 'history' ? '.desk' : ''), { href: '#' + id, 'aria-current': name === id && 'page' }, icon(id), t, n > 0 && h('b', {}, String(n)))));
+  $('nav').replaceChildren(...[['home', 'Home'], ['emails', 'Emails', mail], ['create', 'Create work'], ['mark', 'Mark work'], ['drafts', 'Drafts', S.pending.length - mail], ['history', 'History'], ['settings', 'Settings']].map(([id, t, n]) =>
+    h('a' + (id === 'history' ? '.desk' : ''), { href: '#' + id, 'aria-current': (name === 'agents' ? 'settings' : name) === id && 'page' }, icon(id), h('span', {}, t.split(' ')[0], t.includes(' ') && h('span.desk', {}, ' work')), n > 0 && h('b', {}, String(n)))));
   const wide = name === 'emails' || name === 'drafts';
   document.body.classList.toggle('opened', wide && S.pending.some(i => i.id === Number(arg)));
   const note = [S.mode === 'sample' && 'Practice mode: a made-up school. Nothing is really sent.', S.paused && 'All agents are paused.'].filter(Boolean).join(' ');
@@ -209,7 +213,8 @@ async function refresh(force) {
 async function go(e) {
   if (location.hash === '#main') return;
   const [v, arg] = view();
-  if (v === 'agents' && arg) { courses = await api('courses'); await loadIns(arg).catch(() => {}); }
+  const agent = { create: 'resources', mark: 'marking' }[v] ?? (v === 'agents' && arg);
+  if (agent) { courses = await api('courses'); await loadIns(agent).catch(() => {}); }
   await refresh(true); scrollTo(0, 0);
   prefill = null; // used once
   if (e) $('main').focus({ preventScroll: true });

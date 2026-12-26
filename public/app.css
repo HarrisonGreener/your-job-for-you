@@ -90,7 +90,7 @@ body{display:block;padding-bottom:calc(var(--bar) + var(--safe))}
 aside{position:static;height:auto;padding:0;border:0;background:none}
 .brand{padding:18px 18px 0;font-size:16px;color:var(--soft)}
 nav{position:fixed;z-index:4;left:0;right:0;bottom:0;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;background:var(--card);border-top:1px solid var(--line);padding:0 4px var(--safe)}
-nav a{position:relative;flex-direction:column;justify-content:center;gap:2px;height:var(--bar);padding:0;font-size:12.5px;border-radius:0}nav a[aria-current],nav a:hover{background:none}nav a.desk{display:none}
+nav a{position:relative;min-width:0;flex-direction:column;justify-content:center;gap:2px;height:var(--bar);padding:0;font-size:12px;border-radius:0}nav a[aria-current],nav a:hover{background:none}nav .desk{display:none}
 nav b{position:absolute;top:6px;left:calc(50% + 7px);min-width:19px;padding:0 5px;border-radius:10px;background:var(--red);color:var(--card);font-size:12px;line-height:19px;text-align:center}
 main{padding:10px 16px 28px}h1{font-size:27px}
 .card{padding:18px}.cols{grid-template-columns:minmax(0,1fr)}.big{grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.big a{padding:16px}.big b{top:16px;right:16px}.tabs{display:flex}.tabs a{flex:1;padding:0 6px}.agents{grid-template-columns:1fr;gap:10px}
