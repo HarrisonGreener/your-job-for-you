@@ -2,69 +2,75 @@
 
 AI helpers that do a Head of English's paperwork. They write it, you check it. **Nothing is ever sent until you approve it.**
 
-### [New here? Read the step-by-step guide](docs/guide.md)
+### Try it or set it up
 
-It shows you how to set the app up and where everything is, in plain words.
+- **[Look around the demo](https://harrisongreener.github.io/your-job-for-you/).** Nothing to download, on a computer or phone. The school is made up and nothing is sent.
+- **[Read the step-by-step guide](docs/guide.md).** It covers setup and where everything is, in plain words.
+- **[Download the app](#set-it-up)**
 
 **How it works.** It's an app on your computer that uses your own ChatGPT plan. There are 15 AI helpers, each with instructions for one part of the job. They look at your school files, write a draft and have it checked for mistakes. You then read it, change anything you like, and approve it or throw it away. It learns from the changes you make.
 
-### Everything it does
+## What it does
 
-**Emails**
-- Reads every email and drafts a calm reply that you can edit and send
-- Sorts emails into parents, students, staff and others
-- Puts urgent and worrying emails first, and lists what you need to do
-- Won't send a reply that still has a gap to fill in
-- Adds your own ending to every reply: name, job title, school, phone number and anything else you like
+Each heading is a tab in the app.
 
-**Schedule**
-- Finds meetings, training and events in your emails and school files, and adds them to your schedule
-- Adds clear dates from your own staff by itself, and asks you first about anything else
-- Spots meetings that have moved or been cancelled, and two things at the same time
-- Shows your schedule as a list, day, week or month, with your lessons
-- Reads the timetable your school made when you upload it as a PDF, Word or CSV file, or you can type it in. It can repeat every week, alternate between weeks A and B, or be replaced each week
-- Lets you add things yourself, once or repeating every weekday, week, two weeks or month
-- Suggests times when you're free, and adds them to a reply when someone asks to meet
-- Downloads your schedule for Google Calendar, Outlook or Apple Calendar
+### Home
+Shows what needs you today, most important first, with your to-do list and what's coming up.
 
-**Creating and marking work**
-- Writes worksheets, homework, essay questions, reading tasks, quizzes, practice papers and revision guides
-- Lets you add an **expert** for each year group, from Year 1 to Year 13, with its own curriculum PDFs. It reads them before it makes anything
-- Keeps years apart: Year 7 can't be given GCSE or A-level work by mistake, and you're warned if a finished piece doesn't suit the year
-- Recommends the right expert when an email asks for work and makes the year, student or topic clear
-- Lets you replace a document whenever the curriculum changes. The old one is forgotten straight away
-- Has one set of instructions that every expert follows, which you can read and change
-- Adds teacher notes and a marking rubric to every piece of work
-- Marks essays against your criteria, with a quotation and a reason for each mark, and feedback for the student
-- Marks each essay twice and tells you if the two marks are far apart
-- Follows essays your teachers have already marked, and learns from the marks you change
-- Turns a class's marks into a plan for what to teach again
-- Downloads approved work and marking as PDFs, with the student sheet, teacher notes and rubric kept separate
-- Lets you choose the PDF's font, text size, line spacing, margins, page colour and heading colour
+### Schedule
+- **Finds your meetings.** Clear dates from your own staff's emails are added for you. It asks about anything else, including meetings that move.
+- **Shows your week.** See it as a list, day, week or month, next to your lessons.
+- **Reads your school timetable.** Upload it as a PDF, Word or CSV file, or type it in. It can repeat every week, switch between weeks A and B, or change each week.
+- **Suggests free times.** Add them to a reply when someone asks to meet.
+- **Repeats things.** Add a duty or meeting once, or every weekday, week, two weeks or month.
+- **Works with your calendar.** Download a copy for Google Calendar, Outlook or Apple Calendar.
 
-**Cover**
-- Marks a teacher as away when they email to say so, and writes the cover lesson
-- Shows who has no lesson at that time
+### Emails
+- **Writes a calm reply to every email.** You edit it, then send it.
+- **Sorts them** into parents, students, staff and others, with urgent and worrying ones first.
+- **Lists what you need to do** from each one.
+- **Adds your own ending,** with your name, job title, school and phone number.
+- **Stops you sending a reply with a gap** that still needs filling in.
 
-**The rest of the job**
-- Students: support plans, reports, and exam entries and deadlines
-- Planning: units of work, results reviews and improvement plans, trips and competitions
-- Department: meeting agendas, with an **Add to next meeting** button on staff emails, updates for school leaders, checks that marking is consistent, staff visits and training, and the budget
+### Create work
+- **Makes** worksheets, homework, essay questions, reading tasks, quizzes, practice papers and revision guides, each with teacher notes and a marking rubric.
+- **Experts for each year group.** Add one for any year from Year 1 to Year 13 and give it that year's curriculum PDFs. It reads them before it makes anything, and never reads another expert's documents.
+- **Keeps the level right.** It refuses requests such as GCSE work for Year 7, and warns you if finished work mentions another year or level.
+- **Picks the expert for you** when an email asks for work and makes the year, student or topic clear.
+- **Easy to update.** Replace a document when the curriculum changes, and the old one is forgotten straight away.
+- **One set of rules for all experts,** which you can read and change.
 
-**Staying in control**
-- Home shows what needs you, most important first, with your to-do list
-- You approve, edit, reject or ask for a rewrite of everything, and can undo a rejection
-- Finished work is filed in folders by subject or person, and you can search all of it
-- Quotations, numbers, names, dates, times and classes are checked against your files
-- You can read and change every helper's instructions, or turn any of them off
+### Mark work
+- **Marks essays against your criteria,** with a reason for each mark and feedback for the student.
+- **Marks each essay twice** and tells you if the two marks are far apart.
+- **Learns how you mark** from essays your teachers have marked and marks you change.
+- **Plans the next lesson** from what a class found hard, and checks that teachers mark in the same way.
 
-**Using it**
-- Works in the background and can start with your computer
-- Opens on your phone over the same Wi-Fi, and has its own back button when you add it to your home screen
-- Connects to Gmail, Google Classroom and Google Docs
-- Has three text sizes, light and dark mode, your own name at the top, and backups
+### Cover
+Marks a teacher as away when they email to say so, writes the cover lesson, and shows who is free.
 
-## [View it before you download](https://harrisongreener.github.io/your-job-for-you/)
+### Students, Planning and Department
+- **Students:** support plans, reports, and exam entries and deadlines
+- **Planning:** units of work, results reviews, trips and competitions
+- **Department:** meeting agendas, updates for school leaders, training and the budget. Press **Add to next meeting** on a staff email to put it on the agenda.
+
+### History
+Keeps everything you've finished in folders by subject or person, with a search box.
+
+### Settings
+- **Text size:** normal, large or largest, with light and dark mode
+- **PDF style:** font, size, spacing, margins and colours for downloaded work and marking
+- **Your helpers:** read or change their instructions, or turn any of them off
+- **Your phone:** use the app from your phone's home screen, on the same Wi-Fi as your computer
+
+### Checks and safety
+- Nothing is sent until you approve it.
+- Quotations, numbers, names, dates, times and classes are checked against your files.
+- Known names are swapped for codes before anything goes to ChatGPT.
+- Your work stays on your computer, and you can save a backup.
+- It can run in the background and start with your computer.
+
+## [See the demo](https://harrisongreener.github.io/your-job-for-you/)
 
 This opens the real app in your browser, on a computer or phone, with a made-up school. There's nothing to download or connect, and nothing is sent.
 
